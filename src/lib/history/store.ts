@@ -1,0 +1,90 @@
+import "server-only";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { num } from "@/lib/format";
+import type { Json } from "@/lib/byd/types";
+import type { Snapshot } from "./types";
+
+const DIR = path.join(process.cwd(), "data", "history");
+
+function fileFor(vin: string): string {
+  return path.join(DIR, `${vin.replace(/[^A-Za-z0-9]/g, "")}.jsonl`);
+}
+
+const g = globalThis as unknown as { bydHistory?: Map<string, Snapshot[]> };
+const memory = (g.bydHistory ??= new Map());
+
+export function readSnapshots(vin: string): Snapshot[] {
+  const hit = memory.get(vin);
+  if (hit) return hit;
+  const file = fileFor(vin);
+  const list: Snapshot[] = [];
+  if (existsSync(file)) {
+    for (const line of readFileSync(/*turbopackIgnore: true*/ file, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        list.push(JSON.parse(line) as Snapshot);
+      } catch {
+        // skip a torn line
+      }
+    }
+  }
+  memory.set(vin, list);
+  return list;
+}
+
+/** Fields that matter for charges/trips; a reading equal on all of them is not stored. */
+function sameState(a: Snapshot, b: Snapshot): boolean {
+  return a.soc === b.soc && a.odoKm === b.odoKm && a.charging === b.charging && (a.speed ?? 0) === (b.speed ?? 0);
+}
+
+const KEEPALIVE_MS = 60 * 60_000;
+
+export function appendSnapshot(vin: string, snap: Snapshot): boolean {
+  if (!snap.t || (snap.soc === null && snap.odoKm === null)) return false;
+  const list = readSnapshots(vin);
+  const last = list[list.length - 1];
+  if (last) {
+    if (snap.t <= last.t) return false; // same or older car reading
+    if (sameState(last, snap) && snap.t - last.t < KEEPALIVE_MS && snap.lat == null) return false;
+  }
+  mkdirSync(DIR, { recursive: true });
+  appendFileSync(/*turbopackIgnore: true*/ fileFor(vin), JSON.stringify(snap) + "\n");
+  list.push(snap);
+  return true;
+}
+
+export function lastSnapshot(vin: string): Snapshot | null {
+  const list = readSnapshots(vin);
+  return list[list.length - 1] ?? null;
+}
+
+/** Build a snapshot from a realtime payload (HTTP or MQTT vehicleInfo) and optional charging/GPS data. */
+export function snapshotFrom(rt: Json | null, src: Snapshot["src"], extra: { charging?: Json | null; gps?: Json | null } = {}): Snapshot | null {
+  if (!rt) return null;
+  if (num(rt.onlineState) === 0 && !num(rt.elecPercent)) return null; // asleep placeholder
+  const timeRaw = num(rt.time);
+  const t = timeRaw && timeRaw > 0 ? (timeRaw < 1e12 ? timeRaw * 1000 : timeRaw) : Date.now();
+  const soc = num(rt.elecPercent, { negativeIsNull: true }) ?? num(extra.charging?.soc, { negativeIsNull: true });
+  const odo = num(rt.totalMileage);
+  const state = num(extra.charging?.chargingState ?? rt.chargingState ?? rt.chargeState);
+  const charging = state === null || state < 0 ? null : state === 1;
+  const lat = num(extra.gps?.latitude);
+  const lon = num(extra.gps?.longitude);
+  const validGps = lat !== null && lon !== null && !(lat === 0 && lon === 0);
+  const power = num(extra.charging?.chargePower ?? rt.chargePower);
+  const rate = num(rt.rate);
+  return {
+    t,
+    src,
+    soc: soc === 0 && odo === null ? null : soc,
+    rangeKm: num(rt.enduranceMileage, { negativeIsNull: true }),
+    odoKm: odo && odo > 0 ? odo : null,
+    speed: num(rt.speed, { negativeIsNull: true }),
+    charging,
+    chargePowerKw: charging ? (power ?? (rate !== null && rate > -999 ? Math.abs(rate) : null)) : null,
+    lat: validGps ? lat : null,
+    lon: validGps ? lon : null,
+    insideTemp: num(rt.tempInCar),
+  };
+}

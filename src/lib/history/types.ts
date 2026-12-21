@@ -1,0 +1,82 @@
+/** One reading of the car, stored as a line of JSON in data/history/<vin>.jsonl. */
+export interface Snapshot {
+  /** When the car took the reading (ms). */
+  t: number;
+  /** Where it came from: periodic poll, MQTT push, or a manual refresh. */
+  src: "poll" | "mqtt" | "manual" | "demo";
+  soc: number | null;
+  rangeKm: number | null;
+  odoKm: number | null;
+  speed: number | null;
+  /** true while charging, false when not, null when unknown. */
+  charging: boolean | null;
+  chargePowerKw: number | null;
+  lat?: number | null;
+  lon?: number | null;
+  insideTemp?: number | null;
+}
+
+export interface ChargeSession {
+  start: number;
+  end: number;
+  socStart: number;
+  socEnd: number;
+  kwh: number;
+  maxPowerKw: number | null;
+  avgPowerKw: number | null;
+  /** "DC" above 22 kW, "AC" otherwise, null when power is unknown. */
+  kind: "AC" | "DC" | null;
+  lat: number | null;
+  lon: number | null;
+  /** Start/end are bounded by sparse readings rather than seen directly. */
+  approximate: boolean;
+  cost: number | null;
+}
+
+export interface Trip {
+  start: number;
+  end: number;
+  km: number;
+  socStart: number | null;
+  socEnd: number | null;
+  kwh: number | null;
+  kwhPer100: number | null;
+  avgSpeed: number | null;
+  from: { lat: number; lon: number } | null;
+  to: { lat: number; lon: number } | null;
+  /** Too short for the 1 % SoC resolution to give a reliable consumption. */
+  lowPrecision: boolean;
+  /** Start time is estimated (sparse readings before departure). */
+  approximate: boolean;
+  cost: number | null;
+}
+
+export interface PeriodStats {
+  key: string; // YYYY-MM-DD or YYYY-MM
+  km: number;
+  kwhUsed: number;
+  kwhCharged: number;
+  charges: number;
+  trips: number;
+  kwhPer100: number | null;
+  cost: number | null;
+}
+
+export interface HistoryReport {
+  vin: string;
+  demo: boolean;
+  capacityKwh: number;
+  capacitySource: "env" | "model" | "default";
+  pricePerKwh: number | null;
+  currency: string;
+  since: number | null;
+  snapshots: number;
+  charges: ChargeSession[];
+  trips: Trip[];
+  days: PeriodStats[];
+  months: PeriodStats[];
+  totals: { km: number; kwhUsed: number; kwhCharged: number; kwhPer100: number | null; cost: number | null; charges: number; trips: number };
+  collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
+  /** Recent SoC readings for the chart. */
+  socSeries: { t: number; soc: number }[];
+}

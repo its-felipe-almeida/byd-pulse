@@ -1,0 +1,21 @@
+export type Json = Record<string, unknown>;
+
+/** Everything the dashboard shows for one car. Raw BYD payloads are kept as-is. */
+export interface VehicleOverview {
+  demo: boolean;
+  vin: string;
+  vehicle: Json;
+  realtime: Json | null;
+  gps: Json | null;
+  energy: Json | null;
+  charging: Json | null;
+  maintenance: Json[] | null;
+  /** Unread inbox messages (charging started/stopped, alerts). */
+  notifications: Json[] | null;
+  /** Section -> error message, for sections that failed. */
+  errors: Record<string, string>;
+  fetchedAt: number;
+  /** Last time a BYD push (MQTT) changed these fields, if after fetchedAt. */
+  liveAt?: number;
+  cached?: boolean;
+}

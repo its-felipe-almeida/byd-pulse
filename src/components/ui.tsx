@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { IconAlert, IconCheck, IconInfo, IconX } from "./icons";
+
+export function Card({
+  title,
+  subtitle,
+  icon,
+  error,
+  children,
+  className = "",
+  action,
+  padded = true,
+}: {
+  title?: string;
+  subtitle?: ReactNode;
+  icon?: ReactNode;
+  error?: string;
+  children: ReactNode;
+  className?: string;
+  action?: ReactNode;
+  padded?: boolean;
+}) {
+  return (
+    <section
+      className={`animate-in flex flex-col rounded-2xl border border-line bg-surface-1 shadow-card ${padded ? "p-5" : ""} ${className}`}
+    >
+      {title ? (
+        <header className={`mb-4 flex items-start justify-between gap-3 ${padded ? "" : "px-5 pt-5"}`}>
+          <div className="flex min-w-0 items-start gap-3">
+            {icon ? (
+              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2">{icon}</span>
+            ) : null}
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold leading-tight text-ink">{title}</h2>
+              {subtitle ? <p className="mt-1 text-xs leading-snug text-ink-2">{subtitle}</p> : null}
+            </div>
+          </div>
+          {action ? <div className="shrink-0">{action}</div> : null}
+        </header>
+      ) : null}
+      {error ? (
+        <div className={padded ? "" : "px-5"}>
+          <Notice tone="serious">{error}</Notice>
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+export function Stat({
+  label,
+  value,
+  unit,
+  hint,
+  icon,
+  size = "md",
+}: {
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  hint?: ReactNode;
+  icon?: ReactNode;
+  size?: "md" | "lg";
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+        {icon ? <span className="text-ink-3">{icon}</span> : null}
+        {label}
+      </div>
+      <div className={`mt-1 flex items-baseline gap-1 font-semibold tracking-tight text-ink ${size === "lg" ? "text-3xl" : "text-xl"}`}>
+        <span className="truncate">{value}</span>
+        {unit ? <span className="text-sm font-medium text-ink-2">{unit}</span> : null}
+      </div>
+      {hint ? <div className="mt-0.5 text-xs text-ink-2">{hint}</div> : null}
+    </div>
+  );
+}
+
+export type Tone = "good" | "warning" | "serious" | "critical" | "neutral" | "accent";
+
+const TONE: Record<Tone, string> = {
+  good: "text-good bg-good/12 ring-good/25",
+  warning: "text-warning bg-warning/12 ring-warning/30",
+  serious: "text-serious bg-serious/12 ring-serious/30",
+  critical: "text-critical bg-critical/12 ring-critical/30",
+  neutral: "text-ink-2 bg-surface-2 ring-line",
+  accent: "text-accent bg-accent/12 ring-accent/25",
+};
+
+function ToneIcon({ tone }: { tone: Tone }) {
+  if (tone === "good") return <IconCheck size={12} strokeWidth={2.5} />;
+  if (tone === "critical") return <IconX size={12} strokeWidth={2.5} />;
+  if (tone === "warning" || tone === "serious") return <IconAlert size={12} strokeWidth={2.25} />;
+  return <span className="h-1.5 w-1.5 rounded-full bg-current" />;
+}
+
+/** Status always carries an icon and a label, never colour alone. */
+export function Pill({ tone, children, icon }: { tone: Tone; children: ReactNode; icon?: ReactNode }) {
+  return (
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-left text-xs font-medium leading-tight ring-1 ring-inset ${TONE[tone]}`}>
+      <span className="shrink-0">{icon ?? <ToneIcon tone={tone} />}</span>
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
+export function Row({ label, children, icon }: { label: ReactNode; children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0">
+      <span className="flex items-center gap-2 text-sm text-ink-2">
+        {icon ? <span className="text-ink-3">{icon}</span> : null}
+        {label}
+      </span>
+      <span className="tabular text-right text-sm font-medium text-ink">{children}</span>
+    </div>
+  );
+}
+
+export function Notice({ tone, children, action }: { tone: Tone; children: ReactNode; action?: ReactNode }) {
+  const icon =
+    tone === "critical" ? <IconX size={16} /> : tone === "warning" || tone === "serious" ? <IconAlert size={16} /> : <IconInfo size={16} />;
+  return (
+    <div role={tone === "critical" ? "alert" : undefined} className={`mb-3 flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm ring-1 ring-inset ${TONE[tone]}`}>
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div className="min-w-0 flex-1 text-ink">{children}</div>
+      {action}
+    </div>
+  );
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`skeleton rounded-lg ${className}`} />;
+}
+
+export function SkeletonCard({ className = "", lines = 4 }: { className?: string; lines?: number }) {
+  return (
+    <div className={`rounded-2xl border border-line bg-surface-1 p-5 ${className}`}>
+      <div className="mb-5 flex items-center gap-3">
+        <Skeleton className="h-8 w-8" />
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: lines }, (_, i) => (
+          <Skeleton key={i} className={`h-4 ${i % 2 ? "w-3/4" : "w-full"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: ReactNode }[];
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-surface-2 p-0.5 ring-1 ring-inset ring-line">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${value === o.value ? "bg-surface-1 text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
+      <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-ink-3">{icon}</span>
+      <p className="text-sm font-medium text-ink">{title}</p>
+      {children ? <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-2">{children}</p> : null}
+    </div>
+  );
+}
+
+/** Re-render every `ms` so relative times ("há 3 min") stay current. */
+export function useTick(ms = 30_000) {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => set((n) => n + 1), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+}

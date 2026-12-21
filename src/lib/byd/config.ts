@@ -1,0 +1,103 @@
+import "server-only";
+import { md5Hex } from "./crypto";
+import { flag, setting } from "@/lib/settings/store";
+
+/** Regional API clusters of the BYD overseas app. */
+export const REGIONS: Record<string, { label: string; baseUrl: string }> = {
+  eu: { label: "Europa", baseUrl: "https://dilinkappoversea-eu.byd.auto" },
+  br: { label: "Brasil", baseUrl: "https://dilinkappoversea-br.byd.auto" },
+  mx: { label: "México / América Latina", baseUrl: "https://dilinkappoversea-mx.byd.auto" },
+  sg: { label: "Singapura / APAC", baseUrl: "https://dilinkappoversea-sg.byd.auto" },
+  au: { label: "Austrália", baseUrl: "https://dilinkappoversea-au.byd.auto" },
+  jp: { label: "Japão", baseUrl: "https://dilinkappoversea-jp.byd.auto" },
+  uz: { label: "Uzbequistão", baseUrl: "https://dilinkappoversea-uz.byd.auto" },
+  no: { label: "Oriente Médio / África", baseUrl: "https://dilinkappoversea-no.byd.auto" },
+  id: { label: "Indonésia", baseUrl: "https://dilinkappoversea-id.byd.auto" },
+  tr: { label: "Turquia", baseUrl: "https://dilinkappoversea-tr.byd.auto" },
+  kr: { label: "Coreia", baseUrl: "https://dilinkappoversea-kr.byd.auto" },
+  in: { label: "Índia", baseUrl: "https://dilinkappoversea-in.byd.auto" },
+  vn: { label: "Vietnã", baseUrl: "https://dilinkappoversea-vn.byd.auto" },
+  sa: { label: "Arábia Saudita", baseUrl: "https://dilinkappoversea-sa.byd.auto" },
+  om: { label: "Omã", baseUrl: "https://dilinkappoversea-om.byd.auto" },
+  kz: { label: "Cazaquistão", baseUrl: "https://dilinkappoversea-kz.byd.auto" },
+};
+
+export interface DeviceProfile {
+  ostype: string;
+  imei: string;
+  mac: string;
+  model: string;
+  sdk: string;
+  mod: string;
+  imeiMd5: string;
+  mobileBrand: string;
+  mobileModel: string;
+  deviceType: string;
+  networkType: string;
+  osType: string;
+  osVersion: string;
+}
+
+export interface BydConfig {
+  username: string;
+  password: string;
+  baseUrl: string;
+  countryCode: string;
+  language: string;
+  timeZone: string;
+  appVersion: string;
+  appInnerVersion: string;
+  appName: string;
+  softType: string;
+  tboxVersion: string;
+  isAuto: string;
+  identifierType: string;
+  device: DeviceProfile;
+}
+
+export function isDemoMode(): boolean {
+  if (flag("BYD_DEMO")) return true;
+  return !setting("BYD_USERNAME")?.trim() || !setting("BYD_PASSWORD")?.trim();
+}
+
+export function loadConfig(): BydConfig {
+  const env = process.env;
+  const username = (setting("BYD_USERNAME") ?? "").trim();
+  // A password set on the page wins; otherwise BYD_PASSWORD_BASE64 (which
+  // avoids Next.js mangling "$" and "#") and then BYD_PASSWORD from .env.local.
+  const password = (setting("BYD_PASSWORD") ?? "").trim();
+  if (!username || !password) throw new Error("Define o e-mail e a palavra-passe da conta BYD em Configurações");
+  const region = (setting("BYD_REGION") || "br").toLowerCase();
+  const baseUrl = env.BYD_BASE_URL ?? REGIONS[region]?.baseUrl;
+  if (!baseUrl) throw new Error(`Região BYD desconhecida: ${region}`);
+  return {
+    username,
+    password,
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    countryCode: setting("BYD_COUNTRY_CODE") || "BR",
+    language: setting("BYD_LANGUAGE") || "pt",
+    timeZone: setting("BYD_TIME_ZONE") || "America/Sao_Paulo",
+    appVersion: env.BYD_APP_VERSION ?? "3.6.0",
+    appInnerVersion: env.BYD_APP_INNER_VERSION ?? "363",
+    appName: env.BYD_APP_NAME ?? "BYDDashboard+0.1.0",
+    softType: "0",
+    tboxVersion: env.BYD_TBOX_VERSION ?? "3",
+    isAuto: "1",
+    identifierType: setting("BYD_IDENTIFIER_TYPE") || "0",
+    device: {
+      ostype: "and",
+      imei: env.BYD_IMEI ?? "BANGCLE01234",
+      mac: "00:00:00:00:00:00",
+      model: env.BYD_MOBILE_MODEL ?? "POCO F1",
+      sdk: "35",
+      mod: "Xiaomi",
+      imeiMd5: env.BYD_IMEI_MD5 ?? md5Hex(username),
+      mobileBrand: "XIAOMI",
+      mobileModel: env.BYD_MOBILE_MODEL ?? "POCO F1",
+      deviceType: "0",
+      networkType: "wifi",
+      osType: "15",
+      osVersion: "35",
+    },
+  };
+}
