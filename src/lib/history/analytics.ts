@@ -150,6 +150,10 @@ export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: numbe
         avgSpeed: moving >= 2 && hours > 0.02 ? round(km / hours, 0) : null,
         from: a.lat != null && a.lon != null ? { lat: a.lat, lon: a.lon } : null,
         to: b.lat != null && b.lon != null ? { lat: b.lat, lon: b.lon } : null,
+        path: snaps
+          .slice(startIdx, endIdx + 1)
+          .filter((s) => s.lat != null && s.lon != null)
+          .map((s) => ({ lat: s.lat as number, lon: s.lon as number, t: s.gpsT ?? s.t })),
         lowPrecision,
         approximate: gap > ACTIVE_GAP_MS || moving < 2,
         cost: price === null || kwh === null ? null : round(kwh * price, 2),

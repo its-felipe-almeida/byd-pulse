@@ -20,10 +20,23 @@ export function demoSnapshots(capacityKwh: number, now = Date.now()): Snapshot[]
   const drive = (t: number, km: number, kwhPer100: number, to: { lat: number; lon: number }) => {
     const minutes = Math.max(10, Math.round(km / 0.7));
     const steps = Math.max(2, Math.round(minutes / 5));
+    const last = out[out.length - 1];
+    const from = last?.lat != null && last?.lon != null ? { lat: last.lat, lon: last.lon } : home;
+    // A gently curving route with a little noise, like 5-minute GPS readings.
+    const bend = (rand() - 0.5) * 0.4;
     for (let i = 1; i <= steps; i++) {
       odo += km / steps;
       soc -= ((km / steps) * kwhPer100) / 100 / capacityKwh * 100;
-      push(t + i * 5 * 60_000, { speed: i === steps ? 0 : 40 + Math.round(rand() * 50) }, i === steps ? to : null);
+      const f = i / steps;
+      const arc = Math.sin(Math.PI * f) * bend;
+      const at =
+        i === steps
+          ? to
+          : {
+              lat: from.lat + (to.lat - from.lat) * f + (to.lon - from.lon) * arc + (rand() - 0.5) * 0.002,
+              lon: from.lon + (to.lon - from.lon) * f - (to.lat - from.lat) * arc + (rand() - 0.5) * 0.002,
+            };
+      push(t + i * 5 * 60_000, { speed: i === steps ? 0 : 40 + Math.round(rand() * 50) }, at);
     }
     return t + steps * 5 * 60_000;
   };

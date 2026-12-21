@@ -56,11 +56,6 @@ export const SETTINGS: SettingDef[] = [
   },
 
   // Atualizações
-  {
-    key: "UI_AUTO_CHECK_SECONDS", section: "updates", kind: "select", label: "Verificar o carro com a página aberta",
-    help: "Só enquanto a página está aberta e visível. Cada verificação acorda o módulo do carro.", fallback: "60",
-    options: [{ value: "30", label: "A cada 30 s" }, { value: "60", label: "A cada 1 min" }, { value: "120", label: "A cada 2 min" }, { value: "300", label: "A cada 5 min" }, { value: "0", label: "Desligado" }],
-  },
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: "Consulta em segundo plano", help: "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga.", fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },
   { key: "BYD_CACHE_SECONDS", section: "updates", kind: "number", label: "Reaproveitar a última leitura completa durante", help: "Abrir a página dentro deste tempo não volta a perguntar ao carro.", fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
   { key: "BYD_MQTT", section: "updates", kind: "toggle", label: "Notificações em tempo real da BYD (MQTT)", fallback: "1", restart: true },
@@ -79,7 +74,7 @@ export const SETTINGS: SettingDef[] = [
 ];
 
 export const SECTIONS: { id: SettingDef["section"]; title: string; description: string }[] = [
-  { id: "updates", title: "Atualizações e cache", description: "Com que frequência o painel pergunta ao carro. Menos perguntas poupam a bateria de 12 V." },
+  { id: "updates", title: "Atualizações e cache", description: "Com a página aberta, o painel lê o carro ao abrir e quando carregas em Atualizar. Aqui defines o que corre em segundo plano." },
   { id: "battery", title: "Bateria e custos", description: "Usados no Histórico para calcular energia e custos." },
   { id: "security", title: "Modo", description: "Dados de demonstração." },
 ];

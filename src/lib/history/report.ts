@@ -1,7 +1,7 @@
 import "server-only";
 import { isDemoMode } from "@/lib/byd/config";
 import { numSetting, setting } from "@/lib/settings/store";
-import { listVehicles } from "@/lib/byd/service";
+import { listVehiclesOrSaved } from "@/lib/byd/service";
 import { aggregate, detectCharges, detectTrips, guessCapacity, normalize } from "./analytics";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
@@ -11,7 +11,7 @@ import type { HistoryReport } from "./types";
 export async function buildReport(vin: string): Promise<HistoryReport> {
   const demo = isDemoMode();
   // Stored history stays visible when the BYD cloud is unreachable.
-  const vehicles = await listVehicles().then((r) => r.vehicles).catch(() => []);
+  const vehicles = await listVehiclesOrSaved().then((r) => r.vehicles).catch(() => []);
   const v = vehicles.find((x) => x.vin === vin) ?? {};
   const envCap = numSetting("BYD_BATTERY_KWH", 0);
   const modelCap = guessCapacity(`${v.outModelType ?? ""} ${v.modelName ?? ""}`);

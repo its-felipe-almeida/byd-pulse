@@ -1,3 +1,5 @@
+import type { Json } from "@/lib/byd/types";
+
 /** One reading of the car, stored as a line of JSON in data/history/<vin>.jsonl. */
 export interface Snapshot {
   /** When the car took the reading (ms). */
@@ -13,6 +15,10 @@ export interface Snapshot {
   chargePowerKw: number | null;
   lat?: number | null;
   lon?: number | null;
+  /** When the car's GPS took the position (ms), from the GPS reply. */
+  gpsT?: number | null;
+  /** What BYD returned for this reading (realtime, charging, GPS). Kept on disk only. */
+  raw?: { realtime?: Json; charging?: Json; gps?: Json };
   insideTemp?: number | null;
 }
 
@@ -44,6 +50,8 @@ export interface Trip {
   avgSpeed: number | null;
   from: { lat: number; lon: number } | null;
   to: { lat: number; lon: number } | null;
+  /** GPS readings from departure to arrival, in order (may be empty). */
+  path: { lat: number; lon: number; t: number }[];
   /** Too short for the 1 % SoC resolution to give a reliable consumption. */
   lowPrecision: boolean;
   /** Start time is estimated (sparse readings before departure). */

@@ -106,6 +106,10 @@ export function describeChange(c: FieldChange): { label: string; from: string; t
   return { label, from: show(c.from), to: show(c.to) };
 }
 
+/** Shown wherever events are listed: BYD only reports state when asked. */
+export const STALE_NOTE =
+  "Os eventos vêm de consultas periódicas ao carro. Alterações que acontecem entre duas consultas (por exemplo, abrir e fechar uma porta em poucos minutos) podem não aparecer, e o estado mostrado pode estar desatualizado.";
+
 export const EVENT_TITLE: Record<string, string> = {
   auto: "Verificação automática",
   vehicleInfo: "Estado do veículo",
@@ -236,6 +240,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
               <IconX size={16} />
             </button>
           </div>
+          <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-ink-2">{STALE_NOTE}</p>
           <div className="mt-4">
             <Segmented
               label="Filtro"

@@ -12,6 +12,8 @@
  * pyBYD client (https://github.com/jkaberg/pyBYD).
  */
 import "server-only";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { decodeEnvelope, encodeEnvelope } from "./bangcle";
 import type { BydConfig } from "./config";
 import {
@@ -63,6 +65,53 @@ interface Session {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The BYD session is kept on disk (data/byd-session.json, mode 600), so a
+ * server restart reuses it instead of logging in again. BYD throttles logins
+ * (code 1033 "Rede ocupada"), so after a failed login no new attempt is made
+ * for a while: 5 min, then 15, 30 and at most 60 min.
+ */
+const SESSION_FILE = path.join(process.cwd(), "data", "byd-session.json");
+const BACKOFF_MIN = [5, 15, 30, 60];
+
+const gLogin = globalThis as unknown as { bydLoginBlock?: { until: number; failures: number; error: BydApiError; key: string } };
+
+function accountKey(c: BydConfig): string {
+  return md5Hex(`${c.username.toLowerCase()}|${c.baseUrl}|${c.identifierType}`);
+}
+
+function loadSession(c: BydConfig): Session | null {
+  try {
+    if (!existsSync(SESSION_FILE)) return null;
+    const saved = JSON.parse(readFileSync(/*turbopackIgnore: true*/ SESSION_FILE, "utf8")) as { account?: string; session?: Session };
+    if (saved.account !== accountKey(c) || !saved.session) return null;
+    return Date.now() - saved.session.createdAt < SESSION_TTL_MS ? saved.session : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(c: BydConfig, session: Session | null): void {
+  try {
+    mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
+    const tmp = `${SESSION_FILE}.tmp`;
+    writeFileSync(tmp, JSON.stringify(session ? { account: accountKey(c), session } : {}), { mode: 0o600 });
+    renameSync(tmp, SESSION_FILE);
+  } catch {
+    // Not fatal: the session still lives in memory.
+  }
+}
+
+/** Identifies the credentials a failed login used: a block only applies to the same ones. */
+function credentialsKey(c: BydConfig): string {
+  return md5Hex(`${accountKey(c)}|${md5Hex(c.password)}`);
+}
+
+/** Forget a login block, e.g. after the account changed. */
+export function clearLoginBlock(): void {
+  gLogin.bydLoginBlock = undefined;
+}
 
 export class BydClient {
   private session: Session | null = null;
@@ -189,8 +238,10 @@ export class BydClient {
     if (code !== "0") {
       const hint =
         code === "3008"
-          ? " | A BYD recebeu a requisição, mas recusou o e-mail/senha. Confira BYD_USERNAME e a região (BYD_REGION). Se a senha tem $ ou #, o .env.local a corrompe: use BYD_PASSWORD_BASE64."
-          : "";
+          ? " | A BYD recusou o e-mail ou a palavra-passe. Confirma-os na página de login."
+          : code === "1033"
+            ? " | A BYD está a limitar os logins desta conta. Espera alguns minutos."
+            : "";
       throw new BydApiError(`Falha no login BYD: code=${code} ${String(response.message ?? "")}${hint}`, code, "/app/account/login");
     }
     const data = JSON.parse(aesDecryptUtf8(String(response.respondData), pwdLoginKey(c.password)));
@@ -209,9 +260,30 @@ export class BydClient {
 
   private async ensureSession(): Promise<Session> {
     if (this.session && Date.now() - this.session.createdAt < SESSION_TTL_MS) return this.session;
+    const saved = loadSession(this.config);
+    if (saved) return (this.session = saved);
+    const block = gLogin.bydLoginBlock;
+    if (block && Date.now() < block.until && block.key === credentialsKey(this.config)) {
+      const at = new Date(block.until).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+      throw new BydApiError(`${block.error.message} (o painel só volta a tentar o login às ${at}, para não ser bloqueado pela BYD)`, block.error.code, block.error.endpoint);
+    }
     if (!this.loginPromise) {
       this.loginPromise = this.login()
-        .then((s) => (this.session = s))
+        .then((s) => {
+          gLogin.bydLoginBlock = undefined;
+          saveSession(this.config, s);
+          return (this.session = s);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof BydApiError) {
+            const key = credentialsKey(this.config);
+            const prev = gLogin.bydLoginBlock?.key === key ? gLogin.bydLoginBlock.failures : 0;
+            const failures = prev + 1;
+            const minutes = BACKOFF_MIN[Math.min(failures, BACKOFF_MIN.length) - 1];
+            gLogin.bydLoginBlock = { until: Date.now() + minutes * 60_000, failures, error: err, key };
+          }
+          throw err;
+        })
         .finally(() => (this.loginPromise = null));
     }
     return this.loginPromise;
@@ -278,6 +350,7 @@ export class BydClient {
     } catch (err) {
       if (err instanceof BydApiError && SESSION_EXPIRED_CODES.has(err.code)) {
         this.session = null;
+        saveSession(this.config, null);
         return this.postTokenOnce(endpoint, { ...inner, random: randomHex16(), timeStamp: String(this.now()) }, userType);
       }
       throw err;
@@ -336,6 +409,7 @@ export class BydClient {
   /** Drop the session so the next call logs in again (e.g. MQTT key went stale). */
   resetSession(): void {
     this.session = null;
+    saveSession(this.config, null);
   }
 
   // ------------------------------------------------------------------ data API

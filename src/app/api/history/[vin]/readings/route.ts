@@ -1,0 +1,66 @@
+import type { NextRequest } from "next/server";
+import { isDemoMode } from "@/lib/byd/config";
+import { demoSnapshots } from "@/lib/history/demo";
+import { readingsBetween } from "@/lib/history/store";
+import type { Snapshot } from "@/lib/history/types";
+import { allEvents } from "@/lib/live/bus";
+
+const LOOKBACK_MS = 12 * 3600_000;
+const MATCH_MS = 2 * 60_000;
+
+/**
+ * The readings behind one trip (GET ?from=ms&to=ms): the last reading before
+ * departure plus every reading until arrival, each with what BYD returned.
+ * Readings stored before BYD's reply was kept get it from the event log when
+ * one was received within two minutes.
+ */
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) {
+  const vin = decodeURIComponent((await ctx.params).vin);
+  const from = Number(request.nextUrl.searchParams.get("from"));
+  const to = Number(request.nextUrl.searchParams.get("to"));
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {
+    return Response.json({ error: "Intervalo inválido" }, { status: 400 });
+  }
+  const all: Snapshot[] = isDemoMode()
+    ? demoSnapshots(60)
+        .filter((s) => s.t >= from - LOOKBACK_MS && s.t <= to)
+        .map((s) => ({ ...s, raw: demoRaw(s) }))
+    : readingsBetween(vin, from - LOOKBACK_MS, to);
+  const before = all.filter((s) => s.t < from - 5 * 60_000);
+  const inside = all.filter((s) => s.t >= from - 5 * 60_000);
+  const readings = [...before.slice(-1), ...inside];
+
+  const missing = readings.filter((s) => !s.raw);
+  let fromLog = 0;
+  if (missing.length && !isDemoMode()) {
+    const events = allEvents(vin).filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
+    for (const s of missing) {
+      let best: { d: number; raw: unknown } | null = null;
+      for (const e of events) {
+        const d = Math.abs(e.at - s.t);
+        if (d <= MATCH_MS && (!best || d < best.d)) best = { d, raw: e.raw };
+      }
+      if (best) {
+        s.raw = best.raw as Snapshot["raw"];
+        fromLog++;
+      }
+    }
+  }
+  return Response.json({ readings, fromLog }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Demo readings: a reply shaped like BYD's, built from the simulated values. */
+function demoRaw(s: Snapshot): Snapshot["raw"] {
+  return {
+    realtime: {
+      time: Math.round(s.t / 1000),
+      elecPercent: s.soc,
+      enduranceMileage: s.rangeKm,
+      totalMileage: s.odoKm,
+      speed: s.speed,
+      chargingState: s.charging ? 1 : 0,
+      onlineState: 1,
+    },
+    ...(s.lat != null && s.lon != null ? { gps: { latitude: s.lat, longitude: s.lon, gpsTimeStamp: Math.round(s.t / 1000) } } : {}),
+  };
+}

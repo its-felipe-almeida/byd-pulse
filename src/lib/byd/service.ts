@@ -1,4 +1,6 @@
 import "server-only";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { BydApiError, BydClient } from "./client";
 import { isDemoMode, loadConfig } from "./config";
 import { numSetting } from "@/lib/settings/store";
@@ -54,13 +56,47 @@ export function errorMessage(err: unknown): string {
   return String(err);
 }
 
+const VEHICLES_FILE = path.join(process.cwd(), "data", "vehicles.json");
+
+/** The account's cars as last seen, kept on disk so pages work while BYD is unreachable. */
+function savedVehicles(): Json[] | null {
+  try {
+    if (existsSync(VEHICLES_FILE)) return JSON.parse(readFileSync(/*turbopackIgnore: true*/ VEHICLES_FILE, "utf8")) as Json[];
+  } catch {}
+  // No copy yet: at least the cars this dashboard has history for.
+  const dir = path.join(process.cwd(), "data", "history");
+  if (!existsSync(dir)) return null;
+  const vins = readdirSync(dir)
+    .filter((f) => f.endsWith(".jsonl") && f !== "events.jsonl")
+    .map((f) => ({ vin: f.slice(0, -6) }) as Json);
+  return vins.length ? vins : null;
+}
+
 export async function listVehicles(force = false): Promise<{ demo: boolean; vehicles: Json[] }> {
   if (isDemoMode()) return { demo: true, vehicles: demoVehicles() };
   const cached = globalForByd.bydVehicles;
   if (!force && cached && Date.now() - cached.at < 3600_000) return { demo: false, vehicles: cached.data };
   const vehicles = await client().getVehicles();
   globalForByd.bydVehicles = { at: Date.now(), data: vehicles };
+  try {
+    mkdirSync(path.dirname(VEHICLES_FILE), { recursive: true });
+    writeFileSync(VEHICLES_FILE, JSON.stringify(vehicles), { mode: 0o600 });
+  } catch {}
   return { demo: false, vehicles };
+}
+
+/**
+ * Like listVehicles, but when BYD cannot be reached it answers with the last
+ * known list (offline: true) so pages that read local data still open.
+ */
+export async function listVehiclesOrSaved(force = false): Promise<{ demo: boolean; vehicles: Json[]; offline?: boolean; warning?: string }> {
+  try {
+    return await listVehicles(force);
+  } catch (err) {
+    const saved = savedVehicles();
+    if (!saved) throw err;
+    return { demo: false, vehicles: saved, offline: true, warning: errorMessage(err) };
+  }
 }
 
 async function settle<T>(errors: Record<string, string>, key: string, fn: () => Promise<T>): Promise<T | null> {

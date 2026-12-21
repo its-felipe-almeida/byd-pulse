@@ -5,7 +5,7 @@ import type { Json } from "@/lib/byd/types";
 import type { LiveEvent } from "@/lib/live/types";
 import { fmt } from "@/lib/format";
 import { IconBell, IconSearch } from "./icons";
-import { EVENT_TITLE, EventItem, SOURCE, StatusDot, dayLabel, headline, describeChange, liveLabel, useLive } from "./live";
+import { EVENT_TITLE, STALE_NOTE, EventItem, SOURCE, StatusDot, dayLabel, headline, describeChange, liveLabel, useLive } from "./live";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
 
@@ -135,6 +135,10 @@ export function EventsPage() {
           >
             Exportar JSON
           </button>
+        </div>
+
+        <div className="mb-4">
+          <Notice tone="neutral">{STALE_NOTE}</Notice>
         </div>
 
         {error ? (

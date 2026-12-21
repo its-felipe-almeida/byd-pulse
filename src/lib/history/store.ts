@@ -23,7 +23,9 @@ export function readSnapshots(vin: string): Snapshot[] {
     for (const line of readFileSync(/*turbopackIgnore: true*/ file, "utf8").split("\n")) {
       if (!line.trim()) continue;
       try {
-        list.push(JSON.parse(line) as Snapshot);
+        const { raw: _raw, ...snap } = JSON.parse(line) as Snapshot;
+        void _raw; // BYD's raw replies stay on disk; see readingsBetween()
+        list.push(snap);
       } catch {
         // skip a torn line
       }
@@ -50,8 +52,27 @@ export function appendSnapshot(vin: string, snap: Snapshot): boolean {
   }
   mkdirSync(DIR, { recursive: true });
   appendFileSync(/*turbopackIgnore: true*/ fileFor(vin), JSON.stringify(snap) + "\n");
-  list.push(snap);
+  const { raw: _raw, ...light } = snap;
+  void _raw;
+  list.push(light);
   return true;
+}
+
+/** Readings between two times, read from disk with BYD's raw replies. */
+export function readingsBetween(vin: string, from: number, to: number): Snapshot[] {
+  const file = fileFor(vin);
+  if (!existsSync(file)) return [];
+  const out: Snapshot[] = [];
+  for (const line of readFileSync(/*turbopackIgnore: true*/ file, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const s = JSON.parse(line) as Snapshot;
+      if (s.t >= from && s.t <= to) out.push(s);
+    } catch {
+      // skip a torn line
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 export function lastSnapshot(vin: string): Snapshot | null {
@@ -59,12 +80,18 @@ export function lastSnapshot(vin: string): Snapshot | null {
   return list[list.length - 1] ?? null;
 }
 
+/** A timestamp from the car (seconds or ms) in ms, or null. */
+function carTime(v: unknown): number | null {
+  const n = num(v);
+  return n && n > 0 ? (n < 1e12 ? n * 1000 : n) : null;
+}
+
 /** Build a snapshot from a realtime payload (HTTP or MQTT vehicleInfo) and optional charging/GPS data. */
 export function snapshotFrom(rt: Json | null, src: Snapshot["src"], extra: { charging?: Json | null; gps?: Json | null } = {}): Snapshot | null {
   if (!rt) return null;
   if (num(rt.onlineState) === 0 && !num(rt.elecPercent)) return null; // asleep placeholder
-  const timeRaw = num(rt.time);
-  const t = timeRaw && timeRaw > 0 ? (timeRaw < 1e12 ? timeRaw * 1000 : timeRaw) : Date.now();
+  // The car's own timestamp for this reading, not when the dashboard received it.
+  const t = carTime(rt.time) ?? Date.now();
   const soc = num(rt.elecPercent, { negativeIsNull: true }) ?? num(extra.charging?.soc, { negativeIsNull: true });
   const odo = num(rt.totalMileage);
   const state = num(extra.charging?.chargingState ?? rt.chargingState ?? rt.chargeState);
@@ -85,6 +112,12 @@ export function snapshotFrom(rt: Json | null, src: Snapshot["src"], extra: { cha
     chargePowerKw: charging ? (power ?? (rate !== null && rate > -999 ? Math.abs(rate) : null)) : null,
     lat: validGps ? lat : null,
     lon: validGps ? lon : null,
+    gpsT: validGps ? carTime(extra.gps?.gpsTimeStamp) : null,
+    raw: {
+      realtime: rt,
+      ...(extra.charging ? { charging: extra.charging } : {}),
+      ...(extra.gps ? { gps: extra.gps } : {}),
+    },
     insideTemp: num(rt.tempInCar),
   };
 }

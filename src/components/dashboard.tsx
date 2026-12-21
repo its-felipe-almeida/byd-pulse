@@ -103,9 +103,10 @@ export function Dashboard() {
   );
 
   useEffect(() => {
-    // Initial load for the selected car; the fetch updates state when it resolves.
+    // Like the official app: opening the page asks the car for fresh data once.
+    // After that, only the Atualizar button asks again.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(false);
+    void load(true);
   }, [load]);
 
   // Live updates: merge BYD pushes as they arrive; re-read the server's copy after other events.
@@ -136,74 +137,6 @@ export function Dashboard() {
   useEffect(() => {
     liveStatus.current = live.status;
   }, [live.status]);
-  // Automatic check while the page is open: BYD does not push lock/door changes by itself.
-  // The interval is a server setting (Configurações), shared by every browser.
-  const [auto, setAuto] = useState(60);
-  useEffect(() => {
-    let off = false;
-    fetch("/api/settings", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { settings?: { key: string; value: string }[] } | null) => {
-        const v = Number(j?.settings?.find((x) => x.key === "UI_AUTO_CHECK_SECONDS")?.value);
-        if (!off && Number.isFinite(v)) setAuto(v);
-      })
-      .catch(() => {});
-    return () => {
-      off = true;
-    };
-  }, []);
-  const [checking, setChecking] = useState(false);
-  const [nextAt, setNextAt] = useState<number | null>(null);
-  const lastCheck = useRef(0);
-  const quickCheck = useCallback(async () => {
-    if (!vin) return;
-    lastCheck.current = Date.now();
-    setChecking(true);
-    try {
-      await fetch(`/api/vehicles/${encodeURIComponent(vin)}/realtime`, { method: "POST" });
-      // The result arrives through the live stream; read the server's copy too in case it is down.
-      if (liveStatus.current !== "open") await peek();
-    } catch {
-      // next tick
-    } finally {
-      setChecking(false);
-    }
-  }, [vin, peek]);
-  const hasData = data !== null;
-  useEffect(() => {
-    if (!auto || !hasData) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNextAt(null);
-      return;
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
-    if (!lastCheck.current) lastCheck.current = Date.now();
-    const schedule = () => {
-      if (stopped) return;
-      clearTimeout(timer);
-      if (document.visibilityState !== "visible") {
-        setNextAt(null); // paused while the page is hidden
-        return;
-      }
-      const at = Math.max(Date.now(), lastCheck.current + auto * 1000);
-      setNextAt(at);
-      timer = setTimeout(async () => {
-        if (document.visibilityState !== "visible") return schedule();
-        setNextAt(null);
-        await quickCheck();
-        schedule();
-      }, at - Date.now());
-    };
-    schedule();
-    document.addEventListener("visibilitychange", schedule);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", schedule);
-    };
-  }, [auto, quickCheck, hasData]);
-
   useEffect(() => {
     // Fallback when the live stream is down: read the server's copy (never wakes the car).
     const tick = () => {
@@ -266,16 +199,9 @@ export function Dashboard() {
                 aria-hidden
               />
               <span>
-                {live.status === "open" ? "Ao vivo" : live.status === "connecting" ? "A ligar…" : "Sem ligação ao vivo"}
-                <span className="text-ink-3"> · </span>
-                {data.liveAt && data.liveAt > data.fetchedAt ? `último aviso do carro ${timeAgo(data.liveAt)}` : `leitura completa ${timeAgo(data.fetchedAt)}`}
+                Leitura de <span className="tabular font-medium text-ink">{readingTime(data)}</span>
+                {loading ? <span className="text-accent"> · a atualizar…</span> : null}
               </span>
-              {auto ? (
-                <span className="inline-flex items-center gap-2" title="Enquanto a página está aberta, pergunta o estado ao carro. Muda o intervalo em Definições.">
-                  <span className="text-ink-3">·</span>
-                  {checking ? <span className="text-accent">A verificar o carro…</span> : <Countdown at={nextAt} />}
-                </span>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -917,19 +843,14 @@ function VehicleCard({ vehicle }: { vehicle: Json }) {
   );
 }
 
-/** "próxima em 42 s": when the open page will next ask the car. */
-function Countdown({ at }: { at: number | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  if (at === null) return <span className="text-ink-3">Verificação em pausa</span>;
-  const left = Math.max(0, Math.ceil((at - now) / 1000));
-  const text = left >= 60 ? `${Math.floor(left / 60)} min ${String(left % 60).padStart(2, "0")} s` : `${left} s`;
-  return (
-    <span className="tabular-nums text-ink-3" aria-live="off" title="Tempo até à próxima verificação automática">
-      Próxima verificação em <span className="font-medium text-ink-2">{text}</span>
-    </span>
-  );
+/** When the data shown was read by the car: its own timestamp, or a later BYD push. */
+function readingTime(data: OverviewResponse): string {
+  const raw = Number(data.realtime?.time);
+  const car = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : null;
+  let at = car ?? data.fetchedAt;
+  if (data.liveAt && data.liveAt > at) at = data.liveAt;
+  const d = new Date(at);
+  const clock = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? clock : `${d.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" })}, ${clock}`;
 }
