@@ -13,10 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Meu BYD", template: "%s · Meu BYD" },
-  description: "Estado, carregamento, consumo e histórico do seu BYD, a partir da nuvem da BYD.",
-  applicationName: "Meu BYD",
-  appleWebApp: { capable: true, title: "Meu BYD", statusBarStyle: "black-translucent" },
+  title: { default: "BYD Pulse", template: "%s · BYD Pulse" },
+  description: "Estado, carregamento, consumo e histórico do teu BYD, a partir da nuvem da BYD.",
+  applicationName: "BYD Pulse",
+  appleWebApp: { capable: true, title: "BYD Pulse", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

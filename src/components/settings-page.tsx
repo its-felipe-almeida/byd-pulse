@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
+import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
 import { timeAgo } from "@/lib/format";
 import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
 import { AppHeader, Footer } from "./nav";
@@ -24,7 +24,7 @@ const ICON: Record<string, ReactNode> = {
 const INPUT =
   "h-10 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60";
 
-const SOURCE_LABEL = { page: "Definido aqui", env: "De .env.local", default: "Padrão" } as const;
+const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão" } as const;
 
 function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -96,10 +96,7 @@ export function SettingsPage() {
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Definições</h1>
-          <p className="mt-1.5 text-sm text-ink-2">
-            O que mudares aqui fica guardado neste computador, em <code className="text-ink">data/settings.json</code>, e tem prioridade sobre o{" "}
-            <code className="text-ink">.env.local</code>. Aplica-se logo, sem reiniciar o servidor.
-          </p>
+          <p className="mt-1.5 text-sm text-ink-2">As alterações ficam guardadas neste computador e aplicam-se logo, sem reiniciar o servidor.</p>
         </div>
 
         {error ? (
@@ -120,6 +117,7 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            <SessionCard state={state} busy={busy} run={run} />
             <StatusCard state={state} busy={busy} run={run} setState={setState} setNotice={setNotice} />
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>
@@ -131,7 +129,7 @@ export function SettingsPage() {
                       view={view.get(def.key)}
                       value={draft[def.key] ?? (def.kind === "secret" ? "" : (view.get(def.key)?.value ?? ""))}
                       onChange={(v) => setDraft((d) => ({ ...d, [def.key]: v }))}
-                      onReset={() => void save({ [def.key]: null }, `"${def.label}" voltou ao valor do .env.local ou ao padrão.`)}
+                      onReset={() => void save({ [def.key]: null }, `"${def.label}" voltou ao valor padrão.`)}
                       disabled={busy !== null}
                     />
                   ))}
@@ -272,7 +270,7 @@ function Field({
           <span className={`rounded px-1.5 py-0.5 ${source === "page" ? "bg-accent/10 text-accent" : "bg-surface-2"}`}>{SOURCE_LABEL[source]}</span>
           {source === "page" ? (
             <button onClick={onReset} disabled={disabled} className="font-medium text-ink-2 hover:text-ink hover:underline">
-              Repor
+              Repor padrão
             </button>
           ) : null}
         </p>
@@ -303,7 +301,7 @@ function StatusCard({
     <Card title="Estado do servidor" subtitle="O que está a correr agora neste computador." icon={<IconBolt size={16} />}>
       {state.demo ? (
         <div className="mb-3">
-          <Notice tone="warning">Modo de demonstração: os dados são fictícios. Preenche a conta BYD em baixo para ver o teu carro.</Notice>
+          <Notice tone="warning">Modo de demonstração: os dados são fictícios. Desliga-o em «Modo», mais abaixo, para ver o teu carro.</Notice>
         </div>
       ) : null}
       <div className="divide-y divide-line text-sm">
@@ -359,3 +357,58 @@ function StatusCard({
   );
 }
 
+function SessionCard({ state, busy, run }: { state: State; busy: string | null; run: (label: string, fn: () => Promise<void>) => Promise<void> }) {
+  const user = state.settings.find((s) => s.key === "BYD_USERNAME");
+  const val = (k: string) => state.settings.find((s) => s.key === k)?.value ?? "";
+  const regionLabel = REGION_OPTIONS.find((r) => r.value === val("BYD_REGION"))?.label ?? val("BYD_REGION");
+  const logout = (label: string, body: object, confirmText?: string) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    void run(label, async () => {
+      const r = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(`Erro ${r.status}`);
+      // Full reload: drop the live stream and every cached state.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/login");
+    });
+  };
+  const btn = "h-9 rounded-lg px-3 text-sm font-medium ring-1 ring-inset ring-line transition hover:bg-surface-2 disabled:opacity-60";
+  return (
+    <Card title="Conta e sessão" subtitle="Para mudar a conta ou a região, termina a sessão e entra de novo." icon={<IconLock size={16} />}>
+      <div className="divide-y divide-line text-sm">
+        <Row label="Conta">{user?.value ? <span className="break-all font-medium">{user.value}</span> : "—"}</Row>
+        <Row label="Entrar com">{val("BYD_IDENTIFIER_TYPE") === "1" ? "Telemóvel" : "E-mail"}</Row>
+        <Row label="Região">{regionLabel}</Row>
+        <Row label="País e idioma">
+          {val("BYD_COUNTRY_CODE")} · {val("BYD_LANGUAGE")}
+        </Row>
+        <Row label="Fuso horário">{val("BYD_TIME_ZONE")}</Row>
+        <Row label="Guardada em">Só neste computador</Row>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className={`${btn} text-ink`} disabled={busy !== null} onClick={() => logout("logout", {})}>
+          Terminar sessão
+        </button>
+        <button
+          className={`${btn} text-ink-2`}
+          disabled={busy !== null}
+          onClick={() => logout("everywhere", { everywhere: true }, "Terminar a sessão em todos os browsers e telemóveis?")}
+        >
+          Terminar em todos os dispositivos
+        </button>
+        <button
+          className={`${btn} text-critical`}
+          disabled={busy !== null}
+          onClick={() =>
+            logout(
+              "forget",
+              { forget: true },
+              "Apagar o e-mail e a palavra-passe da BYD guardados neste computador? A recolha em segundo plano pára até entrares de novo.",
+            )
+          }
+        >
+          Esquecer conta neste computador
+        </button>
+      </div>
+    </Card>
+  );
+}

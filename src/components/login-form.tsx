@@ -1,0 +1,208 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { REGION_OPTIONS } from "@/lib/settings/schema";
+import { IconLock } from "./icons";
+import { AppMark } from "./nav";
+import { Notice, Segmented } from "./ui";
+
+const INPUT =
+  "h-11 w-full rounded-xl bg-surface-1 px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+
+/** Defaults for an account in Portugal. */
+const DEFAULTS = { region: "eu", country: "PT", language: "pt", timeZone: "Europe/Lisbon", identifierType: "0" as "0" | "1" };
+
+const TIME_ZONES = [
+  "Europe/Lisbon",
+  "Atlantic/Madeira",
+  "Atlantic/Azores",
+  "Europe/London",
+  "Europe/Madrid",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "America/Sao_Paulo",
+  "America/Mexico_City",
+  "Asia/Singapore",
+  "Australia/Sydney",
+];
+
+function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Sign in with the BYD app's account. BYD checks it; the password stays on this computer. */
+export function LoginForm() {
+  const params = useSearchParams();
+  const [identifierType, setIdentifierType] = useState(DEFAULTS.identifierType);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [region, setRegion] = useState(DEFAULTS.region);
+  const [country, setCountry] = useState(DEFAULTS.country);
+  const [language, setLanguage] = useState(DEFAULTS.language);
+  const [timeZone, setTimeZone] = useState(DEFAULTS.timeZone);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const phone = identifierType === "1";
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, region, country, language, timeZone, identifierType }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!r.ok || !j.ok) throw new Error(j.error ?? `Erro ${r.status}`);
+      const next = params.get("next");
+      window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-7 flex flex-col items-center text-center">
+          <AppMark className="h-14 w-14" />
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">Entrar no BYD Pulse</h1>
+          <p className="mt-1.5 text-sm text-ink-2">Usa a mesma conta da app da BYD.</p>
+        </div>
+
+        <form onSubmit={submit} className="animate-in space-y-5 rounded-2xl border border-line bg-surface-1 p-5 shadow-card sm:p-6">
+          {error ? <Notice tone="critical">{error}</Notice> : null}
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Entrar com</span>
+            <Segmented
+              label="Entrar com"
+              value={identifierType}
+              onChange={setIdentifierType}
+              options={[
+                { value: "0", label: "E-mail" },
+                { value: "1", label: "Telemóvel", disabled: true },
+              ]}
+            />
+          </div>
+
+          <Field id="username" label={phone ? "Telemóvel" : "E-mail"}>
+            <input
+              id="username"
+              type={phone ? "tel" : "email"}
+              autoComplete="username"
+              required
+              autoFocus
+              value={username}
+              disabled={busy}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder={phone ? "912 345 678" : "nome@exemplo.com"}
+              className={INPUT}
+            />
+          </Field>
+
+          <Field id="password" label="Palavra-passe">
+            <div className="relative">
+              <input
+                id="password"
+                type={show ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                disabled={busy}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`${INPUT} pr-20`}
+              />
+              <button
+                type="button"
+                onClick={() => setShow((s) => !s)}
+                className="absolute inset-y-0 right-2 my-auto h-8 rounded-lg px-2 text-xs font-medium text-ink-2 hover:text-ink"
+              >
+                {show ? "Esconder" : "Mostrar"}
+              </button>
+            </div>
+          </Field>
+
+          <fieldset className="space-y-4 border-t border-line pt-5">
+            <legend className="sr-only">Região da conta</legend>
+            <p className="-mt-1 text-xs text-ink-2">Conta BYD de Portugal. Estes valores estão fixos.</p>
+            <Field id="region" label="Região do servidor BYD">
+              <select id="region" value={region} disabled onChange={(e) => setRegion(e.target.value)} className={INPUT}>
+                {REGION_OPTIONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="country" label="Código do país">
+                <input
+                  id="country"
+                  value={country}
+                  maxLength={2}
+                  required
+                  disabled
+                  onChange={(e) => setCountry(e.target.value.toUpperCase())}
+                  className={`${INPUT} uppercase`}
+                />
+              </Field>
+              <Field id="language" label="Idioma da conta">
+                <input
+                  id="language"
+                  value={language}
+                  maxLength={5}
+                  required
+                  disabled
+                  onChange={(e) => setLanguage(e.target.value.toLowerCase())}
+                  className={INPUT}
+                />
+              </Field>
+            </div>
+            <Field id="timeZone" label="Fuso horário">
+              <input
+                id="timeZone"
+                list="time-zones"
+                value={timeZone}
+                required
+                disabled
+                onChange={(e) => setTimeZone(e.target.value)}
+                className={INPUT}
+              />
+              <datalist id="time-zones">
+                {TIME_ZONES.map((z) => (
+                  <option key={z} value={z} />
+                ))}
+              </datalist>
+            </Field>
+          </fieldset>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-white transition hover:opacity-90 disabled:opacity-70"
+          >
+            {busy ? "A verificar com a BYD…" : "Entrar"}
+          </button>
+        </form>
+
+        <p className="mt-5 flex items-center justify-center gap-2 px-1 text-xs text-ink-3">
+          <IconLock size={14} className="shrink-0" />
+          <span>Os teus dados estão seguros.</span>
+        </p>
+      </div>
+    </main>
+  );
+}

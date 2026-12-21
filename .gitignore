@@ -47,3 +47,4 @@ next-env.d.ts
 
 # settings saved from the Definições page (contains secrets)
 /data/settings.json
+/data/session.key

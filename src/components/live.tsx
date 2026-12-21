@@ -275,7 +275,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
         </div>
         <footer className="border-t border-line px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Link
-            href="/eventos"
+            href="/events"
             onClick={onClose}
             className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-surface-2 text-sm font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-3"
           >

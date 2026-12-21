@@ -218,7 +218,7 @@ export function Dashboard() {
   }, [peek]);
 
   const vehicle = data?.vehicle ?? vehicles?.find((v) => v.vin === vin) ?? null;
-  const name = str(vehicle?.autoAlias) ?? str(vehicle?.outModelType) ?? str(vehicle?.modelName) ?? "Meu BYD";
+  const name = str(vehicle?.autoAlias) ?? str(vehicle?.outModelType) ?? str(vehicle?.modelName) ?? "O meu carro";
   const model = str(vehicle?.outModelType) ?? str(vehicle?.modelName);
   const plate = str(vehicle?.autoPlate);
 
@@ -523,7 +523,7 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
       error={error}
       className="md:col-span-2"
       action={
-        <Link href="/historico" className="text-xs font-semibold text-accent hover:underline">
+        <Link href="/history" className="text-xs font-semibold text-accent hover:underline">
           Ver por viagem →
         </Link>
       }

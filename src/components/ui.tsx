@@ -160,7 +160,7 @@ export function Segmented<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: ReactNode }[];
+  options: { value: T; label: ReactNode; disabled?: boolean }[];
   label: string;
 }) {
   return (
@@ -169,9 +169,11 @@ export function Segmented<T extends string>({
         <button
           key={o.value}
           role="radio"
+          type="button"
           aria-checked={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${value === o.value ? "bg-surface-1 text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-1 text-ink shadow-sm ring-1 ring-line" : "text-ink-2 enabled:hover:text-ink"}`}
         >
           {o.label}
         </button>

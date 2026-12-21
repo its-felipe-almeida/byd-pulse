@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Meu BYD",
-    short_name: "Meu BYD",
+    name: "BYD Pulse",
+    short_name: "BYD Pulse",
     description: "Estado, carregamento, consumo e histórico do seu BYD.",
-    start_url: "/",
+    start_url: "/home",
     display: "standalone",
     background_color: "#0b0c0e",
     theme_color: "#0b0c0e",

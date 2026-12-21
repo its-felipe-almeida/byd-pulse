@@ -7,6 +7,7 @@ export interface SettingDef {
   label: string;
   help?: string;
   kind: SettingKind;
+  /** "account" settings are set on the login page, not on Definições. */
   section: "account" | "updates" | "battery" | "security";
   /** Value used when neither the page nor .env.local sets one. */
   fallback: string;
@@ -50,7 +51,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "BYD_LANGUAGE", section: "account", kind: "text", label: "Idioma da conta", fallback: "pt", placeholder: "pt", relogin: true, restart: true },
   { key: "BYD_TIME_ZONE", section: "account", kind: "text", label: "Fuso horário", help: "Usado nos dias e meses do Histórico.", fallback: "Europe/Lisbon", placeholder: "Europe/Lisbon" },
   {
-    key: "BYD_IDENTIFIER_TYPE", section: "account", kind: "select", label: "Tipo de login", fallback: "0", relogin: true, restart: true,
+    key: "BYD_IDENTIFIER_TYPE", section: "account", kind: "select", label: "Entrar com", fallback: "0", relogin: true, restart: true,
     options: [{ value: "0", label: "E-mail" }, { value: "1", label: "Telemóvel" }],
   },
 
@@ -74,15 +75,13 @@ export const SETTINGS: SettingDef[] = [
   },
 
   // Segurança
-  { key: "DASHBOARD_PASSWORD", section: "security", kind: "secret", label: "Palavra-passe do painel", help: "Pedida pelo browser para abrir o painel. Recomendado se o painel for acessível fora deste computador. Deixa em branco para manter a atual.", fallback: "" },
   { key: "BYD_DEMO", section: "security", kind: "toggle", label: "Modo de demonstração", help: "Mostra dados fictícios em vez do teu carro.", fallback: "0", relogin: true, restart: true },
 ];
 
 export const SECTIONS: { id: SettingDef["section"]; title: string; description: string }[] = [
-  { id: "account", title: "Conta BYD", description: "A conta usada para falar com o teu carro." },
   { id: "updates", title: "Atualizações e cache", description: "Com que frequência o painel pergunta ao carro. Menos perguntas poupam a bateria de 12 V." },
   { id: "battery", title: "Bateria e custos", description: "Usados no Histórico para calcular energia e custos." },
-  { id: "security", title: "Segurança e modo", description: "Proteção do painel e dados de demonstração." },
+  { id: "security", title: "Modo", description: "Dados de demonstração." },
 ];
 
 export type SettingSource = "page" | "env" | "default";

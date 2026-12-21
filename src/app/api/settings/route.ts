@@ -2,10 +2,13 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { isDemoMode } from "@/lib/byd/config";
 import { clearCache, errorMessage, listVehicles, resetByd } from "@/lib/byd/service";
+import { applySettings } from "@/lib/settings/apply";
 import { collectorStatus, restartCollector } from "@/lib/history/collector";
 import { record } from "@/lib/live/bus";
 import { SETTINGS } from "@/lib/settings/schema";
-import { pageValues, replacePageValues, saveSettings, settingsView } from "@/lib/settings/store";
+import { setting, settingsView } from "@/lib/settings/store";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE, SESSION_DAYS, createSession } from "@/lib/auth/session";
 
 const DATA = path.join(process.cwd(), "data", "history");
 
@@ -89,29 +92,13 @@ export async function PUT(req: Request) {
   const checked = validate(body.changes);
   if ("error" in checked) return Response.json({ error: checked.error }, { status: 400 });
 
-  const before = pageValues();
-  const changed = saveSettings(checked.ok);
-  const defs = SETTINGS.filter((s) => changed.includes(s.key));
-  const relogin = defs.some((d) => d.relogin);
-  const restart = defs.some((d) => d.restart);
-
-  if (relogin) {
-    resetByd();
-    if (!isDemoMode()) {
-      try {
-        await listVehicles(true);
-      } catch (err) {
-        // Keep what worked: put the old values back.
-        replacePageValues(before);
-        resetByd();
-        return Response.json({ error: `A BYD recusou o login: ${errorMessage(err)}. Nada foi alterado.` }, { status: 400 });
-      }
-    }
-  }
-  if (restart) restartCollector();
-  if (changed.length) {
-    const names = defs.map((d) => d.label).join(", ");
-    record({ vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names}` });
+  const res = await applySettings(checked.ok);
+  if (!res.ok) return Response.json({ error: `${res.error}. Nada foi alterado.` }, { status: 400 });
+  const { changed, relogin } = res;
+  if (changed.includes("BYD_USERNAME")) {
+    // Sessions are tied to the account: keep this browser signed in to the new one.
+    const user = (setting("BYD_USERNAME") ?? "").trim();
+    if (user) (await cookies()).set(SESSION_COOKIE, createSession(user), { httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86_400 });
   }
   return Response.json({ ...state(), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
 }

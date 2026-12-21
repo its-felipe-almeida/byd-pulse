@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
-import { IconBell, IconGear, IconChart, IconChevron, IconLive, IconMonitor, IconMoon, IconSun } from "./icons";
+import { IconBell, IconGear, IconLogout, IconChart, IconChevron, IconLive, IconMonitor, IconMoon, IconSun } from "./icons";
 
 type Theme = "system" | "light" | "dark";
 export type Section = "live" | "history" | "events" | "settings";
@@ -59,10 +59,10 @@ function BottomTabs({ current }: { current: Section }) {
       aria-label="Secções"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-[var(--header)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 sm:hidden"
     >
-      {item("/", "Agora", <IconLive size={20} />, current === "live")}
-      {item("/historico", "Histórico", <IconChart size={20} />, current === "history")}
-      {item("/eventos", "Eventos", <IconBell size={20} />, current === "events")}
-      {item("/definicoes", "Definições", <IconGear size={20} />, current === "settings")}
+      {item("/home", "Agora", <IconLive size={20} />, current === "live")}
+      {item("/history", "Histórico", <IconChart size={20} />, current === "history")}
+      {item("/events", "Eventos", <IconBell size={20} />, current === "events")}
+      {item("/settings", "Definições", <IconGear size={20} />, current === "settings")}
     </nav>
   );
 }
@@ -80,10 +80,10 @@ function Tabs({ current }: { current: Section }) {
   );
   return (
     <nav aria-label="Secções" className="hidden rounded-xl bg-surface-2 p-1 ring-1 ring-inset ring-line sm:flex">
-      {item("/", "Agora", <IconLive size={16} />, current === "live")}
-      {item("/historico", "Histórico", <IconChart size={16} />, current === "history")}
-      {item("/eventos", "Eventos", <IconBell size={16} />, current === "events")}
-      {item("/definicoes", "Definições", <IconGear size={16} />, current === "settings")}
+      {item("/home", "Agora", <IconLive size={16} />, current === "live")}
+      {item("/history", "Histórico", <IconChart size={16} />, current === "history")}
+      {item("/events", "Eventos", <IconBell size={16} />, current === "events")}
+      {item("/settings", "Definições", <IconGear size={16} />, current === "settings")}
     </nav>
   );
 }
@@ -134,15 +134,60 @@ export function AppMark({ className = "" }: { className?: string }) {
 
 function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="Meu BYD, início">
+    <Link href="/home" className="flex items-center gap-2.5" aria-label="BYD Pulse, início">
       <AppMark className="h-8 w-8" />
-      <span className="text-[15px] font-semibold tracking-tight text-ink">Meu BYD</span>
+      <span className="hidden whitespace-nowrap text-[15px] font-semibold tracking-tight text-ink min-[400px]:inline">BYD Pulse</span>
     </Link>
   );
 }
 
+/** Sign out from any page. */
+function LogoutButton() {
+  const [busy, setBusy] = useState(false);
+  const logout = async () => {
+    setBusy(true);
+    await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+    // Full reload: drop the live stream and every cached state.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  };
+  return (
+    <button
+      onClick={logout}
+      disabled={busy}
+      title="Terminar sessão"
+      aria-label="Terminar sessão"
+      className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-60"
+    >
+      <IconLogout size={16} />
+      <span className="hidden md:inline">{busy ? "A sair…" : "Sair"}</span>
+    </button>
+  );
+}
+
+/** When the session ends, any API call answers 401 { login: true }: go to the login page. */
+function useSessionGuard() {
+  useEffect(() => {
+    const w = window as typeof window & { __bydGuard?: boolean };
+    if (w.__bydGuard) return;
+    w.__bydGuard = true;
+    const original = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const res = await original(...args);
+      if (res.status === 401 && res.headers.get("content-type")?.includes("json")) {
+        const body = (await res.clone().json().catch(() => null)) as { login?: boolean } | null;
+        // A full reload on purpose: it drops every open stream and state.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        if (body?.login) window.location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      }
+      return res;
+    };
+  }, []);
+}
+
 /** Sticky app header shared by every page. */
 export function AppHeader({ current, children }: { current: Section; children?: ReactNode }) {
+  useSessionGuard();
   return (
     <>
     <header className="sticky top-0 z-30 border-b border-line bg-[var(--header)] pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150">
@@ -154,6 +199,7 @@ export function AppHeader({ current, children }: { current: Section; children?: 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {children}
           <ThemeToggle />
+          <LogoutButton />
         </div>
       </div>
     </header>
