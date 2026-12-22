@@ -453,7 +453,7 @@ function Figure({ icon, caption, value, unit }: { icon: ReactNode; caption: stri
         <span className={`${MONO} truncate text-xs text-ink-2`}>{caption}</span>
       </div>
       <p className="tabular whitespace-nowrap text-[42px] font-light short:text-[29px] leading-none tracking-[-0.04em]">
-        {value} <span className="text-[0.5em] tracking-[-0.01em] text-ink-2">{unit}</span>
+        {value} {value === "—" ? null : <span className="text-[0.5em] tracking-[-0.01em] text-ink-2">{unit}</span>}
       </p>
     </div>
   );
