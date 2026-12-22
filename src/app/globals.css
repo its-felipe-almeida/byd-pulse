@@ -4,7 +4,7 @@
 @custom-variant desk (@media (min-width: 1100px));
 
 /*
- * One theme: frosted glass over a storm photo. Surfaces are translucent white, so they only
+ * One theme: frosted glass over a dark photo. Surfaces are translucent white, so they only
  * work over the dimmed photo; anything that floats over content uses the opaque --pop.
  * Chart colours pass the dataviz palette checks on the dimmed glass (about #26363f).
  */
@@ -84,13 +84,12 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The storm photo behind every page. To change it, replace src/assets/storm-background.jpg.
-   Current one: "Lightning Near Norman Oklahoma" (NOAA, 1980), public domain, via Wikimedia Commons, darkened. */
+/* The photo behind every page; components/scene.tsx picks one per page load. */
 .scene {
   position: fixed;
   inset: 0;
   z-index: -2;
-  background: url("../assets/storm-background.jpg") center 25% / cover no-repeat;
+  background: center / cover no-repeat;
 }
 .scene::after {
   content: "";
