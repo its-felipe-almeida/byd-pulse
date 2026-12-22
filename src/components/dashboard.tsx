@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import {
   CHARGE_LABEL,
@@ -13,7 +13,6 @@ import {
   fmtDate,
   normalizeUnit,
   num,
-  powerGear,
   seatLevel,
   sentry,
   steeringHeat,
@@ -22,22 +21,16 @@ import {
   tireUnit,
   toDate,
 } from "@/lib/format";
-import { BatteryRing, DistributionBar } from "./charts";
+import { DistributionBar } from "./charts";
 import {
   IconAlert,
-  IconBattery,
   IconBell,
-  IconBolt,
   IconCar,
   IconCheck,
-  IconExternal,
   IconFan,
-  IconGauge,
   IconLeaf,
   IconLock,
-  IconOdometer,
   IconPie,
-  IconPin,
   IconPlug,
   IconRefresh,
   IconShield,
@@ -46,11 +39,13 @@ import {
   IconUnlock,
   IconWrench,
 } from "./icons";
-import { Card, EmptyState, Notice, Pill, Row, Skeleton, SkeletonCard, Stat, useTick, type Tone } from "./ui";
+import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { LiveEvents, LiveToast, applyPatch, useLive } from "./live";
+import { Hero, HeroError, type Glance } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
+import type { HistoryReport } from "@/lib/history/types";
 
 type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string };
 type OverviewResponse = VehicleOverview & { cached?: boolean; error?: string };
@@ -62,6 +57,8 @@ export function Dashboard() {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<HistoryReport | null>(null);
+  const [reportKey, setReportKey] = useState(0);
   useTick();
 
   const loadVehicles = useCallback(() => {
@@ -131,12 +128,9 @@ export function Dashboard() {
   const live = useLive(vin, (ev) => {
     if (ev.patch) setData((cur) => (cur ? applyPatch(cur, ev) : cur));
     else if (ev.source === "refresh" || ev.source === "mqtt") void peek();
+    if (ev.event === "history" || ev.source === "refresh") setReportKey((k) => k + 1);
     if (ev.changes.length) setToast(ev);
   });
-  const liveStatus = useRef<string>("connecting");
-  useEffect(() => {
-    liveStatus.current = live.status;
-  }, [live.status]);
   useEffect(() => {
     // Fallback when the live stream is down: read the server's copy (never wakes the car).
     const tick = () => {
@@ -150,6 +144,26 @@ export function Dashboard() {
     };
   }, [peek]);
 
+  // Trips, charges and past readings for the hero; read from this server, never from the car.
+  useEffect(() => {
+    if (!vin) return;
+    const ctl = new AbortController();
+    fetch(`/api/history/${encodeURIComponent(vin)}`, { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((res: HistoryReport & { error?: string }) => {
+        if (!res.error) setReport(res);
+      })
+      .catch(() => {}); // the hero shows its empty states
+    return () => ctl.abort();
+  }, [vin, reportKey]);
+
+  const [query, setQuery] = useState({ text: "", n: 0 });
+  const search = useCallback((text: string) => setQuery((q) => ({ text, n: q.n + 1 })), []);
+  useEffect(() => {
+    if (query.n) document.getElementById("todos-os-dados")?.scrollIntoView({ behavior: "smooth" });
+  }, [query]);
+
+  const noCars = vehicles !== null && !vehicles.length;
   const vehicle = data?.vehicle ?? vehicles?.find((v) => v.vin === vin) ?? null;
   const name = str(vehicle?.autoAlias) ?? str(vehicle?.outModelType) ?? str(vehicle?.modelName) ?? "O meu carro";
   const model = str(vehicle?.outModelType) ?? str(vehicle?.modelName);
@@ -164,74 +178,36 @@ export function Dashboard() {
           onClick={() => load(true)}
           disabled={loading || !vin}
           title="Pede dados novos ao carro. Cada atualização acorda o carro."
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
+          className="inline-flex h-9 items-center gap-2 rounded-lg bg-sun px-3 text-sm font-semibold text-sun-ink shadow-sm transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
         >
           <IconRefresh size={16} className={loading ? "animate-spin" : ""} />
           <span className="hidden sm:inline">{loading ? "A contactar o carro…" : "Atualizar"}</span>
         </button>
       </AppHeader>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0">
-            {vehicle ? (
-              <>
-                <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{name}</h1>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                  {model && model !== name ? <span>{model}</span> : null}
-                  {plate ? (
-                    <span className="rounded-md border border-line-strong bg-surface-1 px-2 py-0.5 font-mono text-xs font-medium tracking-wider text-ink">{plate}</span>
-                  ) : null}
-                  {demo ? <Pill tone="warning">Modo demonstração</Pill> : null}
-                </div>
-              </>
-            ) : (
-              <>
-                <Skeleton className="h-8 w-56" />
-                <Skeleton className="mt-3 h-5 w-40" />
-              </>
-            )}
-          </div>
-          {data ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-              <span
-                className={`h-2 w-2 rounded-full ${loading ? "animate-pulse bg-accent" : live.status === "open" ? "bg-good" : "bg-warning"}`}
-                aria-hidden
-              />
-              <span>
-                Leitura de <span className="tabular font-medium text-ink">{readingTime(data)}</span>
-                {loading ? <span className="text-accent"> · a atualizar…</span> : null}
-              </span>
-            </div>
-          ) : null}
-        </div>
+      {noCars ? null : (
+        <Hero
+          data={data}
+          name={vehicle ? name : null}
+          crumbs={["BYD Pulse", model !== name ? model : null, plate, demo ? "Modo demonstração" : null].filter((c) => c !== null)}
+          glance={glanceItems(data?.realtime ?? null)}
+          loading={loading}
+          reading={data ? readingTime(data) : null}
+          report={report}
+          notice={error ? <HeroError onRetry={() => (vin ? load(false) : loadVehicles())}>{error}</HeroError> : null}
+          onSearch={search}
+        />
+      )}
 
-        {error ? (
-          <Notice
-            tone="critical"
-            action={
-              <button onClick={() => (vin ? load(false) : loadVehicles())} className="shrink-0 text-sm font-semibold text-accent hover:underline">
-                Tentar de novo
-              </button>
-            }
-          >
-            <span className="font-medium">Não foi possível obter os dados.</span> <span className="text-ink-2">{error}</span>
-          </Notice>
+      <main className={`mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 ${noCars ? "pt-8" : "pt-2"}`}>
+        {noCars ? (
+          <Card>
+            <EmptyState icon={<IconCar />} title="Nenhum veículo nesta conta">
+              Confirme que o e-mail em BYD_USERNAME é o mesmo da app BYD e que o carro aparece lá.
+            </EmptyState>
+          </Card>
         ) : null}
-
-        {!data && !error ? (
-          vehicles && !vehicles.length ? (
-            <Card>
-              <EmptyState icon={<IconCar />} title="Nenhum veículo nesta conta">
-                Confirme que o e-mail em BYD_USERNAME é o mesmo da app BYD e que o carro aparece lá.
-              </EmptyState>
-            </Card>
-          ) : (
-            <LoadingGrid />
-          )
-        ) : null}
-
-        {data ? <Overview data={data} /> : null}
+        {data ? <Overview data={data} query={query} /> : null}
       </main>
       <Footer />
       <LiveToast ev={toast} onDone={clearToast} />
@@ -239,108 +215,15 @@ export function Dashboard() {
   );
 }
 
-function LoadingGrid() {
-  return (
-    <div>
-      <p className="mb-4 flex items-center gap-2 text-sm text-ink-2">
-        <IconRefresh size={14} className="animate-spin" />A ligar à nuvem da BYD… a primeira leitura pode demorar até 30 segundos.
-      </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <SkeletonCard className="md:col-span-2 h-72" lines={5} />
-        <SkeletonCard className="h-72" lines={5} />
-        <SkeletonCard className="md:col-span-2" />
-        <SkeletonCard />
-      </div>
-    </div>
-  );
-}
-
 function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="col-span-full mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{children}</h2>;
 }
 
-function Overview({ data }: { data: OverviewResponse }) {
+function Overview({ data, query }: { data: OverviewResponse; query: { text: string; n: number } }) {
   const rt = data.realtime;
-  const ch = data.charging;
-  const status = chargeStatus(rt, ch);
-  const soc = num(rt?.elecPercent, { negativeIsNull: true }) ?? num(ch?.soc, { negativeIsNull: true }) ?? num(rt?.powerBattery, { negativeIsNull: true });
-  const range = num(rt?.enduranceMileage, { negativeIsNull: true }) ?? num(rt?.evEndurance, { negativeIsNull: true });
-  const fuelRange = num(rt?.oilEndurance, { negativeIsNull: true });
-  const fuelPct = num(rt?.oilPercent, { negativeIsNull: true });
-  const odometer = num(rt?.totalMileage) ?? num(data.vehicle.totalMileage);
-  const online = rt ? num(rt.onlineState) : null;
-  const fullH = num(ch?.fullHour ?? rt?.fullHour, { negativeIsNull: true });
-  const fullM = num(ch?.fullMinute ?? rt?.fullMinute, { negativeIsNull: true });
-  const chargePower = num(ch?.chargePower ?? rt?.chargePower);
-  const rate = num(rt?.rate);
-  const updated = toDate(rt?.time) ?? toDate(ch?.updateTime);
-  const charging = status === "charging";
-  const power = charging ? (chargePower ?? (rate !== null && rate > -999 ? Math.abs(rate) : null)) : null;
-  const powerUnit = str(ch?.chargePowerUnit ?? rt?.chargePowerUnit) ?? "kW";
-  const minsLeft = fullH !== null || fullM !== null ? (fullH ?? 0) * 60 + (fullM ?? 0) : null;
-  const doneAt = charging && minsLeft ? new Date(data.fetchedAt + minsLeft * 60_000) : null;
-  const glance = glanceItems(rt);
-
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {/* Battery hero */}
-      <Card
-        title="Bateria e autonomia"
-        icon={<IconBattery size={16} />}
-        subtitle={updated ? `Leitura do carro de ${fmtDate(updated)}` : undefined}
-        error={data.errors.realtime}
-        className="md:col-span-2"
-        action={online === null ? null : online > 0 ? <Pill tone="good">Online</Pill> : <Pill tone="neutral">Em repouso</Pill>}
-      >
-        <div className="flex items-center gap-5 sm:gap-8">
-          <BatteryRing percent={soc} charging={charging} className="h-32 w-32 sm:h-44 sm:w-44" />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-ink-2">Autonomia elétrica</div>
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="tabular text-4xl font-semibold tracking-tight sm:text-5xl">{fmt(range, "", 0)}</span>
-              <span className="text-base font-medium text-ink-2 sm:text-lg">km</span>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-              <Pill tone={charging ? "good" : status === "plugged" || status === "scheduled" ? "accent" : "neutral"} icon={charging ? <IconBolt size={12} /> : <IconPlug size={12} />}>
-                {CHARGE_LABEL[status]}
-                {power !== null ? ` · ${fmt(power, powerUnit)}` : ""}
-              </Pill>
-              {doneAt ? (
-                <span className="text-sm text-ink-2">
-                  Completa às{" "}
-                  <span className="font-medium text-ink">{doneAt.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}</span>
-                  <span className="hidden text-ink-3 sm:inline"> · {fullH ?? 0} h {String(fullM ?? 0).padStart(2, "0")} min</span>
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-3 gap-x-4 gap-y-4 border-t border-line pt-5 sm:gap-x-6">
-          <Stat icon={<IconOdometer size={14} />} label="Quilómetros" value={fmt(odometer, "", 0)} unit="km" />
-          <Stat icon={<IconGauge size={14} />} label="Velocidade" value={fmt(num(rt?.speed), "", 0)} unit="km/h" hint={powerGear(rt?.powerGear) ?? undefined} />
-          {fuelRange !== null || fuelPct !== null ? (
-            <Stat label="Combustível" value={fmt(fuelRange, "", 0)} unit="km" hint={fuelPct !== null ? `Depósito ${fmt(fuelPct, "%")}` : undefined} />
-          ) : (
-            charging ? (
-              <Stat icon={<IconBolt size={14} />} label="Potência de carga" value={power !== null ? fmt(power) : "—"} unit={power !== null ? powerUnit : undefined} />
-            ) : (
-              <Stat icon={<IconThermo size={14} />} label="Interior" value={fmt(num(rt?.tempInCar), "", 0)} unit="°C" />
-            )
-          )}
-        </div>
-        {glance.length ? (
-          <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
-            {glance.map((g) => (
-              <Pill key={g.label} tone={g.tone} icon={g.icon}>
-                {g.label}
-              </Pill>
-            ))}
-          </div>
-        ) : null}
-      </Card>
-
-      <LocationCard gps={data.gps} error={data.errors.gps} />
-
+      <SectionTitle>Consumo</SectionTitle>
       <ConsumptionCard energy={data.energy} rt={rt} error={data.errors.energy} />
       <DistributionCard energy={data.energy} />
 
@@ -349,23 +232,24 @@ function Overview({ data }: { data: OverviewResponse }) {
       <TiresCard rt={rt} />
       <ClimateCard rt={rt} />
       <SystemsCard rt={rt} />
-      <ChargingCard ch={ch} rt={rt} error={data.errors.charging} />
+      <ChargingCard ch={data.charging} rt={rt} error={data.errors.charging} />
       <NotificationsCard items={data.notifications} error={data.errors.notifications} />
 
       <SectionTitle>Veículo</SectionTitle>
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
       <VehicleCard vehicle={data.vehicle} />
-      <div className="md:col-span-2 xl:col-span-3">
-        <RawData data={data} />
+      <div id="todos-os-dados" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
+        {/* A new search from the hero remounts it, open and already filtered. */}
+        <RawData key={query.n} data={data} initialQuery={query.text} />
       </div>
     </div>
   );
 }
 
-/** One-line summary chips under the hero, so the important states are visible without scrolling. */
-function glanceItems(rt: Json | null): { label: string; tone: Tone; icon?: ReactNode }[] {
+/** One-line summary chips in the hero, so the important states are visible without scrolling. */
+function glanceItems(rt: Json | null): Glance[] {
   if (!rt) return [];
-  const out: { label: string; tone: Tone; icon?: ReactNode }[] = [];
+  const out: Glance[] = [];
   const locks = ["leftFrontDoorLock", "rightFrontDoorLock", "leftRearDoorLock", "rightRearDoorLock"].map((k) => LOCK(rt[k])).filter(Boolean);
   if (locks.length) {
     const locked = locks.every((l) => l === "Trancada");
@@ -382,54 +266,6 @@ function glanceItems(rt: Json | null): { label: string; tone: Tone; icon?: React
   const inside = num(rt.tempInCar);
   if (inside !== null) out.push({ label: `${fmt(inside, "°C", 0)} no interior`, tone: "neutral", icon: <IconThermo size={12} /> });
   return out;
-}
-
-function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
-  const lat = num(gps?.latitude);
-  const lon = num(gps?.longitude);
-  const valid = lat !== null && lon !== null && !(lat === 0 && lon === 0);
-  const d = 0.006;
-  return (
-    <Card
-      title="Localização"
-      icon={<IconPin size={16} />}
-      className="md:col-span-2 xl:col-span-1"
-      subtitle={gps ? `GPS ${timeAgo(gps.gpsTimeStamp ?? gps.time)}` : undefined}
-      error={error}
-      action={
-        valid ? (
-          <a
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-2"
-            href={`https://www.google.com/maps?q=${lat},${lon}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Google Maps <IconExternal size={12} />
-          </a>
-        ) : null
-      }
-    >
-      {valid ? (
-        <div className="flex flex-1 flex-col">
-          <div className="relative min-h-52 flex-1 overflow-hidden rounded-xl border border-line bg-surface-2">
-            <iframe
-              title="Mapa com a posição do carro"
-              className="map-frame absolute inset-0 h-full w-full"
-              loading="lazy"
-              src={`https://www.openstreetmap.org/export/embed.html?bbox=${lon - d},${lat - d},${lon + d},${lat + d}&layer=mapnik&marker=${lat},${lon}`}
-            />
-          </div>
-          <div className="tabular mt-3 font-mono text-xs text-ink-3">
-            {lat.toFixed(5)}, {lon.toFixed(5)}
-          </div>
-        </div>
-      ) : (
-        <EmptyState icon={<IconPin />} title="Localização indisponível">
-          O carro ainda não enviou a posição GPS.
-        </EmptyState>
-      )}
-    </Card>
-  );
 }
 
 function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json | null; error?: string }) {

@@ -190,10 +190,10 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
         title="Eventos ao vivo"
       >
         <StatusDot status={status} />
-        <span className="hidden md:inline">Eventos</span>
-        <IconBell size={16} className="md:hidden" />
+        <span className="hidden lg:inline">Eventos</span>
+        <IconBell size={16} className="lg:hidden" />
         {unseen ? (
-          <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold text-accent-ink">
+          <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-[11px] font-semibold text-sun-ink">
             {unseen > 99 ? "99+" : unseen}
           </span>
         ) : null}

@@ -160,7 +160,7 @@ function LogoutButton() {
       className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-60"
     >
       <IconLogout size={16} />
-      <span className="hidden md:inline">{busy ? "A sair…" : "Sair"}</span>
+      <span className="hidden lg:inline">{busy ? "A sair…" : "Sair"}</span>
     </button>
   );
 }

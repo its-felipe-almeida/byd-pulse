@@ -28,10 +28,10 @@ function flatten(value: unknown, prefix = "", out: [string, string][] = []): [st
   return out;
 }
 
-/** Every field the BYD cloud returned, searchable. */
-export function RawData({ data }: { data: VehicleOverview }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+/** Every field the BYD cloud returned, searchable. Opens straight away when it starts with a search. */
+export function RawData({ data, initialQuery = "" }: { data: VehicleOverview; initialQuery?: string }) {
+  const [open, setOpen] = useState(initialQuery !== "");
+  const [query, setQuery] = useState(initialQuery);
   const rows = useMemo(
     () => SECTIONS.map(([key, label]) => ({ key, label, rows: flatten(data[key]) })),
     [data],

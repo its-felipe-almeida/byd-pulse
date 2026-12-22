@@ -17,24 +17,34 @@ function project(p: Point, z: number) {
   };
 }
 
+function MapPin({ x, y, color }: { x: number; y: number; color: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M0 0C-4-7-14-12-14-22a14 14 0 0 1 28 0C14-12 4-7 0 0z" fill={color} stroke="white" strokeWidth={1.5} />
+      <circle cy={-22} r={5} fill="white" />
+    </g>
+  );
+}
+
 /**
  * A small map with no extra library: OpenStreetMap tiles plus an SVG line
- * through the trip's GPS readings, zoomed to fit them.
+ * through the trip's GPS readings, zoomed to fit them. With `fill` it takes its
+ * parent's size and marks start and end with pins, leaving room for overlays.
  */
-export function TripMap({ points, height = 340 }: { points: Point[]; height?: number }) {
+export function TripMap({ points, height: fixed = 340, fill = false }: { points: Point[]; height?: number; fill?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [{ width, height }, setSize] = useState({ width: 0, height: fixed });
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => setSize({ width: Math.round(e.contentRect.width), height: fill ? Math.round(e.contentRect.height) : fixed }));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fill, fixed]);
 
   const view = useMemo(() => {
-    if (!width || !points.length) return null;
-    const pad = 44;
+    if (!width || !height || !points.length) return null;
+    const pad = fill ? 52 : 44;
     let z = MAX_ZOOM;
     for (; z > 2; z--) {
       const px = points.map((p) => project(p, z));
@@ -58,14 +68,14 @@ export function TripMap({ points, height = 340 }: { points: Point[]; height?: nu
       }
     }
     return { tiles, pts: px.map((p) => ({ x: p.x - ox, y: p.y - oy })) };
-  }, [points, width, height]);
+  }, [points, width, height, fill]);
 
   const line = view?.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   const first = view?.pts[0];
   const last = view?.pts[view.pts.length - 1];
 
   return (
-    <div ref={box} className="relative w-full overflow-hidden rounded-xl border border-line bg-surface-2" style={{ height }}>
+    <div ref={box} className={fill ? "absolute inset-0 overflow-hidden bg-surface-2" : "relative w-full overflow-hidden rounded-xl border border-line bg-surface-2"} style={fill ? undefined : { height: fixed }}>
       {view ? (
         <>
           <div className="map-frame absolute inset-0" aria-hidden>
@@ -78,14 +88,16 @@ export function TripMap({ points, height = 340 }: { points: Point[]; height?: nu
             {view.pts.length > 1 ? (
               <>
                 <polyline points={line} fill="none" stroke="white" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
-                <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={line} fill="none" stroke={fill ? "#2e2d2a" : "var(--accent)"} strokeWidth={fill ? 3 : 4} strokeLinecap="round" strokeLinejoin="round" />
               </>
             ) : null}
-            {view.pts.slice(1, -1).map((p, i) => (
+            {(fill ? [] : view.pts.slice(1, -1)).map((p, i) => (
               <circle key={i} cx={p.x} cy={p.y} r={3} fill="white" stroke="var(--accent)" strokeWidth={2} />
             ))}
-            {first ? <circle cx={first.x} cy={first.y} r={8} fill="var(--status-good)" stroke="white" strokeWidth={3} /> : null}
-            {last && view.pts.length > 1 ? <circle cx={last.x} cy={last.y} r={8} fill="var(--status-critical)" stroke="white" strokeWidth={3} /> : null}
+            {fill && first && view.pts.length > 1 ? <MapPin x={first.x} y={first.y} color="#7c6cf2" /> : null}
+            {fill && last ? <MapPin x={last.x} y={last.y} color="#f59e0b" /> : null}
+            {!fill && first ? <circle cx={first.x} cy={first.y} r={8} fill="var(--status-good)" stroke="white" strokeWidth={3} /> : null}
+            {!fill && last && view.pts.length > 1 ? <circle cx={last.x} cy={last.y} r={8} fill="var(--status-critical)" stroke="white" strokeWidth={3} /> : null}
           </svg>
           <a
             href="https://www.openstreetmap.org/copyright"

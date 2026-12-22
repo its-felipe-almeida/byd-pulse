@@ -158,7 +158,7 @@ export function SettingsPage() {
               <button
                 onClick={saveDraft}
                 disabled={busy !== null}
-                className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+                className="h-9 rounded-lg bg-sun px-4 text-sm font-semibold text-sun-ink transition hover:brightness-105 disabled:opacity-60"
               >
                 {busy === "save" ? "A guardar…" : "Guardar alterações"}
               </button>

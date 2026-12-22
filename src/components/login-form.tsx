@@ -192,7 +192,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-white transition hover:opacity-90 disabled:opacity-70"
+            className="h-11 w-full rounded-xl bg-sun text-[15px] font-semibold text-sun-ink transition hover:brightness-105 disabled:opacity-70"
           >
             {busy ? "A verificar com a BYD…" : "Entrar"}
           </button>

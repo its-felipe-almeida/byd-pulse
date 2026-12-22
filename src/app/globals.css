@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Desktop windows too short for the full-size home hero. */
+@custom-variant short (@media (min-width: 80rem) and (max-height: 850px));
+
 /*
  * Design tokens. Light and dark are both chosen (not an automatic flip); chart colours are the
  * validated steps of the dataviz reference palette for each surface. The theme follows the
@@ -7,20 +10,20 @@
  */
 :root {
   color-scheme: light;
-  --page: #f4f5f7;
-  --page-glow: rgba(37, 125, 224, 0.08);
-  --surface-1: #ffffff;
-  --surface-2: #f3f4f6;
-  --surface-3: #e9ebef;
-  --header: rgba(244, 245, 247, 0.82);
-  --border: rgba(11, 11, 11, 0.09);
-  --border-strong: rgba(11, 11, 11, 0.16);
-  --text-primary: #16181d;
-  --text-secondary: #5f6570;
-  --text-tertiary: #8a909b;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --series-1: #257de0;
+  --page: #efebe2;
+  --page-glow: rgba(246, 183, 51, 0.16);
+  --surface-1: #faf7f1;
+  --surface-2: #f0ebe1;
+  --surface-3: #e2dbcd;
+  --header: rgba(244, 240, 233, 0.86);
+  --border: rgba(46, 45, 42, 0.1);
+  --border-strong: rgba(46, 45, 42, 0.18);
+  --text-primary: #2e2d2a;
+  --text-secondary: #625e55;
+  --text-tertiary: #7d776b;
+  --grid: #e4ded1;
+  --axis: #bdb6a8;
+  --series-1: #7c6cf2;
   --series-2: #f47230;
   --series-3: #00b894;
   --series-4: #f2a600;
@@ -28,30 +31,35 @@
   --status-warning: #b87d00;
   --status-serious: #d0612b;
   --status-critical: #d03334;
-  --accent: #1f6fd1;
+  --accent: #8a5600;
   --accent-ink: #ffffff;
+  /* Amber fill for the main buttons and highlights; always with dark ink on it. */
+  --sun: #f6b733;
+  --sun-light: #fbd06a;
+  --sun-ink: #2e2d2a;
+  --glass: rgba(244, 240, 233, 0.94);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
   --shadow-lg: 0 12px 32px -12px rgba(16, 24, 40, 0.18);
-  --map-filter: none;
+  --map-filter: sepia(0.28) saturate(0.75);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --page: #0b0c0e;
-    --page-glow: rgba(51, 140, 237, 0.1);
-    --surface-1: #16181b;
-    --surface-2: #1f2125;
-    --surface-3: #2a2d32;
-    --header: rgba(11, 12, 14, 0.78);
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --text-primary: #eef0f3;
-    --text-secondary: #9ea3ab;
-    --text-tertiary: #6f747c;
-    --grid: #2c2e33;
-    --axis: #474a50;
-    --series-1: #338ced;
+    --page: #161412;
+    --page-glow: rgba(246, 183, 51, 0.08);
+    --surface-1: #201e1a;
+    --surface-2: #2a2722;
+    --surface-3: #38342d;
+    --header: rgba(22, 20, 18, 0.8);
+    --border: rgba(255, 246, 228, 0.09);
+    --border-strong: rgba(255, 246, 228, 0.18);
+    --text-primary: #f2ede3;
+    --text-secondary: #b5aea1;
+    --text-tertiary: #8d867a;
+    --grid: #35312b;
+    --axis: #575147;
+    --series-1: #8475f5;
     --series-2: #e76624;
     --series-3: #00a888;
     --series-4: #d28e05;
@@ -59,8 +67,9 @@
     --status-warning: #fbb315;
     --status-serious: #f18a59;
     --status-critical: #ef5354;
-    --accent: #3b8ff0;
-    --accent-ink: #ffffff;
+    --accent: #f6b733;
+    --accent-ink: #2e2d2a;
+    --glass: rgba(30, 28, 24, 0.9);
     --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
     --shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, 0.7);
     --map-filter: invert(0.92) hue-rotate(180deg) saturate(0.7) brightness(0.95);
@@ -69,20 +78,20 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b0c0e;
-  --page-glow: rgba(51, 140, 237, 0.1);
-  --surface-1: #16181b;
-  --surface-2: #1f2125;
-  --surface-3: #2a2d32;
-  --header: rgba(11, 12, 14, 0.78);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #eef0f3;
-  --text-secondary: #9ea3ab;
-  --text-tertiary: #6f747c;
-  --grid: #2c2e33;
-  --axis: #474a50;
-  --series-1: #338ced;
+  --page: #161412;
+  --page-glow: rgba(246, 183, 51, 0.08);
+  --surface-1: #201e1a;
+  --surface-2: #2a2722;
+  --surface-3: #38342d;
+  --header: rgba(22, 20, 18, 0.8);
+  --border: rgba(255, 246, 228, 0.09);
+  --border-strong: rgba(255, 246, 228, 0.18);
+  --text-primary: #f2ede3;
+  --text-secondary: #b5aea1;
+  --text-tertiary: #8d867a;
+  --grid: #35312b;
+  --axis: #575147;
+  --series-1: #8475f5;
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
@@ -90,8 +99,9 @@
   --status-warning: #fbb315;
   --status-serious: #f18a59;
   --status-critical: #ef5354;
-  --accent: #3b8ff0;
-  --accent-ink: #ffffff;
+  --accent: #f6b733;
+  --accent-ink: #2e2d2a;
+  --glass: rgba(30, 28, 24, 0.9);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
   --shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, 0.7);
   --map-filter: invert(0.92) hue-rotate(180deg) saturate(0.7) brightness(0.95);
@@ -109,6 +119,10 @@
   --color-ink-3: var(--text-tertiary);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-sun: var(--sun);
+  --color-sun-light: var(--sun-light);
+  --color-sun-ink: var(--sun-ink);
+  --color-glass: var(--glass);
   --color-good: var(--status-good);
   --color-warning: var(--status-warning);
   --color-serious: var(--status-serious);
@@ -117,8 +131,8 @@
   --color-s2: var(--series-2);
   --color-s3: var(--series-3);
   --color-s4: var(--series-4);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter-tight);
+  --font-mono: var(--font-jetbrains-mono);
   --shadow-card: var(--shadow);
   --shadow-pop: var(--shadow-lg);
 }
@@ -132,7 +146,7 @@ body {
     radial-gradient(1200px 500px at 15% -10%, var(--page-glow), transparent 60%),
     var(--page);
   color: var(--text-primary);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -197,11 +211,71 @@ body {
   animation: charge-flow 1.2s linear infinite;
 }
 
+/* Home hero: entrance (about 2.8s) and the self-drawing gauge and chart line. */
+.hero-shade {
+  text-shadow: 0 0 14px rgba(20, 45, 80, 0.45);
+}
+.enter {
+  animation: 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.enter-fade {
+  animation-name: enter-fade;
+}
+.enter-title {
+  animation-name: enter-title;
+}
+.enter-up {
+  animation-name: enter-up;
+}
+.enter-side {
+  animation-name: enter-up;
+}
+@media (min-width: 80rem) {
+  .enter-side {
+    animation-name: enter-side;
+  }
+}
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes enter-title {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(36px);
+  }
+}
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+}
+@keyframes enter-side {
+  from {
+    opacity: 0;
+    transform: translateX(80px);
+  }
+}
+.draw-line {
+  stroke-dasharray: 1 2;
+  animation: draw-line 1.4s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1.01;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

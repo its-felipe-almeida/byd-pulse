@@ -48,57 +48,8 @@ export function DistributionBar({ parts }: { parts: { label: string; value: numb
   );
 }
 
-// ------------------------------------------------------------------ battery ring
-
-export function BatteryRing({ percent, charging, className = "h-44 w-44" }: { percent: number | null; charging: boolean; className?: string }) {
-  const id = useId();
-  const p = Math.max(0, Math.min(100, percent ?? 0));
-  const r = 56;
-  const c = 2 * Math.PI * r;
-  const [from, to] = p <= 10 ? ["#ef5354", "#dc3c3d"] : p <= 20 ? ["#fbb315", "#f18a59"] : ["#34d399", "#10b981"];
-  return (
-    <div className={`relative shrink-0 ${className}`}>
-      {charging ? <div className="absolute inset-3 animate-pulse rounded-full bg-good/10 blur-xl" aria-hidden /> : null}
-      <svg viewBox="0 0 128 128" className="relative h-full w-full -rotate-90" role="img" aria-label={percent === null ? "Bateria desconhecida" : `Bateria a ${Math.round(p)} %`}>
-        <defs>
-          <linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={from} />
-            <stop offset="1" stopColor={to} />
-          </linearGradient>
-        </defs>
-        <circle cx="64" cy="64" r={r} fill="none" stroke="var(--surface-3)" strokeWidth="9" />
-        <circle
-          cx="64"
-          cy="64"
-          r={r}
-          fill="none"
-          stroke={`url(#g${id})`}
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray={`${(p / 100) * c} ${c}`}
-          style={{ transition: "stroke-dasharray 0.8s ease-out" }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="tabular text-3xl font-semibold tracking-tight sm:text-4xl">
-          {percent === null ? "—" : Math.round(p)}
-          {percent === null ? null : <span className="text-lg text-ink-2 sm:text-xl">%</span>}
-        </span>
-        <span className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${charging ? "text-good" : "text-ink-2"}`}>
-          {charging ? (
-            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden>
-              <path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z" fill="currentColor" />
-            </svg>
-          ) : null}
-          {charging ? "A carregar" : "Bateria"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 /** Measures the chart container so one SVG unit is one CSS pixel and text never scales. */
-function useWidth(fallback: number) {
+export function useWidth(fallback: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(fallback);
   useEffect(() => {
