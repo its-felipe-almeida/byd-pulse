@@ -12,10 +12,11 @@ Por ordem de prioridade:
 
 As definições estão descritas num único sítio, [`src/lib/settings/schema.ts`](../src/lib/settings/schema.ts), usado pelo servidor e pela página. A leitura e a escrita estão em [`store.ts`](../src/lib/settings/store.ts).
 
-Para usar o `.env.local`, copia o exemplo e reinicia o servidor depois de o alterar:
+Para usar o `.env.local`, cria-o na pasta do projeto, só com as variáveis que quiseres mudar, uma por linha. Reinicia o servidor depois de o alterar. Exemplo:
 
 ```bash
-cp .env.example .env.local
+BYD_POLL_MINUTES=60
+BYD_PRICE_KWH=0.18
 ```
 
 ## Conta BYD
@@ -86,7 +87,7 @@ Regiões disponíveis: `eu`, `br`, `mx`, `sg`, `au`, `jp`, `uz`, `no`, `id`, `tr
 
 Mostra um carro fictício, com 30 dias de histórico simulado e um evento novo a cada 25 segundos. Nunca contacta a BYD.
 
-**Com sessão iniciada:** liga **Modo de demonstração** em Definições. Ao desligar, o painel confirma a conta com a BYD.
+**Com sessão iniciada:** liga **Modo de demonstração** em Definições. Ao desligar, o painel confirma a conta com a BYD. No `.env.local`, a variável é `BYD_DEMO` (`1` liga).
 
 **Sem conta BYD, para desenvolver:** cria um `.env.local` com estes valores e entra em `/login` com o e-mail e a palavra-passe fictícios.
 
