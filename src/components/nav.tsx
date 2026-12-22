@@ -116,9 +116,28 @@ function useSessionGuard() {
   }, []);
 }
 
+// How this page load started, recorded by the first AppHeader of the document (reloads reset it).
+let appOpen: { entry: Section; fresh: boolean } | null = null;
+
+/** The page this document was loaded on, and whether that was the first page of this tab (a fresh app open, not a reload). */
+export function appOpenInfo(): { entry: Section; fresh: boolean } | null {
+  return appOpen;
+}
+
+function recordAppOpen(current: Section) {
+  if (appOpen || typeof window === "undefined") return;
+  let fresh = true;
+  try {
+    fresh = sessionStorage.getItem("byd-opened") !== "1";
+    sessionStorage.setItem("byd-opened", "1");
+  } catch {}
+  appOpen = { entry: current, fresh };
+}
+
 /** Navigation and page header shared by every page. The home page passes the car's name and shows the photo undimmed. */
-export function AppHeader({ current, hello = "Painel do carro", title = "BYD Pulse", children }: { current: Section; hello?: string; title?: string; children?: ReactNode }) {
+export function AppHeader({ current, hello = "Painel do carro", title = "BYD Pulse", children }: { current: Section; hello?: ReactNode; title?: string; children?: ReactNode }) {
   useSessionGuard();
+  recordAppOpen(current);
   return (
     <>
       {current === "live" ? null : <div className="scene-dim" aria-hidden />}

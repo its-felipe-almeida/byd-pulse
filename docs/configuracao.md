@@ -1,0 +1,100 @@
+# Configuração
+
+Não é obrigatório configurar nada: basta entrar em `/login`. Este documento explica o que se pode mudar.
+
+## De onde vem cada valor
+
+Por ordem de prioridade:
+
+1. O que foi guardado pelo painel (login e Definições), em `data/settings.json`.
+2. As variáveis de ambiente ou o `.env.local`.
+3. O valor de origem.
+
+As definições estão descritas num único sítio, [`src/lib/settings/schema.ts`](../src/lib/settings/schema.ts), usado pelo servidor e pela página. A leitura e a escrita estão em [`store.ts`](../src/lib/settings/store.ts).
+
+Para usar o `.env.local`, copia o exemplo e reinicia o servidor depois de o alterar:
+
+```bash
+cp .env.example .env.local
+```
+
+## Conta BYD
+
+Definida na página de login.
+
+| Variável | Origem | Descrição |
+|---|---|---|
+| `BYD_USERNAME` | vazio | E-mail da conta BYD |
+| `BYD_PASSWORD` | vazio | Palavra-passe. Nunca é enviada para o browser |
+| `BYD_PASSWORD_BASE64` | vazio | Só no `.env.local`. Alternativa em base64, com prioridade sobre `BYD_PASSWORD` do mesmo ficheiro |
+| `BYD_REGION` | `br` | Servidor da BYD. O login grava `eu` |
+| `BYD_COUNTRY_CODE` | `BR` | País, duas letras. O login grava `PT` |
+| `BYD_LANGUAGE` | `pt` | Idioma da conta |
+| `BYD_TIME_ZONE` | ver nota | Fuso horário. O login grava `Europe/Lisbon` |
+| `BYD_IDENTIFIER_TYPE` | `0` | `0` para e-mail, `1` para telemóvel |
+
+Os valores de origem ainda são os do Brasil. Se preencheres a conta só no `.env.local`, define também a região, o país e o fuso horário. Sem fuso definido, os pedidos à BYD usam `America/Sao_Paulo` e os cálculos do Histórico usam `Europe/Lisbon`.
+
+**Palavra-passe com `$` ou `#` no `.env.local`:** o Next.js altera estes caracteres ao ler o ficheiro. Usa `BYD_PASSWORD_BASE64`, com o resultado de `echo -n 'palavra-passe' | base64`. Na página de login este problema não existe.
+
+## Atualizações
+
+| Variável | Origem | Descrição |
+|---|---|---|
+| `BYD_POLL_MINUTES` | `30` | Intervalo da consulta em segundo plano, de 0 a 1440 minutos. `0` desliga. Durante uma carga ou viagem passa a 5 minutos |
+| `BYD_CACHE_SECONDS` | `300` | Tempo durante o qual uma leitura completa pode ser reaproveitada |
+| `BYD_MQTT` | `1` | Notificações da BYD em tempo real |
+| `BYD_COLLECTOR` | `1` | Recolha em segundo plano. Desligada, para também o MQTT e o histórico só recebe as leituras feitas pela página Agora |
+
+**Sobre `BYD_CACHE_SECONDS`:** quando a página Agora lê o carro ao abrir, pede sempre uma leitura nova, por isso ignora esta cache. O que evita leituras repetidas é um limite fixo de 10 minutos por separador (`AUTO_READ_MS`, em `dashboard.tsx`). O valor só conta para pedidos sem `refresh=1`, como o botão **Tentar de novo** depois de um erro. O texto de ajuda na página Definições ainda diz que abrir a página usa a cache, o que já não corresponde ao código.
+
+## Bateria e custos
+
+| Variável | Origem | Descrição |
+|---|---|---|
+| `BYD_BATTERY_KWH` | vazio | Capacidade útil, até 250 kWh. Vazio, é estimada pelo modelo |
+| `BYD_PRICE_KWH` | vazio | Preço por kWh. Vazio, os custos não aparecem |
+| `BYD_CURRENCY` | `EUR` | `EUR`, `BRL`, `USD` ou `GBP` |
+
+O preço aplica-se a todo o histórico, incluindo cargas antigas. Não há preços por período nem por local.
+
+## Outras variáveis
+
+Só no ambiente ou no `.env.local`, sem campo na página.
+
+| Variável | Descrição |
+|---|---|
+| `DASHBOARD_PASSWORD` | Pede uma palavra-passe extra (HTTP Basic, qualquer utilizador) antes do login |
+| `BYD_BASE_URL` | Endereço do servidor BYD, em vez do da região |
+| `BYD_APP_VERSION`, `BYD_APP_INNER_VERSION`, `BYD_APP_NAME` | Versão e nome da app que o painel declara à BYD |
+| `BYD_SEND_APP_NAME` | `1` volta a enviar o nome da app no login. Só para diagnóstico: vê [erro 1033](nuvem-byd.md#limite-de-logins-e-erro-1033) |
+| `BYD_TBOX_VERSION` | Versão do módulo telemático indicada nas leituras |
+| `BYD_IMEI`, `BYD_IMEI_MD5`, `BYD_MOBILE_MODEL` | Identificação do dispositivo que o painel declara à BYD |
+
+As variáveis a partir de `BYD_APP_VERSION` são para diagnóstico. Os valores de origem estão em [`config.ts`](../src/lib/byd/config.ts).
+
+## Usar uma conta de outro país
+
+Os campos da página de login estão fixos. Para os libertar, altera `DEFAULTS` e retira o atributo `disabled` dos campos em [`login-form.tsx`](../src/components/login-form.tsx). O servidor já aceita e valida os outros valores.
+
+Regiões disponíveis: `eu`, `br`, `mx`, `sg`, `au`, `jp`, `uz`, `no`, `id`, `tr`, `kr`, `in`, `vn`, `sa`, `om` e `kz`. A conta só existe no servidor da região onde foi criada.
+
+## Modo de demonstração
+
+Mostra um carro fictício, com 30 dias de histórico simulado e um evento novo a cada 25 segundos. Nunca contacta a BYD.
+
+**Com sessão iniciada:** liga **Modo de demonstração** em Definições. Ao desligar, o painel confirma a conta com a BYD.
+
+**Sem conta BYD, para desenvolver:** cria um `.env.local` com estes valores e entra em `/login` com o e-mail e a palavra-passe fictícios.
+
+```bash
+BYD_DEMO=1
+BYD_USERNAME=demo@exemplo.com
+BYD_PASSWORD=demo
+BYD_REGION=eu
+BYD_COUNTRY_CODE=PT
+BYD_LANGUAGE=pt
+BYD_IDENTIFIER_TYPE=0
+```
+
+São precisas todas as linhas. Se algum valor da conta for diferente do que a página de login envia, o painel tenta confirmar a conta e recusa, porque em demonstração não fala com a BYD. Faz isto numa pasta sem `data/settings.json`, porque esse ficheiro tem prioridade.

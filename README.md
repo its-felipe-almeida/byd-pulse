@@ -1,94 +1,67 @@
-# Meu BYD — painel do carro (Next.js + TypeScript)
+# BYD Pulse
 
-Painel web que se conecta à mesma nuvem usada pelo app **BYD** (antigo *BYD Auto Link*, versão internacional) e mostra as informações do seu carro:
+Painel web, em português, para acompanhar um carro BYD. Lê a mesma nuvem que a app oficial da BYD e mostra a bateria, a autonomia, o carregamento, a localização, o estado do carro e um histórico de cargas e viagens que a própria BYD não guarda.
 
-- **Bateria e autonomia**: % de carga, autonomia elétrica (e de combustível nos híbridos), odômetro, velocidade, estado ligado/desligado
-- **Carregamento**: carregando / conectado / agendado, potência, tempo para carga completa, agendamento
-- **Consumo**: média geral, últimos 50 km, gráfico dos últimos 7 dias comparado com a média do modelo
-- **Para onde foi a energia** nos últimos 50 km (tração, ar-condicionado, eletrônicos, outros)
-- **Localização** no mapa (OpenStreetMap) com link para o Google Maps
-- **Portas, travas, janelas, porta-malas, capô e modo sentinela**
-- **Pressão dos pneus** e alertas do TPMS
-- **Clima**: temperatura interna e ajustada, A/C, aquecimento/ventilação dos bancos e volante
-- **Sistemas e alertas**: ABS, ESP, EPS, airbags, sistema de potência, revisão, freio de estacionamento
-- **Histórico de manutenção** e **dados do veículo**
-- **Todos os dados**: tabela pesquisável com todos os campos brutos que a nuvem retornou
+É um projeto pessoal e não oficial, sem ligação à BYD. Corre no teu computador ou servidor, com a tua conta BYD.
 
-## Histórico de cargas e viagens (página "Histórico")
+## O que faz
 
-A nuvem da BYD **não guarda** histórico de cargas nem de viagens. Ela só informa o estado atual do carro. Por isso o próprio painel monta o histórico:
+| Página | Endereço | Para que serve |
+|---|---|---|
+| **Agora** | `/home` | Estado do carro neste momento: bateria, autonomia, localização, portas, pneus, climatização, alertas |
+| **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
+| **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
+| **Definições** | `/settings` | Sessão, estado do servidor, atualizações, bateria e custos |
+| **Entrar** | `/login` | Login com a conta da app BYD |
 
-- Enquanto o servidor roda, um coletor em segundo plano (`src/lib/history/collector.ts`) recebe os avisos automáticos da BYD (MQTT, não acorda o carro) e consulta o carro a cada `BYD_POLL_MINUTES` (padrão 30 min; 5 min durante carga ou viagem).
-- Cada leitura (bateria, odômetro, carregando, local) é gravada em `data/history/<VIN>.jsonl`.
-- A partir dessas leituras ele detecta **cargas** (início/fim, % e kWh, potência, AC/DC, custo, local) e **viagens** (distância, kWh gastos, kWh/100km, velocidade média, custo, origem/destino), e soma por dia e por mês.
+O painel só lê dados. Não tranca, não climatiza nem envia qualquer outro comando ao carro.
 
-Para ter um histórico completo, deixe o painel rodando sempre (um PC ligado, Raspberry Pi, servidor caseiro ou VPS com disco persistente). Hospedagens "serverless" como a Vercel não servem para o coletor. Cargas e viagens anteriores à primeira execução não podem ser recuperadas.
+## Começar
 
-A energia é estimada pela variação da % da bateria × capacidade (`BYD_BATTERY_KWH`, ou estimada pelo modelo). Como a bateria é medida em passos de 1 %, viagens curtas têm consumo aproximado (marcado com ≈).
-
-## Como rodar
-
-Requer Node.js 20.9 ou mais novo.
+Precisas de Node.js 20.9 ou mais recente e de uma conta na app da BYD com o carro associado.
 
 ```bash
 npm install
-cp .env.example .env.local   # preencha BYD_USERNAME e BYD_PASSWORD
-npm run dev                  # http://localhost:3000
+npm run dev
 ```
 
-Sem `BYD_USERNAME`/`BYD_PASSWORD` o app abre em **modo demonstração**, com dados fictícios.
+Abre <http://localhost:3000> e entra com o e-mail e a palavra-passe da app BYD. Não é preciso criar nenhum ficheiro de configuração.
 
-Use o mesmo e-mail e senha do app BYD do celular. Para contas brasileiras a região padrão (`BYD_REGION=br`) já aponta para `dilinkappoversea-br.byd.auto`; outras regiões estão em `src/lib/byd/config.ts`.
+Para uso diário, compila e arranca em modo de produção:
 
-Para produção: `npm run build && npm start`.
+```bash
+npm run build
+npm start
+```
 
-### Erro "code=3008 E-mail ou palavra-passe incorreta"
+O histórico só é gravado enquanto o servidor estiver a correr. Vê [Operação](docs/operacao.md) para o manter sempre ligado.
 
-A BYD decifrou a requisição e recusou as credenciais. Causas comuns:
+A página de login está fixa para contas de Portugal (servidor da Europa, login por e-mail). Para outra região, vê [Configuração](docs/configuracao.md#usar-uma-conta-de-outro-país).
 
-- Senha com `$` ou `#`: o Next.js expande `$...` como variável (mesmo entre aspas) e corta no `#`. Use `BYD_PASSWORD_BASE64` (gerado com `echo -n 'sua-senha' | base64`).
-- Região errada: a conta só existe no servidor da região onde foi criada (`BYD_REGION`).
-- Conta criada com telefone: tente `BYD_IDENTIFIER_TYPE=1`.
+## Documentação
 
-### Cuidados
-
-- **Cada "Atualizar" acorda o carro** para buscar a telemetria. Os dados ficam em cache por `BYD_CACHE_SECONDS` (padrão 300 s). Atualizar com muita frequência gasta bateria de 12 V/tração.
-- O painel mostra a localização do carro. Se ele ficar acessível para outras pessoas, defina `DASHBOARD_PASSWORD` (proteção HTTP Basic, em `src/proxy.ts`).
-- As credenciais ficam só no servidor (`.env.local`, que não vai para o git). O navegador nunca vê usuário, senha ou tokens.
-- Ao fazer login aqui, a BYD pode encerrar a sessão do app no celular (o mesmo acontece com outras integrações não oficiais).
-- É uma API não oficial e não documentada: a BYD pode mudá-la a qualquer momento.
-
-## Como funciona
-
-A BYD não publica essa API. O repositório [pneuma6/BYD-re](https://github.com/pneuma6/BYD-re) documenta os endpoints e mostra que o corpo das requisições é cifrado com um AES-128 "white-box" (proteção Bangcle) antes do Base64. O projeto [pyBYD](https://github.com/jkaberg/pyBYD) (MIT) extraiu as tabelas dessa cifra; este app porta essa implementação para TypeScript.
-
-Cada requisição tem três camadas:
-
-1. **JSON interno** (VIN, timestamp, nonce…) cifrado com AES-128-CBC, chave `MD5(encryToken)` → `encryData`
-2. **JSON externo** com dados do "dispositivo", assinatura SHA1 e `checkcode` MD5
-3. **Envelope Bangcle**: AES white-box + Base64 → `{"request": "F…"}`
-
-| Arquivo | O que faz |
+| Documento | Conteúdo |
 |---|---|
-| `src/lib/byd/bangcle.ts` | Cifra white-box (tabelas em `data/bangcle_tables.bin`) |
-| `src/lib/byd/crypto.ts` | AES interno, MD5/SHA1, assinatura e checkcode |
-| `src/lib/byd/client.ts` | Login, sessão, cookies e endpoints (veículos, tempo real, GPS, consumo, carga, manutenção) |
-| `src/lib/byd/service.ts` | Cliente único por processo, cache e chamadas em paralelo |
-| `src/app/api/vehicles/…` | Rotas `GET /api/vehicles` e `GET /api/vehicles/[vin]?refresh=1` |
-| `src/components/…` | Painel (client components) |
+| [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
+| [Configuração](docs/configuracao.md) | Todas as definições, variáveis de ambiente e modo de demonstração |
+| [Operação](docs/operacao.md) | Produção, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
+| [Arquitetura](docs/arquitetura.md) | Como o código está organizado e como os dados circulam |
+| [Histórico](docs/historico.md) | Como são detetadas as cargas e viagens e feitos os cálculos |
+| [Nuvem da BYD](docs/nuvem-byd.md) | Protocolo, endpoints, sessão, limites de login e MQTT |
+| [API interna](docs/api.md) | Rotas HTTP do painel |
 
-Endpoints usados:
+## Três coisas a saber
 
-- `/app/account/login`
-- `/app/account/getAllListByUserId`
-- `/vehicleInfo/vehicle/vehicleRealTimeRequest` → `vehicleRealTimeResult` (aciona o carro e consulta o resultado)
-- `/control/getGpsInfo` → `getGpsInfoResult`
-- `/vehicleInfo/vehicle/getEnergyConsumption`
-- `/control/smartCharge/homePage`
-- `/maintenance?s=App.AppMaintenance.getInfoFromOthers`
+- **Cada leitura completa acorda o carro.** Acontece ao abrir a página Agora (no máximo uma vez a cada 10 minutos por separador), ao carregar em Atualizar e na recolha em segundo plano. Leituras muito frequentes gastam bateria.
+- **A BYD pode recusar logins** com o erro 1033, «Rede ocupada». O painel guarda a sessão e faz pausas para não insistir. Vê [Limite de logins](docs/nuvem-byd.md#limite-de-logins-e-erro-1033).
+- **Os dados são pessoais.** A pasta `data/` contém a palavra-passe da BYD, a sessão e as posições GPS do carro. Os ficheiros pessoais estão fora do git e assim devem ficar.
 
-A criptografia foi conferida byte a byte com o pyBYD (envelopes, AES, assinatura e checkcode idênticos).
+## Tecnologia
 
-## Licenças
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. Não há base de dados: tudo é guardado em ficheiros na pasta `data/`.
 
-As tabelas da cifra e a lógica portada vêm do pyBYD, licença MIT (`data/PYBYD_LICENSE`). Projeto não oficial, sem relação com a BYD.
+## Créditos e licenças
+
+- O protocolo da BYD foi documentado por [pneuma6/BYD-re](https://github.com/pneuma6/BYD-re) e [jkaberg/pyBYD](https://github.com/jkaberg/pyBYD). As tabelas da cifra e a lógica portada vêm do pyBYD, com licença MIT ([data/PYBYD_LICENSE](data/PYBYD_LICENSE)).
+- As fotografias de fundo são do Unsplash. Autores em [CREDITS.md](src/assets/backgrounds/CREDITS.md).
+- Os mapas são do [OpenStreetMap](https://www.openstreetmap.org/copyright).

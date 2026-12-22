@@ -199,7 +199,7 @@ function Field({
         aria-checked={on}
         disabled={disabled}
         onClick={() => onChange(on ? "0" : "1")}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition before:absolute before:-inset-2.5 before:content-[""] ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
       >
         <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white"}`} />
       </button>
@@ -265,7 +265,10 @@ function Field({
         <label htmlFor={id} className="text-sm font-medium text-ink">
           {def.label}
         </label>
-        {def.help ? <p className="mt-0.5 text-xs leading-snug text-ink-2">{def.help}</p> : null}
+        {(() => {
+          const help = def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help;
+          return help ? <p className="mt-0.5 text-xs leading-snug text-ink-2">{help}</p> : null;
+        })()}
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
           <span className={`rounded px-1.5 py-0.5 ${source === "page" ? "bg-accent/10 text-accent" : "bg-surface-2"}`}>{SOURCE_LABEL[source]}</span>
           {source === "page" ? (

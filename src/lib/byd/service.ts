@@ -1,11 +1,11 @@
 import "server-only";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { BydApiError, BydClient } from "./client";
 import { isDemoMode, loadConfig } from "./config";
 import { numSetting } from "@/lib/settings/store";
 import { demoOverview, demoVehicles } from "./mock";
-import { appendSnapshot, snapshotFrom } from "@/lib/history/store";
+import { appendSnapshot, lastSnapshot, readingsBetween, snapshotFrom } from "@/lib/history/store";
 import { record } from "@/lib/live/bus";
 import type { Json, VehicleOverview } from "./types";
 
@@ -90,6 +90,13 @@ export async function listVehicles(force = false): Promise<{ demo: boolean; vehi
  * known list (offline: true) so pages that read local data still open.
  */
 export async function listVehiclesOrSaved(force = false): Promise<{ demo: boolean; vehicles: Json[]; offline?: boolean; warning?: string }> {
+  // Without a BYD session, a list request (Histórico, its 60 s refresh, the
+  // page opening) never logs in by itself: the saved list is enough. Only
+  // reading the car (refresh=1 / Atualizar) or the login page logs in.
+  if (!force && !globalForByd.bydVehicles && !client().hasSession()) {
+    const saved = savedVehicles();
+    if (saved) return { demo: false, vehicles: saved, offline: true, warning: "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada." };
+  }
   try {
     return await listVehicles(force);
   } catch (err) {
@@ -108,6 +115,18 @@ async function settle<T>(errors: Record<string, string>, key: string, fn: () => 
   }
 }
 
+/** Maintenance and messages barely change: ask BYD for them at most every 6 hours. */
+const RARE_MS = 6 * 3600_000;
+const rare = new Map<string, { at: number; value: unknown }>();
+async function rarely<T>(vin: string, what: string, fn: () => Promise<T | null>): Promise<T | null> {
+  const key = `${vin}:${what}`;
+  const hit = rare.get(key);
+  if (hit && Date.now() - hit.at < RARE_MS) return hit.value as T | null;
+  const value = await fn();
+  if (value !== null) rare.set(key, { at: Date.now(), value });
+  return value;
+}
+
 async function fetchOverview(vin: string): Promise<VehicleOverview> {
   const { vehicles } = await listVehicles();
   const vehicle = vehicles.find((v) => v.vin === vin);
@@ -123,8 +142,8 @@ async function fetchOverview(vin: string): Promise<VehicleOverview> {
     settle(errors, "gps", () => c.getGps(vin)),
     settle(errors, "energy", () => c.getEnergyConsumption(vin, powerType, modelName)),
     settle(errors, "charging", () => c.getChargingHome(vin)),
-    settle(errors, "maintenance", () => c.getMaintenance(vin)),
-    settle(errors, "notifications", () => c.getNotifications(1)),
+    rarely(vin, "maintenance", () => settle(errors, "maintenance", () => c.getMaintenance(vin))),
+    rarely(vin, "notifications", () => settle(errors, "notifications", () => c.getNotifications(1))),
   ]);
   const snap = snapshotFrom(realtime, "manual", { charging, gps });
   if (snap) appendSnapshot(vin, snap);
@@ -135,7 +154,40 @@ async function fetchOverview(vin: string): Promise<VehicleOverview> {
 export function peekOverview(vin: string): (VehicleOverview & { cached: boolean }) | null {
   if (isDemoMode()) return { ...demoOverview(vin), cached: true };
   const hit = cache.get(vin);
-  return hit ? { ...hit.data, cached: true } : null;
+  if (hit) return { ...hit.data, cached: true, readAt: hit.at };
+  return savedOverview(vin);
+}
+
+/**
+ * The last reading saved in the history, as an overview: what a page shows
+ * after a restart or a new login, before (or instead of) asking the car.
+ */
+function savedOverview(vin: string): (VehicleOverview & { cached: boolean }) | null {
+  const last = lastSnapshot(vin);
+  if (!last) return null;
+  const withRaw = readingsBetween(vin, last.t, last.t).reverse().find((s) => s.raw?.realtime);
+  if (!withRaw?.raw) return null;
+  const vehicle = (globalForByd.bydVehicles?.data ?? savedVehicles() ?? []).find((v) => v.vin === vin) ?? { vin };
+  let readAt = withRaw.t;
+  try {
+    readAt = statSync(path.join(process.cwd(), "data", "history", `${vin}.jsonl`)).mtimeMs;
+  } catch {}
+  return {
+    demo: false,
+    vin,
+    vehicle,
+    realtime: withRaw.raw.realtime ?? null,
+    gps: withRaw.raw.gps ?? null,
+    energy: null,
+    charging: withRaw.raw.charging ?? null,
+    maintenance: null,
+    notifications: null,
+    errors: {},
+    fetchedAt: withRaw.t,
+    cached: true,
+    saved: true,
+    readAt,
+  };
 }
 
 /**
@@ -161,7 +213,7 @@ export async function getOverview(vin: string, force = false): Promise<VehicleOv
     pending = fetchOverview(vin).finally(() => inflight.delete(vin));
     inflight.set(vin, pending);
   }
-  const data = await pending;
+  const data = { ...(await pending), readAt: Date.now() };
   cache.set(vin, { at: Date.now(), data });
   record({
     vin,

@@ -93,14 +93,27 @@ export function tireUnit(v: unknown): string {
 
 export type ChargeStatus = "charging" | "plugged" | "scheduled" | "idle" | "unknown";
 
+/**
+ * Is the charging cable in? Only the realtime reading is trusted: the
+ * charging endpoint's connectState turns 1 right after the car is woken up
+ * by a request and back to 0 later, cable or not (seen 2026-12-21/22).
+ * true / false, or null when the reading doesn't say.
+ */
+export function cablePlugged(rt: Json | null, ch: Json | null): boolean | null {
+  if (num(ch?.chargingState ?? rt?.chargingState ?? rt?.chargeState) === 1) return true;
+  const c = num(rt?.connectState);
+  if (c === 1) return true;
+  if (c === 0 || c === -1) return false;
+  return null;
+}
+
 /** Interpret BYD charge state codes (realtime chargingState / homePage chargingState). */
 export function chargeStatus(rt: Json | null, ch: Json | null): ChargeStatus {
   const state = num(ch?.chargingState ?? rt?.chargingState ?? rt?.chargeState);
   const wait = num(ch?.waitStatus ?? rt?.waitStatus);
-  const connected = num(ch?.connectState);
   if (state === 1) return "charging";
   if (state === 9 || wait === 1) return "scheduled";
-  if (connected === 1) return "plugged";
+  if (cablePlugged(rt, ch) === true) return "plugged";
   if (state === 0 || state === 15) return "idle";
   return "unknown";
 }

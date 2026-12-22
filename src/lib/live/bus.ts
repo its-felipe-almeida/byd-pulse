@@ -69,11 +69,38 @@ function persist(full: LiveEvent): void {
 
 const NOISE = /(^time$|time$|Time$|timestamp|Timestamp|serial|Serial|requestId|^id$)/;
 
+/**
+ * Values BYD sends when it has nothing to report (a sleeping car, a push that
+ * only carries some fields): -129 anywhere, -1 outside temperatures, and 0 for
+ * climate settings whose real values start at 1 (A/C 1 on / 2 off, seat and
+ * wheel heating, set temperature). They are not a change and never overwrite
+ * a known value; the raw event still shows them.
+ */
+const ZERO_IS_UNKNOWN = /(^airRunState$|HeatState$|VentilationState$|SettingTemp)/;
+/** Fields known not to mean what their name says (charging connectState flips after every wake-up). */
+const UNRELIABLE = new Set(["charging.connectState"]);
+
+function isPlaceholder(key: string, value: unknown): boolean {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  if (Number.isNaN(n)) return false;
+  if (n === -129) return true;
+  if (n === -1 && !/temp/i.test(key)) return true;
+  return n === 0 && ZERO_IS_UNKNOWN.test(key);
+}
+
+/** Drop placeholder fields: what is left is what the car actually reported. */
+export function reported(fields: Json | null | undefined): Json | null {
+  if (!fields) return null;
+  const out: Json = {};
+  for (const [k, v] of Object.entries(fields)) if (!isPlaceholder(k, v)) out[k] = v;
+  return out;
+}
+
 function diff(prev: Json, next: Json, section: "realtime" | "charging"): FieldChange[] {
   const out: FieldChange[] = [];
   for (const [key, value] of Object.entries(next)) {
     if (value === null || value === undefined || value === "" || typeof value === "object") continue;
-    if (NOISE.test(key)) continue;
+    if (NOISE.test(key) || UNRELIABLE.has(`${section}.${key}`)) continue;
     const before = prev[key];
     if (before === undefined) continue; // first time we see it: not a change
     if (String(before) !== String(value)) out.push({ section, key, from: before as FieldChange["from"], to: value as FieldChange["to"] });
@@ -83,6 +110,8 @@ function diff(prev: Json, next: Json, section: "realtime" | "charging"): FieldCh
 
 /** Set the baseline from a full reading, without logging changes twice. */
 export function setKnown(vin: string, realtime: Json | null, charging: Json | null): FieldChange[] {
+  realtime = reported(realtime);
+  charging = reported(charging);
   const k = state.known.get(vin);
   const changes = k ? [...diff(k.realtime, realtime ?? {}, "realtime"), ...diff(k.charging, charging ?? {}, "charging")] : [];
   state.known.set(vin, { realtime: { ...(k?.realtime ?? {}), ...(realtime ?? {}) }, charging: { ...(k?.charging ?? {}), ...(charging ?? {}) } });
@@ -109,7 +138,10 @@ export function record(input: {
     summary: input.summary,
     level: input.level ?? "info",
     changes,
-    patch: input.patch,
+    // The page only merges what the car actually reported.
+    patch: input.patch
+      ? { realtime: reported(input.patch.realtime) ?? undefined, charging: reported(input.patch.charging) ?? undefined }
+      : undefined,
     raw: input.raw,
   };
   state.events.push(ev);

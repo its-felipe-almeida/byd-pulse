@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import { IconChevron, IconData, IconSearch } from "./icons";
+import { isSensitive } from "./sensitive";
 
 const SECTIONS: [keyof VehicleOverview, string][] = [
   ["realtime", "Telemetria em tempo real"],
@@ -33,7 +34,13 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
   const rows = useMemo(
-    () => SECTIONS.map(([key, label]) => ({ key, label, rows: flatten(data[key]) })),
+    () =>
+      SECTIONS.map(([key, label]) => ({
+        key,
+        label,
+        // A section BYD sent nothing for (null, [] or {}) has no rows, so it is not shown.
+        rows: flatten(data[key]).filter(([k, v]) => k !== "" || (v !== "null" && v !== "")),
+      })).filter((s) => s.rows.length > 0),
     [data],
   );
   const q = query.trim().toLowerCase();
@@ -94,7 +101,9 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
                         {filtered.map(([k, v]) => (
                           <tr key={k} className="border-b border-line last:border-b-0 hover:bg-surface-2">
                             <td className="px-3 py-1.5 font-mono text-ink-2">{k}</td>
-                            <td className="tabular break-all px-3 py-1.5 text-right font-mono">{v}</td>
+                            <td className="tabular break-all px-3 py-1.5 text-right font-mono">
+                              <span className={isSensitive(k) ? "private-text" : undefined}>{v}</span>
+                            </td>
                           </tr>
                         ))}
                       </tbody>

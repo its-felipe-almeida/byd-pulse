@@ -1,11 +1,12 @@
 "use client";
 
+import { maskJson, usePrivate } from "./sensitive";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Json } from "@/lib/byd/types";
 import type { LiveEvent } from "@/lib/live/types";
 import { fmt } from "@/lib/format";
 import { IconBell, IconSearch } from "./icons";
-import { EVENT_TITLE, STALE_NOTE, EventItem, SOURCE, StatusDot, dayLabel, headline, describeChange, liveLabel, useLive } from "./live";
+import { EVENT_TITLE, ORIGIN, STALE_NOTE, eventTitle, EventItem, OriginTag, StatusDot, originOf, type Origin, dayLabel, headline, describeChange, liveLabel, useLive } from "./live";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
 
@@ -68,12 +69,12 @@ export function EventsPage() {
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
     const list = (stored ?? []).filter((e) => {
-      if (source !== "all" && e.source !== source) return false;
+      if (source !== "all" && originOf(e) !== source) return false;
       if (type !== "all" && e.event !== type) return false;
       if (onlyChanges && !e.changes.length) return false;
       if (onlyErrors && e.level === "info") return false;
       if (q) {
-        const text = [headline(e), e.summary, e.event, EVENT_TITLE[e.event], ...e.changes.flatMap((c) => Object.values(describeChange(c))), ...e.changes.map((c) => c.key)]
+        const text = [headline(e), e.summary, e.event, EVENT_TITLE[e.event], eventTitle(e), ...e.changes.flatMap((c) => Object.values(describeChange(c))), ...e.changes.map((c) => c.key)]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -89,7 +90,8 @@ export function EventsPage() {
     return {
       total: all.length,
       changes: all.filter((e) => e.changes.length).length,
-      byd: all.filter((e) => e.source === "mqtt").length,
+      requests: all.filter((e) => originOf(e) === "request").length,
+      byd: all.filter((e) => originOf(e) === "byd").length,
       errors: all.filter((e) => e.level !== "info").length,
     };
   }, [stored]);
@@ -105,8 +107,9 @@ export function EventsPage() {
   };
   const filtersOn = source !== "all" || type !== "all" || onlyChanges || onlyErrors || q !== "";
 
+  const hide = usePrivate();
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(hide ? maskJson(filtered) : filtered, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `eventos-${new Date().toISOString().slice(0, 10)}.json`;
@@ -139,6 +142,16 @@ export function EventsPage() {
 
         <div className="mb-4">
           <Notice tone="neutral">{STALE_NOTE}</Notice>
+          <dl className="glass mt-3 grid gap-2 rounded-2xl p-4 text-xs sm:grid-cols-3">
+            {(["request", "byd", "panel"] as Origin[]).map((k) => (
+              <div key={k} className="flex items-start gap-2">
+                <dt className="shrink-0 pt-px">
+                  <OriginTag origin={k} />
+                </dt>
+                <dd className="text-ink-2">{ORIGIN[k].hint}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         {error ? (
@@ -147,11 +160,12 @@ export function EventsPage() {
           </Notice>
         ) : null}
 
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             { label: "Eventos", v: counts.total, on: () => reset() },
+            { label: "Pedidos ao carro", v: counts.requests, on: () => (reset(), setSource("request")) },
+            { label: "Da BYD", v: counts.byd, on: () => (reset(), setSource("byd")) },
             { label: "Com alterações", v: counts.changes, on: () => (reset(), setOnlyChanges(true)) },
-            { label: "Avisos da BYD", v: counts.byd, on: () => (reset(), setSource("mqtt")) },
             { label: "Erros e alertas", v: counts.errors, on: () => (reset(), setOnlyErrors(true)) },
           ].map((k) => (
             <button key={k.label} onClick={k.on} className="glass relative rounded-2xl p-4 text-left transition hover:bg-surface-3">
@@ -194,9 +208,9 @@ export function EventsPage() {
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <select aria-label="Origem" value={source} onChange={(e) => (setSource(e.target.value), setShown(PAGE))} className={SELECT}>
               <option value="all">Todas as origens</option>
-              {Object.entries(SOURCE).map(([k, v]) => (
+              {(["request", "byd", "panel"] as Origin[]).map((k) => (
                 <option key={k} value={k}>
-                  {v}
+                  {ORIGIN[k].label}
                 </option>
               ))}
             </select>
@@ -217,7 +231,7 @@ export function EventsPage() {
               </Toggle>
             </div>
             {filtersOn ? (
-              <button onClick={reset} className="text-sm font-semibold text-accent hover:underline sm:ml-auto">
+              <button onClick={reset} className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2 sm:ml-auto">
                 Limpar filtros
               </button>
             ) : null}
@@ -252,7 +266,7 @@ export function EventsPage() {
             )}
             {filtered.length > shown ? (
               <div className="border-t border-line py-3 text-center">
-                <button onClick={() => setShown((n) => n + PAGE)} className="text-sm font-semibold text-accent hover:underline">
+                <button onClick={() => setShown((n) => n + PAGE)} className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2">
                   Mostrar mais {Math.min(PAGE, filtered.length - shown)} ({fmt(filtered.length - shown, "", 0)} por ver)
                 </button>
               </div>

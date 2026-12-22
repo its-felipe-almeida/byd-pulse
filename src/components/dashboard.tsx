@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import {
   CHARGE_LABEL,
   DOOR,
   LOCK,
   WINDOW,
+  cablePlugged,
   chargeStatus,
   fmt,
   fmtDate,
@@ -44,15 +45,37 @@ import {
 } from "./icons";
 import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
-import { AppHeader, Footer, VehicleSelect } from "./nav";
+import { AppHeader, Footer, VehicleSelect, appOpenInfo } from "./nav";
 import { LiveEvents, LiveToast, applyPatch, useLive } from "./live";
+import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
 import { Hero, type Summary } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
 import type { HistoryReport } from "@/lib/history/types";
 
-type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string };
+type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null };
+
+/**
+ * One request per URL at a time: React's development mode runs effects twice
+ * on mount, and both runs then share the same answer.
+ */
+const inflight = new Map<string, Promise<unknown>>();
+function getJson<T>(url: string): Promise<T> {
+  let p = inflight.get(url) as Promise<T> | undefined;
+  if (!p) {
+    p = fetch(url).then((r) => r.json() as Promise<T>);
+    inflight.set(url, p);
+    void p.finally(() => inflight.delete(url)).catch(() => {});
+  }
+  return p;
+}
+
 type OverviewResponse = VehicleOverview & { cached?: boolean; error?: string };
+
+/** A browser reload reads the car again only if the last reading is at least this old. */
+const RELOAD_READ_MS = 10 * 60_000;
+// Home decides once per page load whether to read the car; coming back to Home inside the app never does.
+let openDecided = false;
 
 export function Dashboard() {
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
@@ -63,16 +86,21 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<HistoryReport | null>(null);
   const [reportKey, setReportKey] = useState(0);
-  useTick();
+  const [pausedUntil, setPausedUntil] = useState<number | null>(null);
+  const now = useTick();
+  const paused = pausedUntil !== null && pausedUntil > now;
+  // Measured from the dashboard's last check, not the car's own time (a sleeping car keeps an old one).
+  const lastCheck = data ? Math.max(data.readAt ?? data.fetchedAt, data.liveAt ?? 0) : null;
+  const stale = now > 0 && !loading && !paused && lastCheck !== null && now - lastCheck >= RELOAD_READ_MS;
 
   const loadVehicles = useCallback(() => {
     setError(null);
-    fetch("/api/vehicles")
-      .then((r) => r.json() as Promise<VehiclesResponse>)
+    getJson<VehiclesResponse>("/api/vehicles")
       .then((res) => {
         if (res.error) throw new Error(res.error);
         setVehicles(res.vehicles);
         setDemo(res.demo);
+        setPausedUntil(res.loginPausedUntil ?? null);
         const preferred = res.vehicles.find((v) => v.defaultCar) ?? res.vehicles[0];
         setVin(preferred ? String(preferred.vin) : null);
       })
@@ -85,9 +113,18 @@ export function Dashboard() {
     loadVehicles();
   }, [loadVehicles]);
 
+  /**
+   * While this page reads the car, the server's own events about that reading
+   * (refresh, history, GPS) are not followed by extra requests: the answer
+   * already has the data, and the history is read once when it arrives.
+   */
+  const ownRead = useRef(false);
+  const reading = useRef(false);
   const load = useCallback(
     async (force: boolean) => {
       if (!vin) return;
+      ownRead.current = true;
+      reading.current = true;
       setLoading(true);
       setError(null);
       try {
@@ -98,6 +135,10 @@ export function Dashboard() {
         setError((e as Error).message);
       } finally {
         setLoading(false);
+        reading.current = false;
+        setReportKey((k) => k + 1);
+        // Late pushes from the same reading still arrive for a moment.
+        setTimeout(() => (ownRead.current = false), 5_000);
       }
     },
     [vin],
@@ -106,9 +147,48 @@ export function Dashboard() {
   useEffect(() => {
     // Like the official app: opening the page asks the car for fresh data once.
     // After that, only the Atualizar button asks again.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(true);
-  }, [load]);
+    // A reload, a remount or BYD logins being paused never ask the car again:
+    // they only read the server's copy.
+    if (!vin || vehicles === null) return;
+    // First what the server already has (memory or the last saved reading),
+    // so the page is never empty, whatever its age; the car itself is not contacted.
+    const pausedNow = pausedUntil !== null && pausedUntil > Date.now();
+    // Set by the login page: right after a login the car is always read.
+    let afterLogin = false;
+    try {
+      afterLogin = sessionStorage.getItem("byd-read-on-open") === "1";
+      sessionStorage.removeItem("byd-read-on-open");
+    } catch {}
+    let live = true;
+    fetch(`/api/vehicles/${encodeURIComponent(vin)}?peek=1`)
+      .then((r) => (r.status === 200 ? (r.json() as Promise<OverviewResponse>) : null))
+      .catch(() => null)
+      .then((fresh) => {
+        if (!live) return;
+        const have = fresh && !fresh.error ? fresh : null;
+        if (have) setData(have);
+        const age = have ? Date.now() - Math.max(have.readAt ?? have.fetchedAt, have.liveAt ?? 0) : Infinity;
+        const first = !openDecided;
+        openDecided = true;
+        if (pausedNow) {
+          if (!have)
+            setError(
+              `A BYD recusou o último login. O painel não contacta a BYD até às ${new Date(pausedUntil ?? 0).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}; depois carrega em Atualizar.`,
+            );
+          return;
+        }
+        // Felipe's rules: read after a login, on a fresh app open on Home, on a reload of Home when the
+        // reading is 10+ min old, or with Atualizar. Moving between pages never reads the car.
+        const open = appOpenInfo();
+        const onHomeLoad = first && open?.entry === "live";
+        if (afterLogin || !have || (onHomeLoad && (open.fresh || age >= RELOAD_READ_MS))) void load(true);
+      });
+    return () => {
+      live = false;
+    };
+    // Only when the car or the page changes, never on a pause ending.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vin, vehicles === null]);
 
   // Live updates: merge BYD pushes as they arrive; re-read the server's copy after other events.
   const [toast, setToast] = useState<LiveEvent | null>(null);
@@ -131,34 +211,30 @@ export function Dashboard() {
   }, [vin]);
   const live = useLive(vin, (ev) => {
     if (ev.patch) setData((cur) => (cur ? applyPatch(cur, ev) : cur));
-    else if (ev.source === "refresh" || ev.source === "mqtt") void peek();
+    if (ownRead.current) {
+      if (ev.changes.length) setToast(ev);
+      return;
+    }
+    if (!ev.patch && (ev.source === "refresh" || ev.source === "mqtt")) void peek();
     if (ev.event === "history" || ev.source === "refresh") setReportKey((k) => k + 1);
     if (ev.changes.length) setToast(ev);
   });
-  useEffect(() => {
-    // Fallback when the live stream is down: read the server's copy (never wakes the car).
-    const tick = () => {
-      if (document.visibilityState === "visible") void peek();
-    };
-    const id = setInterval(tick, 60_000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [peek]);
+  // No timer: readings made by the background collector or by another tab
+  // arrive through the live connection above (history / refresh events).
 
   // Trips, charges and past readings for the hero; read from this server, never from the car.
   useEffect(() => {
-    if (!vin) return;
-    const ctl = new AbortController();
-    fetch(`/api/history/${encodeURIComponent(vin)}`, { signal: ctl.signal })
-      .then((r) => r.json())
-      .then((res: HistoryReport & { error?: string }) => {
-        if (!res.error) setReport(res);
+    // While the page reads the car, wait: the history is read once the reading is saved.
+    if (!vin || reading.current) return;
+    let live = true;
+    getJson<HistoryReport & { error?: string }>(`/api/history/${encodeURIComponent(vin)}`)
+      .then((res) => {
+        if (live && !res.error) setReport(res);
       })
       .catch(() => {}); // the hero shows its empty states
-    return () => ctl.abort();
+    return () => {
+      live = false;
+    };
   }, [vin, reportKey]);
 
   // The search tool opens the raw data list at the bottom with its search field focused.
@@ -166,7 +242,7 @@ export function Dashboard() {
   const search = () => setSearches((n) => n + 1);
   useEffect(() => {
     if (!searches) return;
-    const box = document.getElementById("todos-os-dados");
+    const box = document.getElementById("all-data");
     box?.scrollIntoView();
     box?.querySelector("input")?.focus({ preventScroll: true });
   }, [searches]);
@@ -181,7 +257,17 @@ export function Dashboard() {
     <>
       <AppHeader
         current="live"
-        hello={["BYD Pulse", demo ? "demonstração" : (plate ?? (model !== name ? model : null))].filter(Boolean).join(" · ")}
+        hello={
+          demo ? (
+            "BYD Pulse · demonstração"
+          ) : plate ? (
+            <>
+              BYD Pulse · <span className="private-text inline-block">{plate}</span>
+            </>
+          ) : (
+            ["BYD Pulse", model !== name ? model : null].filter(Boolean).join(" · ")
+          )
+        }
         title={vehicle ? name : "O teu carro"}
       >
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
@@ -189,12 +275,19 @@ export function Dashboard() {
           <IconSearch size={21} />
         </button>
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />
+        <PrivacyToggle />
         <button
           onClick={() => load(true)}
-          disabled={loading || !vin}
-          title="Atualizar: pede dados novos ao carro. Cada atualização acorda o carro."
-          aria-label={loading ? "A contactar o carro" : "Atualizar"}
-          className="tool disabled:cursor-not-allowed"
+          disabled={loading || !vin || paused}
+          title={
+            paused
+              ? `O login na BYD está em pausa até às ${new Date(pausedUntil ?? 0).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`
+              : stale
+                ? "A última verificação tem mais de 10 minutos. Carrega para pedir dados novos ao carro."
+                : "Atualizar: pede dados novos ao carro. Cada atualização acorda o carro."
+          }
+          aria-label={loading ? "A contactar o carro" : stale ? "Atualizar: a última verificação tem mais de 10 minutos" : "Atualizar"}
+          className={`tool disabled:cursor-not-allowed ${stale ? "tool-stale" : ""}`}
         >
           <IconRefresh size={21} className={loading ? "animate-spin" : ""} />
         </button>
@@ -212,7 +305,7 @@ export function Dashboard() {
         />
       )}
 
-      <main id="detalhes" className={`page details mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 desk:max-w-none ${noCars ? "page-top pt-8" : "pt-6"}`}>
+      <main id="details" className={`page details mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 desk:max-w-none ${noCars ? "page-top pt-8" : "pt-6"}`}>
         {noCars ? (
           <Card>
             <EmptyState icon={<IconCar />} title="Nenhum veículo nesta conta">
@@ -252,7 +345,7 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
       <SectionTitle>Veículo</SectionTitle>
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
       <VehicleCard vehicle={data.vehicle} />
-      <div id="todos-os-dados" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
+      <div id="all-data" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
         {/* Each use of the search tool remounts it, already open. */}
         <RawData key={searches} data={data} startOpen={searches > 0} />
       </div>
@@ -303,7 +396,7 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
       error={error}
       className="md:col-span-2"
       action={
-        <Link href="/history" className="text-xs font-semibold text-accent hover:underline">
+        <Link href="/history" className="text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
           Ver por viagem →
         </Link>
       }
@@ -360,7 +453,7 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
       action={
         valid ? (
           <a
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-2"
+            className="private-hide inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-2"
             href={`https://www.google.com/maps?q=${lat},${lon}`}
             target="_blank"
             rel="noreferrer"
@@ -372,8 +465,10 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
     >
       {valid ? (
         <div className="flex flex-1 flex-col">
-          <TripMap points={[{ lat, lon }]} height={210} />
-          <div className="tabular mt-3 font-mono text-xs text-ink-3">
+          <div className="private-text">
+            <TripMap points={[{ lat, lon }]} height={210} />
+          </div>
+          <div className="private-text tabular mt-3 font-mono text-xs text-ink-3">
             {lat.toFixed(5)}, {lon.toFixed(5)}
           </div>
         </div>
@@ -637,7 +732,7 @@ function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; err
   const bookingOn = num(rt?.bookingChargeState) === 1;
   const startH = num(rt?.bookingChargingHour ?? rt?.chargeStartTimeHour, { negativeIsNull: true });
   const startM = num(rt?.bookingChargingMinute ?? rt?.chargeStartTimeMin, { negativeIsNull: true });
-  const connected = num(ch?.connectState);
+  const plugged = cablePlugged(rt, ch);
   return (
     <Card
       title="Carregamento"
@@ -645,7 +740,7 @@ function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; err
       error={error}
       action={<Pill tone={status === "charging" ? "good" : "neutral"}>{CHARGE_LABEL[status]}</Pill>}
     >
-      <Row label="Cabo">{connected === 1 ? "Ligado" : connected === 0 ? "Desligado" : "—"}</Row>
+      <Row label="Cabo">{plugged === true ? "Ligado" : plugged === false ? "Desligado" : "—"}</Row>
       <Row label="Bateria (módulo de carga)">{fmt(num(ch?.soc, { negativeIsNull: true }), "%")}</Row>
       <Row label="Tempo até carga completa">
         {num(ch?.fullHour, { negativeIsNull: true }) !== null ? `${num(ch?.fullHour)} h ${String(num(ch?.fullMinute) ?? 0).padStart(2, "0")} min` : "—"}
@@ -723,14 +818,18 @@ function VehicleCard({ vehicle }: { vehicle: Json }) {
         <div>
           <Row label="Modelo">{str(vehicle.outModelType) ?? str(vehicle.modelName) ?? "—"}</Row>
           <Row label="Marca">{str(vehicle.brandName) ?? "BYD"}</Row>
-          <Row label="Matrícula">{str(vehicle.autoPlate) ?? "—"}</Row>
+          <Row label="Matrícula">
+            <span className="private-text">{str(vehicle.autoPlate) ?? "—"}</span>
+          </Row>
           <Row label="Tipo">{energy ?? "—"}</Row>
         </div>
         <div>
           <Row label="VIN">
-            <span className="font-mono text-xs">{String(vehicle.vin)}</span>
+            <span className="private-text font-mono text-xs">{String(vehicle.vin)}</span>
           </Row>
-          <Row label="Data de compra">{fmtDate(vehicle.autoBoughtTime)}</Row>
+          <Row label="Data de compra">
+            <span className="private-text">{fmtDate(vehicle.autoBoughtTime)}</span>
+          </Row>
           <Row label="Versão T-Box">{str(vehicle.tboxVersion) ?? "—"}</Row>
           <Row label="Conta-quilómetros">{fmt(num(vehicle.totalMileage), "km", 0)}</Row>
         </div>
@@ -739,14 +838,23 @@ function VehicleCard({ vehicle }: { vehicle: Json }) {
   );
 }
 
-/** When the data shown was read by the car: its own timestamp, or a later BYD push. */
-function readingTime(data: OverviewResponse): string {
-  const raw = Number(data.realtime?.time);
-  const car = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : null;
-  let at = car ?? data.fetchedAt;
-  if (data.liveAt && data.liveAt > at) at = data.liveAt;
+function clockOf(at: number, seconds = true): string {
   const d = new Date(at);
-  const clock = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const clock = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
   const today = new Date().toDateString() === d.toDateString();
   return today ? clock : `${d.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" })}, ${clock}`;
+}
+
+/**
+ * When the dashboard last asked the car, and, if older, when the car itself produced the data.
+ * A parked, sleeping car often answers with its last report, so the two can differ by minutes.
+ */
+function readingTime(data: OverviewResponse): string {
+  const raw = Number(data.realtime?.time);
+  const car0 = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : null;
+  const car = Math.max(car0 ?? 0, data.liveAt ?? 0) || null;
+  const checked = data.saved ? null : (data.readAt ?? data.fetchedAt);
+  if (!checked) return `Dados do carro das ${clockOf(car ?? data.fetchedAt)}`;
+  if (car && checked - car > 90_000) return `Verificado às ${clockOf(checked)} · dados do carro das ${clockOf(car, false)}`;
+  return `Leitura das ${clockOf(Math.max(checked, car ?? 0))}`;
 }

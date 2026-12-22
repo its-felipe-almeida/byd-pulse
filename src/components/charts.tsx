@@ -66,19 +66,18 @@ function useWidth(fallback: number) {
 
 export type DailyMetric = "km" | "kwhUsed";
 
-export function DailyChart({ days, metric }: { days: PeriodStats[]; metric: DailyMetric }) {
+export function DailyChart({ days, keys, metric }: { days: PeriodStats[]; keys: string[]; metric: DailyMetric }) {
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(720);
   const byKey = new Map(days.map((d) => [d.key, d]));
   const list: { key: string; label: string; long: string; d: PeriodStats | null }[] = [];
-  for (let i = 29; i >= 0; i--) {
-    const dt = new Date();
-    dt.setDate(dt.getDate() - i);
-    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  for (const key of keys) {
+    const [yy, mm, dd] = key.split("-").map(Number);
+    const dt = new Date(Date.UTC(yy, mm - 1, dd));
     list.push({
       key,
-      label: `${dt.getDate()}/${dt.getMonth() + 1}`,
-      long: dt.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" }),
+      label: keys.length <= 7 ? dt.toLocaleDateString("pt-PT", { weekday: "short", timeZone: "UTC" }).replace(".", "") : `${dd}/${mm}`,
+      long: dt.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
       d: byKey.get(key) ?? null,
     });
   }
@@ -98,10 +97,10 @@ export function DailyChart({ days, metric }: { days: PeriodStats[]; metric: Dail
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += tickStep) ticks.push(v);
   const h = hover !== null ? list[hover] : null;
-  const labelEvery = W < 480 ? 10 : 5;
+  const labelEvery = list.length <= 7 ? 1 : W < 480 ? 10 : 5;
   return (
     <div className="relative" ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric === "km" ? "Quilómetros percorridos" : "Energia gasta"} por dia nos últimos 30 dias`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric === "km" ? "Quilómetros percorridos" : "Energia gasta"} por dia`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeDasharray={t === 0 ? undefined : "2 4"} />

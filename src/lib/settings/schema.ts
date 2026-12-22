@@ -6,6 +6,9 @@ export interface SettingDef {
   key: string;
   label: string;
   help?: string;
+  /** Toggles: what the current state does, shown instead of help. */
+  helpOn?: string;
+  helpOff?: string;
   kind: SettingKind;
   /** "account" settings are set on the login page, not on Definições. */
   section: "account" | "updates" | "battery" | "security";
@@ -58,8 +61,8 @@ export const SETTINGS: SettingDef[] = [
   // Atualizações
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: "Consulta em segundo plano", help: "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga.", fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },
   { key: "BYD_CACHE_SECONDS", section: "updates", kind: "number", label: "Reaproveitar a última leitura completa durante", help: "Abrir a página dentro deste tempo não volta a perguntar ao carro.", fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
-  { key: "BYD_MQTT", section: "updates", kind: "toggle", label: "Notificações em tempo real da BYD (MQTT)", fallback: "1", restart: true },
-  { key: "BYD_COLLECTOR", section: "updates", kind: "toggle", label: "Gravar histórico em segundo plano", help: "Desligado, o Histórico deixa de receber novas cargas e viagens.", fallback: "1", restart: true },
+  { key: "BYD_MQTT", section: "updates", kind: "toggle", label: "Notificações em tempo real da BYD (MQTT)", helpOn: "Ligado: o painel recebe os avisos da BYD logo que chegam (portas, fecho, carga).", helpOff: "Desligado: a página só mostra o que vem das leituras do carro.", fallback: "1", restart: true },
+  { key: "BYD_COLLECTOR", section: "updates", kind: "toggle", label: "Gravar histórico em segundo plano", helpOn: "Ligado: o painel lê o carro sozinho e grava viagens e cargas, mesmo com a página fechada.", helpOff: "Desligado: o Histórico não recebe novas viagens nem cargas.", fallback: "1", restart: true },
 
   // Bateria e custos
   { key: "BYD_BATTERY_KWH", section: "battery", kind: "number", label: "Capacidade útil da bateria", help: "Em branco, é estimada pelo modelo do carro.", fallback: "", min: 0, max: 250, step: 0.1, unit: "kWh", placeholder: "Automático" },
@@ -70,7 +73,7 @@ export const SETTINGS: SettingDef[] = [
   },
 
   // Segurança
-  { key: "BYD_DEMO", section: "security", kind: "toggle", label: "Modo de demonstração", help: "Mostra dados fictícios em vez do teu carro.", fallback: "0", relogin: true, restart: true },
+  { key: "BYD_DEMO", section: "security", kind: "toggle", label: "Modo de demonstração", helpOn: "Ligado: mostra dados fictícios em vez do teu carro.", helpOff: "Desligado: mostra os dados do teu carro.", fallback: "0", relogin: true, restart: true },
 ];
 
 export const SECTIONS: { id: SettingDef["section"]; title: string; description: string }[] = [

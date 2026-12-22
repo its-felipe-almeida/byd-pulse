@@ -1,0 +1,125 @@
+# API interna
+
+Rotas usadas pelas páginas do painel. Não são uma API pública estável.
+
+## Regras comuns
+
+- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
+- Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
+- `/api/auth/*` e as escritas em `/api/settings` exigem que o cabeçalho `Origin` seja o do próprio painel. Caso contrário respondem `403`.
+- `[vin]` é o número do veículo, tal como vem em `/api/vehicles`.
+
+| Rota | Função | Contacta a BYD |
+|---|---|---|
+| `POST /api/auth/login` | Entrar | Se os dados da conta mudaram |
+| `POST /api/auth/logout` | Sair | Não |
+| `GET /api/vehicles` | Lista de carros | Se a cópia em memória tiver mais de uma hora |
+| `GET /api/vehicles/[vin]` | Leitura completa | Sim, salvo cache |
+| `POST /api/vehicles/[vin]/realtime` | Leitura leve, sem uso atual | Sim |
+| `GET /api/live/[vin]` | Eventos em tempo real | Não |
+| `GET /api/events/[vin]` | Eventos guardados | Não |
+| `GET /api/history/[vin]` | Relatório do histórico | Só para a lista de carros |
+| `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
+| `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
+
+## Sessão
+
+### `POST /api/auth/login`
+
+```json
+{
+  "username": "nome@exemplo.com",
+  "password": "…",
+  "region": "eu",
+  "country": "PT",
+  "language": "pt",
+  "timeZone": "Europe/Lisbon",
+  "identifierType": "0"
+}
+```
+
+Só `username` e `password` são obrigatórios. Se algum dado da conta mudar, é confirmado com a BYD antes de ficar guardado. Se a confirmação falhar, os valores anteriores são repostos.
+
+Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` após 8 falhas em 10 minutos.
+
+### `POST /api/auth/logout`
+
+Corpo opcional: `{"everywhere": true}` termina todas as sessões. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
+
+## Carros
+
+### `GET /api/vehicles`
+
+Devolve `{"demo": false, "vehicles": […]}`. Com `?refresh=1` ignora a cópia em memória.
+
+`loginPausedUntil` indica até quando os logins estão em pausa, em milissegundos, ou `null`.
+
+Se a BYD não responder, usa a última lista conhecida e acrescenta `"offline": true` e `"warning"` com o motivo.
+
+### `GET /api/vehicles/[vin]`
+
+| Parâmetro | Efeito |
+|---|---|
+| nenhum | Usa a cache se tiver menos de `BYD_CACHE_SECONDS` |
+| `refresh=1` | Pede sempre dados novos e acorda o carro |
+| `peek=1` | Devolve só o que o servidor já tem. `204` se não houver nada |
+
+A resposta segue o tipo `VehicleOverview`, em [`types.ts`](../src/lib/byd/types.ts). As secções `realtime`, `gps`, `energy`, `charging`, `maintenance` e `notifications` trazem os campos originais da BYD, ou `null` se falharem. O motivo de cada falha está em `errors`.
+
+### `POST /api/vehicles/[vin]/realtime`
+
+Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por carro. O resultado chega pelo canal em tempo real.
+
+## Tempo real e eventos
+
+### `GET /api/live/[vin]`
+
+Server-Sent Events. Envia um `hello` com até 200 eventos recentes e depois um `live` por cada evento novo. A cada 20 segundos segue um comentário para manter a ligação.
+
+Um proxy à frente do painel não pode acumular esta resposta. O cabeçalho `X-Accel-Buffering: no` já trata disso no nginx.
+
+### `GET /api/events/[vin]?since=<ms>`
+
+Devolve `{"total", "truncated", "events"}`, do mais antigo para o mais recente, com o máximo de 5000. O formato está em `LiveEvent`, em [`live/types.ts`](../src/lib/live/types.ts).
+
+## Histórico
+
+### `GET /api/history/[vin]`
+
+Relatório de um período: totais, cargas, viagens, dias, resumo, série da bateria e estado da recolha.
+
+| Parâmetro | Efeito |
+|---|---|
+| `period=all` (padrão) | Todo o histórico; gráfico diário dos últimos 30 dias e bateria dos últimos 14 |
+| `period=m:YYYY-MM` | Um mês do calendário |
+| `period=w:YYYY-MM-DD` | A semana (segunda a domingo) que contém esse dia |
+
+As viagens e cargas são detetadas em todas as leituras guardadas e depois filtradas pelo dia de início, no fuso `BYD_TIME_ZONE`. A resposta inclui `period`, `periods` (meses e semanas com dados, do mais recente para o mais antigo), `chartDays` e `breakdown` (por mês, semana ou dia). O formato está em `HistoryReport`, em [`history/types.ts`](../src/lib/history/types.ts), e os cálculos em [Histórico](historico.md).
+
+### `GET /api/history/[vin]/readings?from=<ms>&to=<ms>`
+
+Leituras do intervalo com a resposta original da BYD, mais a última antes da partida. O intervalo não pode passar de 7 dias.
+
+Leituras antigas, gravadas sem a resposta, vão buscá-la ao registo de eventos quando há um com menos de dois minutos de diferença. `fromLog` indica quantas.
+
+## Definições
+
+### `GET /api/settings`
+
+Devolve `settings`, `demo`, `collector` e `storage`. A palavra-passe nunca é devolvida, só `isSet`.
+
+### `PUT /api/settings`
+
+```json
+{ "changes": { "BYD_PRICE_KWH": "0.18", "BYD_BATTERY_KWH": null } }
+```
+
+Os valores são texto e `null` repõe o padrão. Tudo é validado antes de gravar. Mudanças na conta são confirmadas com a BYD e desfeitas se ela recusar.
+
+### `POST /api/settings`
+
+| `action` | Efeito |
+|---|---|
+| `clear-cache` | Esquece as leituras e a lista de carros em memória |
+| `test-login` | Pede a lista de carros à BYD para confirmar o acesso |
+| `restart-collector` | Reinicia a recolha e o MQTT |

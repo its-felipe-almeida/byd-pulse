@@ -2,6 +2,7 @@ import "server-only";
 import mqtt, { type MqttClient } from "mqtt";
 import { aesDecryptUtf8 } from "@/lib/byd/crypto";
 import { getClient, listVehicles, errorMessage, mergeLive } from "@/lib/byd/service";
+import { autoLoginAllowed, loginBlockedUntil } from "@/lib/byd/client";
 import { record } from "@/lib/live/bus";
 import { isDemoMode } from "@/lib/byd/config";
 import { flag, numSetting } from "@/lib/settings/store";
@@ -36,6 +37,21 @@ interface CollectorState {
   pollMinutes: number;
   timer?: NodeJS.Timeout;
   client?: MqttClient;
+  /** One pending MQTT reconnect at most, so retries never pile up. */
+  mqttTimer?: NodeJS.Timeout;
+  mqttFailures?: number;
+}
+
+/** Reconnect MQTT later, with growing waits: 5, 15, 30, then 60 min. */
+function scheduleMqtt(state: CollectorState, minMs = 0): void {
+  if (state.mqttTimer) clearTimeout(state.mqttTimer);
+  const steps = [5, 15, 30, 60];
+  const n = (state.mqttFailures = (state.mqttFailures ?? 0) + 1);
+  const wait = Math.max(minMs, steps[Math.min(n, steps.length) - 1] * 60_000);
+  state.mqttTimer = setTimeout(() => {
+    state.mqttTimer = undefined;
+    void connectMqtt(state);
+  }, wait);
 }
 
 const g = globalThis as unknown as { bydCollector?: CollectorState };
@@ -60,6 +76,7 @@ export function stopCollector(): void {
   if (!s) return;
   s.running = false;
   if (s.timer) clearTimeout(s.timer);
+  if (s.mqttTimer) clearTimeout(s.mqttTimer);
   s.client?.end(true);
   s.client = undefined;
   s.mqtt = "off";
@@ -85,6 +102,13 @@ export function startCollector(): void {
     const tick = async () => {
       if (!alive(state)) return;
       let active = false;
+      // No session and BYD refused the last login: don't ask BYD at all.
+      const c = getClient();
+      if (!c.hasSession() && !autoLoginAllowed(c.config)) {
+        state.lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
+        state.timer = setTimeout(tick, 60_000);
+        return;
+      }
       try {
         active = await pollAll(state);
       } catch (err) {
@@ -180,6 +204,18 @@ async function connectMqtt(state: CollectorState): Promise<void> {
   state.mqtt = "connecting";
   try {
     const c = getClient();
+    // Logins paused (BYD refused one): wait for the pause instead of asking again.
+    if (!c.hasSession() && !autoLoginAllowed(c.config)) {
+      // Wait quietly until a person's request logs in again.
+      state.mqtt = "error";
+      const blockedUntil = loginBlockedUntil(c.config);
+      if (state.mqttTimer) clearTimeout(state.mqttTimer);
+      state.mqttTimer = setTimeout(() => {
+        state.mqttTimer = undefined;
+        void connectMqtt(state);
+      }, blockedUntil ? Math.max(60_000, blockedUntil - Date.now() + 5_000) : 60_000);
+      return;
+    }
     await listVehicles();
     const boot = await c.mqttBootstrap();
     if (!alive(state)) return;
@@ -197,6 +233,7 @@ async function connectMqtt(state: CollectorState): Promise<void> {
     client.on("connect", () => {
       state.mqtt = "connected";
       failures = 0;
+      state.mqttFailures = 0;
       client.subscribe(boot.topic, { qos: 0 });
       log("MQTT conectado");
       record({ vin: null, source: "system", event: "mqtt-connected", summary: "Ligado às notificações em tempo real da BYD (MQTT)" });
@@ -215,10 +252,13 @@ async function connectMqtt(state: CollectorState): Promise<void> {
       state.lastError = `MQTT: ${err.message}`;
       record({ vin: null, source: "system", event: "mqtt-error", summary: state.lastError, level: "error" });
       if (++failures >= 3) {
-        // Credentials expire with the session: rebuild them.
+        // Stop this client and try again later with fresh MQTT credentials.
+        // The BYD session is kept: an MQTT error is not a reason to log in
+        // again (only the API saying the session expired is), and every new
+        // login risks BYD throttling the account (code 1033).
         client.end(true);
-        c.resetSession();
-        setTimeout(() => void connectMqtt(state), 5 * 60_000);
+        if (state.client === client) state.client = undefined;
+        scheduleMqtt(state);
       }
     });
   } catch (err) {
@@ -226,7 +266,7 @@ async function connectMqtt(state: CollectorState): Promise<void> {
     state.lastError = `MQTT: ${errorMessage(err)}`;
     log("MQTT indisponível:", state.lastError);
     record({ vin: null, source: "system", event: "mqtt-error", summary: state.lastError, level: "error" });
-    setTimeout(() => void connectMqtt(state), 15 * 60_000);
+    scheduleMqtt(state);
   }
 }
 

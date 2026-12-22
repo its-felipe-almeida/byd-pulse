@@ -1,5 +1,6 @@
 "use client";
 
+import { isSensitive, maskJson, usePrivate } from "./sensitive";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -81,7 +82,7 @@ const FIELDS: Record<string, [string, Fmt?]> = {
   airRunState: ["Ar condicionado", onOff],
   chargingState: ["Estado de carga", (v) => ({ 1: "A carregar", 0: "Parado", 15: "Parado", 9: "Agendado" } as Record<number, string>)[Number(v)] ?? String(v)],
   chargeState: ["Estado de carga", (v) => ({ 1: "A carregar", 0: "Parado", 15: "Parado", 9: "Agendado" } as Record<number, string>)[Number(v)] ?? String(v)],
-  connectState: ["Cabo de carga", (v) => ({ 1: "Ligado", 0: "Desligado" } as Record<number, string>)[Number(v)] ?? String(v)],
+  connectState: ["Sinal de ligação (não indica o cabo)", (v) => ({ 1: "1", 0: "0" } as Record<number, string>)[Number(v)] ?? String(v)],
   chargePower: ["Potência de carga", unit("kW")],
   fullHour: ["Horas até carga completa", unit("h", 0)],
   fullMinute: ["Minutos até carga completa", unit("min", 0)],
@@ -115,7 +116,7 @@ export const EVENT_TITLE: Record<string, string> = {
   vehicleInfo: "Estado do veículo",
   vehicleStatusPush: "Alteração de estado",
   smartCharge: "Carregamento",
-  remoteControl: "Comando remoto",
+  remoteControl: "Comando remoto ou localização",
   poll: "Consulta periódica ao carro",
   refresh: "Leitura completa",
   history: "Histórico atualizado",
@@ -126,7 +127,63 @@ export const EVENT_TITLE: Record<string, string> = {
   demo: "Demonstração",
 };
 
-export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", poll: "Consulta", refresh: "Atualização", system: "Sistema", demo: "Demo" };
+/** True when a remoteControl push is only BYD's reply to our location request, not a command. */
+function isLocationReply(ev: LiveEvent): boolean {
+  if (ev.event !== "remoteControl") return false;
+  const raw = ev.raw as { data?: { respondData?: { data?: Record<string, unknown> } } } | undefined;
+  const d = raw?.data?.respondData?.data;
+  return !!d && ("latitude" in d || "longitude" in d);
+}
+
+/** Type label of an event, e.g. "Estado do veículo". */
+export function eventTitle(ev: LiveEvent): string {
+  if (isLocationReply(ev)) return "Localização recebida";
+  if (ev.event === "remoteControl") return "Comando remoto";
+  return EVENT_TITLE[ev.event] ?? ev.event;
+}
+
+export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", poll: "Consulta automática", refresh: "Leitura pedida", system: "Sistema", demo: "Demo" };
+
+/**
+ * Who an event came from. Only the dashboard's own requests (background poll, page open, Atualizar) make the BYD
+ * cloud contact the car; BYD pushes are replies to them and system events never leave this computer.
+ * A cached answer is never logged as a request (getOverview records only real fetches).
+ */
+export type Origin = "request" | "byd" | "panel" | "demo";
+export const ORIGIN: Record<Origin, { label: string; hint: string; cls: string }> = {
+  request: {
+    label: "Pedido ao carro",
+    hint: "O painel pediu dados à nuvem da BYD, que contacta o carro. Pode acordá-lo e gastar um pouco da bateria de 12 V.",
+    cls: "bg-[rgba(246,183,60,0.16)] text-[#f6c25a] ring-1 ring-inset ring-[rgba(246,183,60,0.35)]",
+  },
+  byd: {
+    label: "Da BYD",
+    hint: "Enviado pela nuvem da BYD, normalmente em resposta a um pedido do painel. Não é um pedido novo ao carro.",
+    cls: "bg-[rgba(90,170,255,0.16)] text-[#8cc4ff] ring-1 ring-inset ring-[rgba(90,170,255,0.35)]",
+  },
+  panel: {
+    label: "Do painel",
+    hint: "Registo interno do painel (histórico, definições, ligação). Não contacta a BYD.",
+    cls: "bg-surface-2 text-ink-2 ring-1 ring-inset ring-line",
+  },
+  demo: { label: "Demo", hint: "Evento simulado do modo demonstração.", cls: "bg-surface-2 text-ink-2 ring-1 ring-inset ring-line" },
+};
+
+export function originOf(ev: LiveEvent): Origin {
+  if (ev.source === "poll" || ev.source === "refresh") return "request";
+  if (ev.source === "mqtt") return "byd";
+  if (ev.source === "demo") return ev.event === "vehicleInfo" || ev.event === "vehicleStatusPush" ? "byd" : "demo";
+  return "panel";
+}
+
+export function OriginTag({ ev, origin }: { ev?: LiveEvent; origin?: Origin }) {
+  const o = ORIGIN[origin ?? (ev ? originOf(ev) : "panel")];
+  return (
+    <span title={o.hint} className={`rounded px-1.5 py-px text-[11px] font-semibold ${o.cls}`}>
+      {o.label}
+    </span>
+  );
+}
 
 /** A short sentence for the toast and the log, e.g. "Carro trancado". */
 export function headline(ev: LiveEvent): string {
@@ -138,7 +195,7 @@ export function headline(ev: LiveEvent): string {
     const more = ev.changes.length - 1;
     return `${d.label}: ${d.to}${more > 0 ? ` (+${more})` : ""}`;
   }
-  return ev.summary ?? EVENT_TITLE[ev.event] ?? ev.event;
+  return ev.summary ?? eventTitle(ev);
 }
 
 // ------------------------------------------------------------ UI
@@ -296,6 +353,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
 
 export function EventItem({ ev }: { ev: LiveEvent }) {
   const [raw, setRaw] = useState(false);
+  const hide = usePrivate();
   const tone = ev.level === "error" ? "text-critical" : ev.level === "warning" ? "text-warning" : "text-ink";
   const dot = ev.level === "error" ? "bg-critical" : ev.level === "warning" ? "bg-warning" : ev.changes.length ? "bg-accent" : "bg-surface-3";
   return (
@@ -305,9 +363,10 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
         <div className="min-w-0">
           <div className={`text-sm font-medium ${tone}`}>{headline(ev)}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
-            <span>{EVENT_TITLE[ev.event] ?? ev.event}</span>
+            <span>{eventTitle(ev)}</span>
             <span>·</span>
-            <span className="rounded bg-surface-2 px-1.5 py-px text-[11px] font-medium text-ink-2">{SOURCE[ev.source]}</span>
+            <OriginTag ev={ev} />
+            {ev.source === "poll" || ev.source === "refresh" ? <span>{SOURCE[ev.source]}</span> : null}
             {EVENT_TITLE[ev.event] && ev.source === "mqtt" ? <span className="font-mono">{ev.event}</span> : null}
           </div>
         </div>
@@ -324,7 +383,7 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
             return (
               <li key={`${c.section}.${c.key}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-ink-2">{d.label}</span>
-                <span className="tabular">
+                <span className={`tabular ${isSensitive(c.key) ? "private-text" : ""}`}>
                   <span className="text-ink-3 line-through decoration-ink-3/50">{d.from}</span> <span className="text-ink-3">→</span>{" "}
                   <span className="font-medium">{d.to}</span>
                 </span>
@@ -335,13 +394,13 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
       ) : null}
       {ev.raw !== undefined ? (
         <div className="mt-2">
-          <button onClick={() => setRaw((r) => !r)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline" aria-expanded={raw}>
+          <button onClick={() => setRaw((r) => !r)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline pointer-coarse:py-2" aria-expanded={raw}>
             {raw ? "Esconder dados" : "Ver dados recebidos"}
             <IconChevron size={12} className={raw ? "rotate-180" : ""} />
           </button>
           {raw ? (
             <pre className="scroll-thin mt-2 max-h-72 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-[11px] leading-relaxed text-ink-2 ring-1 ring-inset ring-line">
-              {JSON.stringify(ev.raw, null, 2)}
+              {JSON.stringify(hide ? maskJson(ev.raw) : ev.raw, null, 2)}
             </pre>
           ) : null}
         </div>

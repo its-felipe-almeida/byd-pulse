@@ -248,8 +248,25 @@ option {
   .pip {
     display: none;
   }
+  /* Icons only in the dock; the names stay for screen readers and as tooltips. */
+  .sidebar .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sidebar nav a,
+  .sidebar button {
+    height: 46px;
+    margin: 0 3px;
+    border-radius: 16px;
+    transition: background 0.2s, opacity 0.2s;
+  }
   .sidebar a[aria-current="page"] {
-    font-weight: 700;
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   }
   .sidebar a:not([aria-current="page"]),
   .sidebar button {
@@ -643,4 +660,62 @@ option {
   inset: 0 0 -120px;
   z-index: -1;
   background: linear-gradient(180deg, transparent 0, rgba(4, 16, 24, 0.6) 140px);
+}
+
+/* Privacy mode (eye button on Agora): what identifies the car, its owner or
+   its location (plate, VIN, dates, map, coordinates) is blurred beyond reading;
+   everything else stays. Set on <html> before the first paint (layout.tsx). */
+html[data-private] .private-text {
+  filter: blur(8px);
+  user-select: none;
+  pointer-events: none;
+}
+html[data-private] .private-hide {
+  visibility: hidden;
+}
+
+/* Native selects: own arrow, with room on the right so text never runs under it. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238b919c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1rem 1rem;
+}
+
+/* Atualizar on Home when the last check is 10+ minutes old. */
+.tool-stale {
+  position: relative;
+  animation: tool-stale-pulse 2.2s ease-in-out infinite;
+}
+.tool-stale::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #f6b73c;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+@keyframes tool-stale-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px rgba(246, 183, 60, 0.95), 0 0 0 0 rgba(246, 183, 60, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgba(246, 183, 60, 0.95), 0 0 0 9px rgba(246, 183, 60, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-stale {
+    animation: none;
+    box-shadow: 0 0 0 1.5px rgba(246, 183, 60, 0.95);
+  }
 }

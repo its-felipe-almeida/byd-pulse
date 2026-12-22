@@ -94,10 +94,10 @@ export function Hero({
       <div className="hero">
         <div className="flex flex-wrap gap-2">
           <span className="chip sheen a-wipe-right tabular" style={d(0.44)}>
-            {loading ? "A contactar o carro…" : reading ? `Leitura das ${reading}` : "Estado do carro"}
+            {loading ? "A contactar o carro…" : reading ? reading : "Estado do carro"}
           </span>
           {summary.warnings.map((w) => (
-            <a key={w} href="#detalhes" className="chip a-rise" style={d(0.5)}>
+            <a key={w} href="#details" className="chip a-rise" style={d(0.5)}>
               <IconAlert size={15} className="text-warning" />
               {w}
             </a>
@@ -175,7 +175,7 @@ export function Hero({
           icon={<IconLeaf />}
         />
         <RowCard
-          href="#detalhes"
+          href="#details"
           delay={1.14}
           small="Viatura"
           title="Quilómetros"
@@ -187,7 +187,7 @@ export function Hero({
       </div>
 
       <a
-        href="#detalhes"
+        href="#details"
         className="a-rise absolute bottom-[calc(36*var(--u))] left-[calc(126*var(--u))] hidden items-center gap-2 text-[calc(14*var(--u))] font-medium [text-shadow:0_0_12px_rgba(4,16,24,.8)] hover:underline desk:flex"
         style={d(2.4)}
       >

@@ -27,10 +27,12 @@ export function Card({
       className={`glass animate-in relative flex flex-col rounded-3xl ${padded ? "p-5" : ""} ${className}`}
     >
       {title ? (
-        <header className={`mb-4 flex items-start justify-between gap-3 ${padded ? "" : "px-5 pt-5"}`}>
-          <div className="flex min-w-0 items-start gap-3">
+        <header
+          className={`mb-4 flex justify-between gap-3 ${subtitle ? "items-start" : "items-center"} ${padded ? "" : "px-5 pt-5"}`}
+        >
+          <div className={`flex min-w-0 gap-3 ${subtitle ? "items-start" : "items-center"}`}>
             {icon ? (
-              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2">{icon}</span>
+              <span className={`${subtitle ? "mt-0.5 " : ""}grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2`}>{icon}</span>
             ) : null}
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold leading-tight text-ink">{title}</h2>
@@ -173,7 +175,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-3 text-ink" : "text-ink-2 enabled:hover:text-ink"}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition pointer-coarse:min-h-9 pointer-coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-3 text-ink" : "text-ink-2 enabled:hover:text-ink"}`}
         >
           {o.label}
         </button>
@@ -193,10 +195,20 @@ export function EmptyState({ icon, title, children }: { icon: ReactNode; title: 
 }
 
 /** Re-render every `ms` so relative times ("há 3 min") stay current. */
-export function useTick(ms = 30_000) {
-  const [, set] = useState(0);
+/**
+ * Re-render every `ms`; returns the time of the last tick, or 0 before the
+ * first one. The clock is only read in effects, never during render (Next.js
+ * prerendering refuses Date.now() there).
+ */
+export function useTick(ms = 30_000): number {
+  const [now, set] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => set((n) => n + 1), ms);
-    return () => clearInterval(id);
+    const first = setTimeout(() => set(Date.now()), 0);
+    const id = setInterval(() => set(Date.now()), ms);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [ms]);
+  return now;
 }

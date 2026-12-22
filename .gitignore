@@ -50,3 +50,4 @@ next-env.d.ts
 /data/session.key
 /data/byd-session.json
 /data/vehicles.json
+/data/byd-login-block.json

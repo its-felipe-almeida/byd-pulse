@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
 import { Scene } from "@/components/scene";
+import { PRIVATE_BOOT } from "@/components/privacy-boot";
 import "./globals.css";
 
 const inter = Inter({
@@ -33,7 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-PT"
       className={`${inter.variable} ${interTight.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PRIVATE_BOOT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <Scene />
         {children}

@@ -18,4 +18,8 @@ export interface VehicleOverview {
   /** Last time a BYD push (MQTT) changed these fields, if after fetchedAt. */
   liveAt?: number;
   cached?: boolean;
+  /** Built from the last reading saved in the history (no reading in memory, e.g. after a restart). */
+  saved?: boolean;
+  /** When this server received the reading (fetchedAt can be the car's own, older, time). */
+  readAt?: number;
 }

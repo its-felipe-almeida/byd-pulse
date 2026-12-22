@@ -2,13 +2,14 @@ import "server-only";
 import { isDemoMode } from "@/lib/byd/config";
 import { numSetting, setting } from "@/lib/settings/store";
 import { listVehiclesOrSaved } from "@/lib/byd/service";
-import { aggregate, detectCharges, detectTrips, guessCapacity, normalize } from "./analytics";
+import { detectCharges, detectTrips, guessCapacity, normalize } from "./analytics";
+import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
 import { readSnapshots } from "./store";
 import type { HistoryReport } from "./types";
 
-export async function buildReport(vin: string): Promise<HistoryReport> {
+export async function buildReport(vin: string, periodId?: string | null): Promise<HistoryReport> {
   const demo = isDemoMode();
   // Stored history stays visible when the BYD cloud is unreachable.
   const vehicles = await listVehiclesOrSaved().then((r) => r.vehicles).catch(() => []);
@@ -22,15 +23,35 @@ export async function buildReport(vin: string): Promise<HistoryReport> {
   const timeZone = setting("BYD_TIME_ZONE") || "Europe/Lisbon";
 
   const snaps = normalize(demo ? demoSnapshots(capacityKwh) : readSnapshots(vin));
-  const charges = detectCharges(snaps, capacityKwh, price);
-  const trips = detectTrips(snaps, capacityKwh, price);
-  const days = aggregate(trips, charges, timeZone, price, 10);
-  const months = aggregate(trips, charges, timeZone, price, 7);
+  // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
+  const allCharges = detectCharges(snaps, capacityKwh, price);
+  const allTrips = detectTrips(snaps, capacityKwh, price);
+  const day = (t: number) => dayKey(t, timeZone);
+  const period = parsePeriod(periodId);
+  const charges = allCharges.filter((c) => inPeriod(day(c.start), period));
+  const trips = allTrips.filter((t) => inPeriod(day(t.start), period));
+
+  const starts = [...allTrips.map((t) => t.start), ...allCharges.map((c) => c.start)].map(day);
+  const periods = {
+    months: [...new Set(starts.map((k) => k.slice(0, 7)))].sort().reverse(),
+    weeks: [...new Set(starts.map(weekStart))].sort().reverse(),
+  };
+  const today = day(Date.now());
+  const chartDays = period.from && period.to ? dayRange(period.from, period.to) : dayRange(addDays(today, -29), today);
+  const days = aggregateBy(trips, charges, day, price).filter((d) => chartDays.includes(d.key));
+  const months = aggregateBy(allTrips, allCharges, (t) => day(t).slice(0, 7), price);
+  const breakdown =
+    period.kind === "all"
+      ? { kind: "month" as const, rows: months }
+      : period.kind === "month"
+        ? { kind: "week" as const, rows: aggregateBy(trips, charges, (t) => weekStart(day(t)), price) }
+        : { kind: "day" as const, rows: aggregateBy(trips, charges, day, price) };
   const km = trips.reduce((s, t) => s + t.km, 0);
   const kwhUsed = trips.reduce((s, t) => s + (t.kwh ?? 0), 0);
   const kwhCharged = charges.reduce((s, c) => s + c.kwh, 0);
   const r1 = (n: number) => Math.round(n * 10) / 10;
-  const since = Date.now() - 14 * 86400_000;
+  const recent = addDays(today, -13);
+  const socIn = (t: number) => (period.kind === "all" ? day(t) >= recent : inPeriod(day(t), period));
 
   return {
     vin,
@@ -55,6 +76,10 @@ export async function buildReport(vin: string): Promise<HistoryReport> {
       trips: trips.length,
     },
     collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0 } : collectorStatus(),
-    socSeries: snaps.filter((s) => s.t >= since && s.soc !== null).map((s) => ({ t: s.t, soc: s.soc as number })),
+    socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number })),
+    period,
+    periods,
+    chartDays,
+    breakdown,
   };
 }

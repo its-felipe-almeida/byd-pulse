@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
+import { breakdownLabel, monthLabel, periodLabel, weekLabel, type BreakdownKind } from "@/lib/history/period";
 import { fmt, fmtDate } from "@/lib/format";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconBolt, IconChart, IconEuro, IconExternal, IconChevron, IconLeaf, IconPin, IconPlug, IconRoute } from "./icons";
@@ -11,7 +12,6 @@ import { Card, EmptyState, Notice, Pill, Segmented, Skeleton, SkeletonCard, useT
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { LiveEvents, useLive } from "./live";
 
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 function money(v: number | null, currency: string): string {
   if (v === null) return "—";
@@ -36,7 +36,7 @@ function mapLink(p: { lat: number; lon: number } | null, label: string) {
   if (!p) return <span className="text-ink-3">—</span>;
   return (
     <a
-      className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
+      className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2"
       href={`https://www.google.com/maps?q=${p.lat},${p.lon}`}
       target="_blank"
       rel="noreferrer"
@@ -70,6 +70,8 @@ export function History() {
   }, []);
 
   const [reloadKey, setReloadKey] = useState(0);
+  const [period, setPeriod] = useState("all");
+  const [loading, setLoading] = useState(false);
   // A new reading in the history (or a full refresh) re-reads the report straight away.
   const live = useLive(vin, (ev) => {
     if (ev.event === "history" || ev.source === "refresh") setReloadKey((k) => k + 1);
@@ -78,18 +80,24 @@ export function History() {
   useEffect(() => {
     if (!vin) return;
     const load = () =>
-      fetch(`/api/history/${encodeURIComponent(vin)}`)
+      fetch(`/api/history/${encodeURIComponent(vin)}?period=${encodeURIComponent(period)}`)
         .then((r) => r.json())
         .then((res: HistoryReport & { error?: string }) => {
           if (res.error) throw new Error(res.error);
           setReport(res);
           setError(null);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: Error) => setError(e.message))
+        .finally(() => setLoading(false));
     void load();
-    const id = setInterval(load, 60_000);
+  }, [vin, reloadKey, period]);
+  // Only while the live stream is down: new readings arrive through it otherwise.
+  const liveDown = live.status !== "open";
+  useEffect(() => {
+    if (!vin || !liveDown) return;
+    const id = setInterval(() => setReloadKey((k) => k + 1), 60_000);
     return () => clearInterval(id);
-  }, [vin, reloadKey]);
+  }, [vin, liveDown]);
 
   return (
     <>
@@ -130,7 +138,14 @@ export function History() {
             <SkeletonCard className="h-72" />
           </div>
         ) : null}
-        {report ? <Report r={report} /> : null}
+        {report ? <Report
+            r={report}
+            onPeriod={(id) => {
+              setLoading(true);
+              setPeriod(id);
+            }}
+            loading={loading}
+          /> : null}
       </main>
       <Footer />
     </>
@@ -188,18 +203,27 @@ function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; val
   );
 }
 
-function Report({ r }: { r: HistoryReport }) {
+function Report({ r, onPeriod, loading }: { r: HistoryReport; onPeriod: (id: string) => void; loading: boolean }) {
   const cur = r.currency;
-  const empty = !r.trips.length && !r.charges.length;
+  const empty = !r.periods.months.length;
+  const none = !empty && !r.trips.length && !r.charges.length;
+  const label = periodLabel(r.period);
   const [metric, setMetric] = useState<DailyMetric>("km");
   const [mapTrip, setMapTrip] = useState<number | null>(null);
   const showOnMap = (start: number) => {
     setMapTrip(start);
-    document.getElementById("mapa-viagens")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("trip-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   return (
     <div className="space-y-4">
       <CollectorBanner r={r} />
+
+      {empty ? null : <PeriodBar r={r} onChange={onPeriod} loading={loading} />}
+      {none ? (
+        <Notice tone="neutral">
+          <span className="font-medium">Sem viagens nem cargas em {r.period.kind === "week" ? "esta semana" : "este mês"}.</span>
+        </Notice>
+      ) : null}
 
       {empty ? (
         <Card>
@@ -232,7 +256,7 @@ function Report({ r }: { r: HistoryReport }) {
         <Card
           title={metric === "km" ? "Quilómetros por dia" : "Energia gasta por dia"}
           icon={<IconChart size={16} />}
-          subtitle="Últimos 30 dias"
+          subtitle={r.period.kind === "all" ? "Últimos 30 dias" : label}
           className="lg:col-span-2"
           action={
             <Segmented
@@ -247,16 +271,16 @@ function Report({ r }: { r: HistoryReport }) {
           }
         >
           <div className="mt-6">
-            <DailyChart days={r.days} metric={metric} />
+            <DailyChart days={r.days} keys={r.chartDays} metric={metric} />
           </div>
         </Card>
-        <Card title="Por mês" icon={<IconChart size={16} />}>
-          <MonthTable months={r.months} currency={cur} />
+        <Card title={r.breakdown.kind === "month" ? "Por mês" : r.breakdown.kind === "week" ? "Por semana" : "Por dia"} icon={<IconChart size={16} />}>
+          <BreakdownTable rows={r.breakdown.rows} kind={r.breakdown.kind} currency={cur} />
         </Card>
       </div>
 
       {r.socSeries.length > 1 ? (
-        <Card title="Nível da bateria" icon={<IconBattery size={16} />} subtitle="Últimos 14 dias, a partir das leituras gravadas">
+        <Card title="Nível da bateria" icon={<IconBattery size={16} />} subtitle={`${r.period.kind === "all" ? "Últimos 14 dias" : label}, a partir das leituras gravadas`}>
           <div className="mt-6">
             <SocChart series={r.socSeries} />
           </div>
@@ -275,19 +299,19 @@ function Report({ r }: { r: HistoryReport }) {
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
 
       <Card title="Viagens" icon={<IconRoute size={16} />} subtitle="Consumo calculado pela variação da bateria entre a partida e a chegada" padded={false}>
-        <TripTable trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} />
+        <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} />
       </Card>
     </div>
   );
 }
 
-function MonthTable({ months, currency }: { months: PeriodStats[]; currency: string }) {
-  if (!months.length) return <EmptyState icon={<IconChart />} title="Sem dados ainda" />;
+function BreakdownTable({ rows, kind, currency }: { rows: PeriodStats[]; kind: BreakdownKind; currency: string }) {
+  if (!rows.length) return <EmptyState icon={<IconChart />} title="Sem dados neste período" />;
   return (
     <table className="tabular w-full text-sm">
       <thead className="text-xs text-ink-3">
         <tr>
-          <th className="pb-2 text-left font-medium">Mês</th>
+          <th className="pb-2 text-left font-medium">{kind === "month" ? "Mês" : kind === "week" ? "Semana" : "Dia"}</th>
           <th className="pb-2 text-right font-medium">km</th>
           <th className="pb-2 text-right font-medium">kWh/100</th>
           <th className="pb-2 text-right font-medium">Carregado</th>
@@ -295,20 +319,73 @@ function MonthTable({ months, currency }: { months: PeriodStats[]; currency: str
         </tr>
       </thead>
       <tbody>
-        {[...months].reverse().map((m) => {
-          const [y, mo] = m.key.split("-").map(Number);
-          return (
-            <tr key={m.key} className="border-t border-line">
-              <td className="py-2.5 font-medium">{`${MONTHS[mo - 1]} ${y}`}</td>
-              <td className="py-2.5 text-right">{fmt(m.km, "", 0)}</td>
-              <td className="py-2.5 text-right">{fmt(m.kwhPer100)}</td>
-              <td className="py-2.5 text-right">{fmt(m.kwhCharged, "kWh", 0)}</td>
-              <td className="py-2.5 text-right">{money(m.cost, currency)}</td>
-            </tr>
-          );
-        })}
+        {[...rows].reverse().map((m) => (
+          <tr key={m.key} className="border-t border-line">
+            <td className="py-2.5 font-medium">{breakdownLabel(kind, m.key)}</td>
+            <td className="py-2.5 text-right">{fmt(m.km, "", 0)}</td>
+            <td className="py-2.5 text-right">{fmt(m.kwhPer100)}</td>
+            <td className="py-2.5 text-right">{fmt(m.kwhCharged, "kWh", 0)}</td>
+            <td className="py-2.5 text-right">{money(m.cost, currency)}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
+  );
+}
+
+/** Tudo / Mês / Semana, the period itself and previous/next; only periods with trips or charges are offered. */
+function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: string) => void; loading: boolean }) {
+  const kind = r.period.kind;
+  const list = kind === "month" ? r.periods.months.map((k) => `m:${k}`) : kind === "week" ? r.periods.weeks.map((k) => `w:${k}`) : [];
+  if (kind !== "all" && !list.includes(r.period.id)) list.unshift(r.period.id);
+  list.sort().reverse();
+  const at = list.indexOf(r.period.id);
+  const older = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+  const newer = at > 0 ? list[at - 1] : null;
+  const pick = (k: "all" | "month" | "week") => {
+    if (k === "all") return onChange("all");
+    const first = k === "month" ? r.periods.months[0] : r.periods.weeks[0];
+    if (first) onChange(`${k === "month" ? "m" : "w"}:${first}`);
+  };
+  const nav = "grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
+  return (
+    <div className="glass flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+      <Segmented
+        label="Período"
+        value={kind}
+        onChange={pick}
+        options={[
+          { value: "all", label: "Tudo" },
+          { value: "month", label: "Mês" },
+          { value: "week", label: "Semana" },
+        ]}
+      />
+      {kind === "all" ? (
+        <span className="text-sm text-ink-2">Todo o histórico · gráfico diário dos últimos 30 dias</span>
+      ) : (
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <button className={nav} onClick={() => older && onChange(older)} disabled={!older} aria-label={kind === "month" ? "Mês anterior" : "Semana anterior"}>
+            <IconChevron size={16} className="rotate-90" />
+          </button>
+          <select
+            aria-label={kind === "month" ? "Escolher mês" : "Escolher semana"}
+            value={r.period.id}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-9 min-w-0 flex-1 rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line sm:w-64 sm:flex-none"
+          >
+            {list.map((id) => (
+              <option key={id} value={id}>
+                {kind === "month" ? monthLabel(id.slice(2)) : weekLabel(id.slice(2))}
+              </option>
+            ))}
+          </select>
+          <button className={nav} onClick={() => newer && onChange(newer)} disabled={!newer} aria-label={kind === "month" ? "Mês seguinte" : "Semana seguinte"}>
+            <IconChevron size={16} className="-rotate-90" />
+          </button>
+        </div>
+      )}
+      {loading ? <span className="text-xs text-ink-3">A carregar…</span> : null}
+    </div>
   );
 }
 
@@ -319,7 +396,7 @@ function ShowMore({ total, shown, open, onToggle, noun }: { total: number; shown
   if (total <= shown && !open) return null;
   return (
     <div className="border-t border-line px-5 py-3">
-      <button className="text-sm font-semibold text-accent hover:underline" onClick={onToggle}>
+      <button className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2" onClick={onToggle}>
         {open ? "Mostrar menos" : `Mostrar todas as ${total} ${noun}`}
       </button>
     </div>
@@ -445,7 +522,7 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
     return `https://www.google.com/maps/dir/?${q}`;
   };
   return (
-    <div id="mapa-viagens" className="scroll-mt-20">
+    <div id="trip-map" className="scroll-mt-20">
       <Card
         title="Mapa das viagens"
         icon={<IconPin size={16} />}
@@ -481,7 +558,7 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
                 {fmt(trip.km, "km")} · {trip.path.length} {trip.path.length === 1 ? "ponto GPS" : "pontos GPS"}
               </span>
               {trip.path.length > 1 ? (
-                <a className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline" href={directions(trip)} target="_blank" rel="noreferrer">
+                <a className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2" href={directions(trip)} target="_blank" rel="noreferrer">
                   Abrir no Google Maps <IconExternal size={11} />
                 </a>
               ) : null}
@@ -499,23 +576,10 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
 
 const TRIP_PAGE = 25;
 
-function monthKey(t: number): string {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function monthLabel(key: string): string {
-  const [y, m] = key.split("-").map(Number);
-  const s = new Date(y, m - 1, 1).toLocaleDateString("pt-PT", { month: "long", year: "numeric" });
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; currency: string; onShow: (start: number) => void; vin: string }) {
-  const [month, setMonth] = useState("all");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Set<number>>(new Set());
-  const months = useMemo(() => [...new Set(all.map((t) => monthKey(t.start)))], [all]);
-  const filtered = useMemo(() => (month === "all" ? all : all.filter((t) => monthKey(t.start) === month)), [all, month]);
+  const filtered = all;
   if (!all.length)
     return (
       <EmptyState icon={<IconRoute />} title="Nenhuma viagem registada ainda">
@@ -547,22 +611,6 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
-        <select
-          aria-label="Filtrar por mês"
-          value={month}
-          onChange={(e) => {
-            setMonth(e.target.value);
-            setPage(0);
-          }}
-          className="h-9 rounded-lg bg-surface-1 px-2.5 text-sm text-ink ring-1 ring-inset ring-line"
-        >
-          <option value="all">Todos os meses</option>
-          {months.map((m) => (
-            <option key={m} value={m}>
-              {monthLabel(m)}
-            </option>
-          ))}
-        </select>
         <span className="tabular text-xs text-ink-2">
           {fmt(filtered.length, "", 0)} {filtered.length === 1 ? "viagem" : "viagens"} · {fmt(km, "km", 0)}
         </span>
@@ -587,11 +635,11 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
             </div>
             <div className="mt-2 flex items-center gap-4">
               {t.path.length ? (
-                <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
                   <IconPin size={12} /> Ver no mapa
                 </button>
               ) : null}
-              <button onClick={() => toggle(t.start)} aria-expanded={open.has(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+              <button onClick={() => toggle(t.start)} aria-expanded={open.has(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
                 <IconChevron size={12} className={`transition ${open.has(t.start) ? "rotate-180" : ""}`} />
                 {open.has(t.start) ? "Esconder dados da BYD" : "Dados da BYD"}
               </button>
@@ -643,7 +691,7 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
                   <td className={`${TD} text-right`}>{money(t.cost, currency)}</td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
                     {t.path.length ? (
-                      <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                      <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline pointer-coarse:py-2">
                         <IconPin size={12} /> Ver no mapa
                       </button>
                     ) : (
@@ -739,10 +787,10 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
           {data.readings.length} {data.readings.length === 1 ? "leitura" : "leituras"} desta viagem
         </span>
         <div className="flex items-center gap-3 text-xs">
-          <button onClick={() => setAllJson((v) => !v)} className="font-semibold text-accent hover:underline">
+          <button onClick={() => setAllJson((v) => !v)} className="font-semibold text-accent hover:underline pointer-coarse:py-2">
             {allJson ? "Ver como tabela" : "Ver tudo em JSON"}
           </button>
-          <button onClick={() => void navigator.clipboard?.writeText(json)} className="font-semibold text-accent hover:underline">
+          <button onClick={() => void navigator.clipboard?.writeText(json)} className="font-semibold text-accent hover:underline pointer-coarse:py-2">
             Copiar JSON
           </button>
         </div>
@@ -761,7 +809,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
                 </span>
                 <span className="font-mono text-[11px] text-ink-3">{r.lat != null && r.lon != null ? `${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}` : "sem GPS"}</span>
                 {r.raw ? (
-                  <button onClick={() => toggleRaw(r.t)} aria-expanded={rawOpen.has(r.t)} className="ml-auto inline-flex items-center gap-1 font-semibold text-accent hover:underline">
+                  <button onClick={() => toggleRaw(r.t)} aria-expanded={rawOpen.has(r.t)} className="ml-auto inline-flex items-center gap-1 font-semibold text-accent hover:underline pointer-coarse:py-2">
                     <IconChevron size={12} className={`transition ${rawOpen.has(r.t) ? "rotate-180" : ""}`} /> JSON da BYD
                   </button>
                 ) : (

@@ -66,6 +66,10 @@ export function LoginForm() {
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!r.ok || !j.ok) throw new Error(j.error ?? `Erro ${r.status}`);
       const next = params.get("next");
+      // A new login always reads the car when Agora opens (dashboard.tsx), whatever was read before.
+      try {
+        sessionStorage.setItem("byd-read-on-open", "1");
+      } catch {}
       window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
     } catch (err) {
       setError((err as Error).message);

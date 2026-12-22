@@ -85,6 +85,14 @@ export interface HistoryReport {
   months: PeriodStats[];
   totals: { km: number; kwhUsed: number; kwhCharged: number; kwhPer100: number | null; cost: number | null; charges: number; trips: number };
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
-  /** Recent SoC readings for the chart. */
+  /** SoC readings for the chart: the chosen period, or the last 14 days for "all". */
   socSeries: { t: number; soc: number }[];
+  /** The slice shown: trips, charges, totals, days and socSeries are limited to it. */
+  period: { id: string; kind: "all" | "month" | "week"; from: string | null; to: string | null };
+  /** Months (YYYY-MM) and weeks (Monday YYYY-MM-DD) that have trips or charges, newest first. */
+  periods: { months: string[]; weeks: string[] };
+  /** Day keys for the daily chart: the last 30 days for "all", otherwise every day of the period. */
+  chartDays: string[];
+  /** Per month ("all"), per week (a month) or per day (a week). */
+  breakdown: { kind: "month" | "week" | "day"; rows: PeriodStats[] };
 }
