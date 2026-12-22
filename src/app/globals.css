@@ -107,6 +107,10 @@ body {
   z-index: -1;
   background: rgba(4, 16, 24, 0.6);
 }
+/* The login page has little text, so the photo shows more. */
+.scene-dim-light {
+  background: rgba(4, 16, 24, 0.25);
+}
 
 ::selection {
   background: color-mix(in srgb, var(--accent) 30%, transparent);

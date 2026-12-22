@@ -75,7 +75,7 @@ export function LoginForm() {
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="scene-dim" aria-hidden />
+      <div className="scene-dim scene-dim-light" aria-hidden />
       <div className="w-full max-w-md">
         <div className="mb-7 flex flex-col items-center text-center">
           <AppMark className="h-14 w-14" />
