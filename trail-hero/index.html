@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400&family=JetBrains+Mono:wght@500&display=swap">
 <style>
 :root {
-  /* One frame unit: the 1440×900 frame always covers the viewport. */
-  --u: max(calc(100vw / 1440), calc(100vh / 900));
+  /* One frame unit: the widgets always fit the viewport, the scene covers it. */
+  --u: min(calc(100vw / 1440), calc(100vh / 900));
+  --cover: max(calc(100vw / 1440), calc(100vh / 900));
   --cream: rgba(244, 240, 233, .94);
   --panel: #EAE6DE;
   --ink: #2E2D2A;
@@ -31,8 +32,9 @@ button { cursor: pointer; }
 svg { display: block; }
 
 /* ---------- Frame and scene ---------- */
-.frame { position: absolute; width: calc(1440 * var(--u)); height: calc(900 * var(--u)); left: calc(50vw - 720 * var(--u)); top: calc(50vh - 450 * var(--u)); }
-.scene, .scene-box { position: absolute; inset: 0; overflow: hidden; }
+.frame { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.scene-box { position: absolute; left: 50%; top: 50%; width: calc(1440 * var(--cover)); height: calc(900 * var(--cover)); transform: translate(-50%, -50%); overflow: hidden; }
 .plate { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The video is the plate mirror-padded by 96/1728 on each side. */
 .drone { position: absolute; top: 0; left: -5.556%; width: 111.11%; height: 100%; max-width: none; object-fit: fill; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
@@ -62,7 +64,7 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
 .chip svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
 
 /* ---------- Search ---------- */
-.search { left: calc(15 * var(--u)); top: calc(462 * var(--u)); width: calc(359 * var(--u)); height: calc(137 * var(--u)); }
+.search { left: calc(15 * var(--u)); bottom: calc(301 * var(--u)); width: calc(359 * var(--u)); height: calc(137 * var(--u)); }
 .search h2 { position: absolute; left: calc(14 * var(--u)); top: calc(13 * var(--u)); font-weight: 400; font-size: calc(25 * var(--u)); line-height: 1.1; letter-spacing: -.02em; }
 .place { position: absolute; left: calc(14 * var(--u)); top: calc(48 * var(--u)); display: flex; align-items: center; gap: calc(6 * var(--u)); font-size: calc(14.5 * var(--u)); color: var(--muted); }
 .place svg { width: calc(10 * var(--u)); }
@@ -73,12 +75,12 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
 .field svg { width: calc(17 * var(--u)); flex: none; }
 
 /* ---------- Points of interest ---------- */
-.poi { left: calc(15 * var(--u)); top: calc(612 * var(--u)); width: calc(358 * var(--u)); height: calc(215 * var(--u)); }
+.poi { left: calc(15 * var(--u)); bottom: calc(73 * var(--u)); width: calc(358 * var(--u)); height: calc(215 * var(--u)); }
 .poi > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .contours path { fill: none; stroke: #c9c5bc; stroke-width: .9; }
 
 /* ---------- Photo ---------- */
-.photo { left: calc(383 * var(--u)); top: calc(612 * var(--u)); width: calc(336 * var(--u)); height: calc(215 * var(--u)); }
+.photo { left: calc(383 * var(--u)); bottom: calc(73 * var(--u)); width: calc(336 * var(--u)); height: calc(215 * var(--u)); }
 .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% 50%; }
 .photo-bar { position: absolute; left: calc(10 * var(--u)); bottom: calc(10 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
 .play { width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: 50%; background: #fff; display: grid; place-items: center; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
@@ -88,7 +90,7 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
 .count svg { width: calc(17 * var(--u)); }
 
 /* ---------- Altitude ---------- */
-.altitude { left: calc(728 * var(--u)); top: calc(612 * var(--u)); width: calc(387 * var(--u)); height: calc(215 * var(--u)); }
+.altitude { left: calc(728 * var(--u)); bottom: calc(73 * var(--u)); width: calc(387 * var(--u)); height: calc(215 * var(--u)); }
 .legend { position: absolute; right: calc(14 * var(--u)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(12.5 * var(--u)); color: var(--muted); }
 .legend b { font-weight: 500; }
 .legend b::before { content: ""; display: inline-block; width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin-right: calc(5 * var(--u)); border-radius: 50%; background: var(--dot); }
@@ -102,7 +104,7 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
 .tabs svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
 
 /* ---------- Weather ---------- */
-.weather { left: calc(1126 * var(--u)); top: calc(12 * var(--u)); width: calc(303 * var(--u)); height: calc(380 * var(--u)); }
+.weather { right: calc(11 * var(--u)); top: calc(12 * var(--u)); width: calc(303 * var(--u)); height: calc(380 * var(--u)); }
 .gauge { position: absolute; left: calc(9 * var(--u)); right: calc(9 * var(--u)); top: calc(41 * var(--u)); height: calc(242 * var(--u)); }
 .gauge svg { width: 100%; height: 100%; }
 .tiles { position: absolute; left: calc(9 * var(--u)); right: calc(9 * var(--u)); bottom: calc(9 * var(--u)); height: calc(80 * var(--u)); display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--u)); }
@@ -112,7 +114,7 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
 .tile dd { font-family: var(--mono); font-weight: 500; font-size: calc(18.5 * var(--u)); line-height: 1; letter-spacing: -.02em; }
 
 /* ---------- Trail info ---------- */
-.info { left: calc(1126 * var(--u)); top: calc(402 * var(--u)); width: calc(303 * var(--u)); height: calc(425 * var(--u)); }
+.info { right: calc(11 * var(--u)); top: calc(402 * var(--u)); width: calc(303 * var(--u)); height: calc(425 * var(--u)); }
 .stats { position: absolute; left: calc(9 * var(--u)); right: calc(9 * var(--u)); bottom: calc(9 * var(--u)); display: grid; gap: calc(8 * var(--u)); }
 .stat { position: relative; height: calc(118 * var(--u)); }
 .stat svg { position: absolute; left: calc(11 * var(--u)); top: calc(11 * var(--u)); width: calc(36 * var(--u)); height: calc(36 * var(--u)); padding: calc(8 * var(--u)); border-radius: calc(9 * var(--u)); background: rgba(246, 183, 51, .32); }
@@ -134,7 +136,7 @@ h1 { position: absolute; left: calc(20 * var(--u)); top: calc(86 * var(--u)); fo
   .crumbs { flex: 0 0 100%; margin-top: 12px; line-height: 1.5; white-space: normal; }
   h1 { flex: 0 0 100%; font-size: clamp(46px, 12.4vw, 64px); white-space: normal; margin-bottom: 8px; }
   .chips { flex-wrap: wrap; }
-  .card { position: relative; left: auto; top: auto; width: 100%; }
+  .card { position: relative; inset: auto; width: 100%; }
   .poi { height: auto; aspect-ratio: 358 / 215; max-height: 320px; }
   .photo { height: auto; aspect-ratio: 336 / 215; max-height: 400px; }
   .field input { font-size: 16px; }
