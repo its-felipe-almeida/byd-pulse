@@ -30,9 +30,12 @@ import {
   IconFan,
   IconLeaf,
   IconLock,
+  IconExternal,
   IconPie,
+  IconPin,
   IconPlug,
   IconRefresh,
+  IconSearch,
   IconShield,
   IconThermo,
   IconTire,
@@ -43,7 +46,8 @@ import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { LiveEvents, LiveToast, applyPatch, useLive } from "./live";
-import { Hero, HeroError, type Glance } from "./hero";
+import { TripMap } from "./trip-map";
+import { Hero, type Summary } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
 import type { HistoryReport } from "@/lib/history/types";
 
@@ -157,11 +161,15 @@ export function Dashboard() {
     return () => ctl.abort();
   }, [vin, reportKey]);
 
-  const [query, setQuery] = useState({ text: "", n: 0 });
-  const search = useCallback((text: string) => setQuery((q) => ({ text, n: q.n + 1 })), []);
+  // The search tool opens the raw data list at the bottom with its search field focused.
+  const [searches, setSearches] = useState(0);
+  const search = () => setSearches((n) => n + 1);
   useEffect(() => {
-    if (query.n) document.getElementById("todos-os-dados")?.scrollIntoView({ behavior: "smooth" });
-  }, [query]);
+    if (!searches) return;
+    const box = document.getElementById("todos-os-dados");
+    box?.scrollIntoView();
+    box?.querySelector("input")?.focus({ preventScroll: true });
+  }, [searches]);
 
   const noCars = vehicles !== null && !vehicles.length;
   const vehicle = data?.vehicle ?? vehicles?.find((v) => v.vin === vin) ?? null;
@@ -171,35 +179,40 @@ export function Dashboard() {
 
   return (
     <>
-      <AppHeader current="live">
+      <AppHeader
+        current="live"
+        hello={["BYD Pulse", demo ? "demonstração" : (plate ?? (model !== name ? model : null))].filter(Boolean).join(" · ")}
+        title={vehicle ? name : "O teu carro"}
+      >
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
+        <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title="Pesquisar em todos os dados" aria-label="Pesquisar em todos os dados">
+          <IconSearch size={21} />
+        </button>
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />
         <button
           onClick={() => load(true)}
           disabled={loading || !vin}
-          title="Pede dados novos ao carro. Cada atualização acorda o carro."
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-sun px-3 text-sm font-semibold text-sun-ink shadow-sm transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
+          title="Atualizar: pede dados novos ao carro. Cada atualização acorda o carro."
+          aria-label={loading ? "A contactar o carro" : "Atualizar"}
+          className="tool disabled:cursor-not-allowed"
         >
-          <IconRefresh size={16} className={loading ? "animate-spin" : ""} />
-          <span className="hidden sm:inline">{loading ? "A contactar o carro…" : "Atualizar"}</span>
+          <IconRefresh size={21} className={loading ? "animate-spin" : ""} />
         </button>
       </AppHeader>
 
       {noCars ? null : (
         <Hero
           data={data}
-          name={vehicle ? name : null}
-          crumbs={["BYD Pulse", model !== name ? model : null, plate, demo ? "Modo demonstração" : null].filter((c) => c !== null)}
-          glance={glanceItems(data?.realtime ?? null)}
+          summary={summarize(data?.realtime ?? null)}
           loading={loading}
           reading={data ? readingTime(data) : null}
           report={report}
-          notice={error ? <HeroError onRetry={() => (vin ? load(false) : loadVehicles())}>{error}</HeroError> : null}
-          onSearch={search}
+          error={error}
+          onRetry={() => (vin ? load(false) : loadVehicles())}
         />
       )}
 
-      <main className={`mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 ${noCars ? "pt-8" : "pt-2"}`}>
+      <main id="detalhes" className={`page details mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 desk:max-w-none ${noCars ? "page-top pt-8" : "pt-6"}`}>
         {noCars ? (
           <Card>
             <EmptyState icon={<IconCar />} title="Nenhum veículo nesta conta">
@@ -207,7 +220,7 @@ export function Dashboard() {
             </EmptyState>
           </Card>
         ) : null}
-        {data ? <Overview data={data} query={query} /> : null}
+        {data ? <Overview data={data} searches={searches} /> : null}
       </main>
       <Footer />
       <LiveToast ev={toast} onDone={clearToast} />
@@ -219,11 +232,12 @@ function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="col-span-full mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{children}</h2>;
 }
 
-function Overview({ data, query }: { data: OverviewResponse; query: { text: string; n: number } }) {
+function Overview({ data, searches }: { data: OverviewResponse; searches: number }) {
   const rt = data.realtime;
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <SectionTitle>Consumo</SectionTitle>
+      <SectionTitle>Localização e consumo</SectionTitle>
+      <LocationCard gps={data.gps} error={data.errors.gps} />
       <ConsumptionCard energy={data.energy} rt={rt} error={data.errors.energy} />
       <DistributionCard energy={data.energy} />
 
@@ -239,33 +253,37 @@ function Overview({ data, query }: { data: OverviewResponse; query: { text: stri
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
       <VehicleCard vehicle={data.vehicle} />
       <div id="todos-os-dados" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
-        {/* A new search from the hero remounts it, open and already filtered. */}
-        <RawData key={query.n} data={data} initialQuery={query.text} />
+        {/* Each use of the search tool remounts it, already open. */}
+        <RawData key={searches} data={data} startOpen={searches > 0} />
       </div>
     </div>
   );
 }
 
-/** One-line summary chips in the hero, so the important states are visible without scrolling. */
-function glanceItems(rt: Json | null): Glance[] {
-  if (!rt) return [];
-  const out: Glance[] = [];
-  const locks = ["leftFrontDoorLock", "rightFrontDoorLock", "leftRearDoorLock", "rightRearDoorLock"].map((k) => LOCK(rt[k])).filter(Boolean);
-  if (locks.length) {
-    const locked = locks.every((l) => l === "Trancada");
-    out.push({ label: locked ? "Trancado" : "Destrancado", tone: locked ? "good" : "warning", icon: locked ? <IconLock size={12} /> : <IconUnlock size={12} /> });
-  }
-  const open = [...DOORS.map(([, d]) => DOOR(rt[d])), DOOR(rt.backCover ?? rt.trunkLid), DOOR(rt.forehold), ...WINDOWS.map(([, k]) => WINDOW(rt[k]))].filter(
-    (s) => s === "Aberta",
-  ).length;
-  out.push(open ? { label: `${open} ${open === 1 ? "abertura" : "aberturas"}`, tone: "warning" } : { label: "Tudo fechado", tone: "good" });
+/** Doors, tyres and systems in a few words for the first screen: what is fine, and what needs a look. */
+function summarize(rt: Json | null): Summary {
+  const ok: string[] = [];
+  const warnings: string[] = [];
+  if (!rt) return { locked: null, ok, warnings };
+  const locks = DOORS.map(([, , k]) => LOCK(rt[k])).filter(Boolean);
+  const locked = locks.length ? locks.every((l) => l === "Trancada") : null;
+  if (locked === false) warnings.push("Destrancado");
+  const doors = [...DOORS.map(([, k]) => DOOR(rt[k])), DOOR(rt.backCover ?? rt.trunkLid), DOOR(rt.forehold)].filter(Boolean);
+  const windows = WINDOWS.map(([, k]) => WINDOW(rt[k])).filter(Boolean);
+  const openings = [...doors, ...windows];
+  const openDoors = doors.filter((s) => s === "Aberta").length;
+  const openWindows = windows.filter((s) => s === "Aberta").length;
+  if (openDoors) warnings.push(openDoors === 1 ? "1 porta aberta" : `${openDoors} portas abertas`);
+  if (openWindows) warnings.push(openWindows === 1 ? "1 vidro aberto" : `${openWindows} vidros abertos`);
+  if (openings.length && !openDoors && !openWindows) ok.push("portas e vidros fechados");
   const tpms = num(rt.tirepressureSystem, { negativeIsNull: true });
-  if (tpms !== null) out.push(tpms > 0 ? { label: "Alerta nos pneus", tone: "warning" } : { label: "Pneus OK", tone: "good", icon: <IconTire size={12} /> });
-  const alerts = SYSTEMS.map(([, k]) => num(rt[k], { negativeIsNull: true })).filter((v) => v !== null && v > 0).length;
-  out.push(alerts ? { label: `${alerts} ${alerts === 1 ? "alerta" : "alertas"} de sistema`, tone: "critical" } : { label: "Sistemas OK", tone: "good", icon: <IconShield size={12} /> });
-  const inside = num(rt.tempInCar);
-  if (inside !== null) out.push({ label: `${fmt(inside, "°C", 0)} no interior`, tone: "neutral", icon: <IconThermo size={12} /> });
-  return out;
+  if (tpms !== null) (tpms > 0 ? warnings : ok).push(tpms > 0 ? "Alerta nos pneus" : "pneus sem alertas");
+  const systems = SYSTEMS.filter(([, k]) => k !== "tirepressureSystem").map(([, k]) => num(rt[k], { negativeIsNull: true })).filter((v) => v !== null);
+  const alerts = systems.filter((v) => v > 0).length;
+  if (alerts) warnings.push(`${alerts} ${alerts === 1 ? "alerta" : "alertas"} de sistema`);
+  else if (systems.length) ok.push("sistemas sem alertas");
+  if (ok.length) ok[0] = ok[0][0].toUpperCase() + ok[0].slice(1);
+  return { locked, ok, warnings };
 }
 
 function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json | null; error?: string }) {
@@ -316,12 +334,54 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
             {delta !== null && Math.abs(delta) >= 1 ? (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-2">
                 {delta < 0 ? <IconCheck size={14} className="text-good" /> : <IconAlert size={14} className="text-warning" />}
-                Nos últimos 50 km gastou <span className="font-semibold text-ink">{fmt(Math.abs(delta), "%", 0)} {delta < 0 ? "menos" : "mais"}</span> do que a sua média.
+                <span>
+                  Nos últimos 50 km gastou <span className="font-semibold text-ink">{fmt(Math.abs(delta), "%", 0)} {delta < 0 ? "menos" : "mais"}</span> do que a sua média.
+                </span>
               </p>
             ) : null}
           </div>
         ) : null}
       </div>
+    </Card>
+  );
+}
+
+function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
+  const lat = num(gps?.latitude);
+  const lon = num(gps?.longitude);
+  const valid = lat !== null && lon !== null && !(lat === 0 && lon === 0);
+  return (
+    <Card
+      title="Localização"
+      icon={<IconPin size={16} />}
+      className="md:col-span-2 xl:col-span-1"
+      subtitle={gps ? `GPS ${timeAgo(gps.gpsTimeStamp ?? gps.time)}` : undefined}
+      error={error}
+      action={
+        valid ? (
+          <a
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-2"
+            href={`https://www.google.com/maps?q=${lat},${lon}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Google Maps <IconExternal size={12} />
+          </a>
+        ) : null
+      }
+    >
+      {valid ? (
+        <div className="flex flex-1 flex-col">
+          <TripMap points={[{ lat, lon }]} height={210} />
+          <div className="tabular mt-3 font-mono text-xs text-ink-3">
+            {lat.toFixed(5)}, {lon.toFixed(5)}
+          </div>
+        </div>
+      ) : (
+        <EmptyState icon={<IconPin />} title="Localização indisponível">
+          O carro ainda não enviou a posição GPS.
+        </EmptyState>
+      )}
     </Card>
   );
 }
@@ -335,7 +395,7 @@ function DistributionCard({ energy }: { energy: Json | null }) {
     { label: "Outros", value: num(near.otherDistribution) ?? 0 },
   ];
   return (
-    <Card title="Para onde foi a energia" icon={<IconPie size={16} />} subtitle="Últimos 50 km" className="md:col-span-2 xl:col-span-1">
+    <Card title="Para onde foi a energia" icon={<IconPie size={16} />} subtitle="Últimos 50 km" className="md:col-span-2 xl:col-span-3">
       <DistributionBar parts={parts} />
     </Card>
   );
@@ -606,7 +666,7 @@ function NotificationsCard({ items, error }: { items: Json[] | null; error?: str
         <ol className="scroll-thin relative max-h-80 space-y-4 overflow-auto pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-line">
           {sorted.map((m, i) => (
             <li key={String(m.pushId ?? m.messageId ?? i)} className="relative text-sm">
-              <span className={`absolute -left-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-surface-1 ${i === 0 ? "bg-accent" : "bg-surface-3"}`} />
+              <span className={`absolute -left-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-[#24343d] ${i === 0 ? "bg-accent" : "bg-surface-3"}`} />
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-medium">{str(m.title ?? m.messageTitle) ?? "Mensagem"}</span>
                 <span className="tabular shrink-0 text-xs text-ink-3">{timeAgo(m.pushTime)}</span>
@@ -631,7 +691,7 @@ function MaintenanceCard({ records, error }: { records: Json[] | null; error?: s
         <ul className="space-y-2">
           {records.map((r, i) => (
             <li key={String(r.ro_no ?? i)} className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm ring-1 ring-inset ring-line">
-              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-1 text-ink-2 ring-1 ring-line">
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2">
                 <IconWrench size={14} />
               </span>
               <div className="min-w-0 flex-1">

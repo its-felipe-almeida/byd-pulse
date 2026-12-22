@@ -24,7 +24,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`animate-in flex flex-col rounded-2xl border border-line bg-surface-1 shadow-card ${padded ? "p-5" : ""} ${className}`}
+      className={`glass animate-in relative flex flex-col rounded-3xl ${padded ? "p-5" : ""} ${className}`}
     >
       {title ? (
         <header className={`mb-4 flex items-start justify-between gap-3 ${padded ? "" : "px-5 pt-5"}`}>
@@ -138,7 +138,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
 
 export function SkeletonCard({ className = "", lines = 4 }: { className?: string; lines?: number }) {
   return (
-    <div className={`rounded-2xl border border-line bg-surface-1 p-5 ${className}`}>
+    <div className={`glass rounded-3xl p-5 ${className}`}>
       <div className="mb-5 flex items-center gap-3">
         <Skeleton className="h-8 w-8" />
         <Skeleton className="h-4 w-32" />
@@ -173,7 +173,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-1 text-ink shadow-sm ring-1 ring-line" : "text-ink-2 enabled:hover:text-ink"}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-3 text-ink" : "text-ink-2 enabled:hover:text-ink"}`}
         >
           {o.label}
         </button>

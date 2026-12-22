@@ -93,7 +93,7 @@ export function SettingsPage() {
   return (
     <>
       <AppHeader current="settings" />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8">
+      <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Definições</h1>
           <p className="mt-1.5 text-sm text-ink-2">As alterações ficam guardadas neste computador e aplicam-se logo, sem reiniciar o servidor.</p>
@@ -141,8 +141,8 @@ export function SettingsPage() {
       </main>
 
       {dirty.length ? (
-        <div className="fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-20 px-3 sm:bottom-4">
-          <div className="animate-in mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-1 p-3 shadow-card sm:px-4">
+        <div className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-20 px-3 desk:bottom-4">
+          <div className="pop animate-in mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-strong p-3 sm:px-4">
             <span className="text-sm text-ink-2">
               {dirty.length === 1 ? "1 alteração por guardar" : `${dirty.length} alterações por guardar`}
               {dirty.some((k) => SETTINGS.find((d) => d.key === k)?.relogin) ? " · vai fazer login na BYD de novo" : ""}
@@ -158,7 +158,7 @@ export function SettingsPage() {
               <button
                 onClick={saveDraft}
                 disabled={busy !== null}
-                className="h-9 rounded-lg bg-sun px-4 text-sm font-semibold text-sun-ink transition hover:brightness-105 disabled:opacity-60"
+                className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-60"
               >
                 {busy === "save" ? "A guardar…" : "Guardar alterações"}
               </button>
@@ -201,7 +201,7 @@ function Field({
         onClick={() => onChange(on ? "0" : "1")}
         className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
       >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white"}`} />
       </button>
     );
   } else if (def.kind === "select") {

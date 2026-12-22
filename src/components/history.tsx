@@ -97,7 +97,7 @@ export function History() {
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />
       </AppHeader>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8">
+      <main className="page page-top mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Histórico</h1>
@@ -148,7 +148,7 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
   const c = r.collector;
   const mqtt = c.mqtt === "connected" ? "ligadas" : c.mqtt === "connecting" ? "a ligar…" : c.mqtt === "error" ? "indisponíveis" : "desligadas";
   return (
-    <div className="animate-in flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm shadow-card">
+    <div className="glass animate-in relative flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-4 py-3 text-sm">
       <span className="flex items-center gap-2 font-medium">
         <span className="relative flex h-2.5 w-2.5">
           {c.running ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" /> : null}
@@ -177,7 +177,7 @@ function Meta({ label, value }: { label: string; value: string }) {
 
 function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
   return (
-    <div className="animate-in rounded-2xl border border-line bg-surface-1 p-4 shadow-card">
+    <div className="glass animate-in relative rounded-2xl p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
         <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-2 text-ink-2">{icon}</span>
         {label}

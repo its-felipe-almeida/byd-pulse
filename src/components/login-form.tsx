@@ -75,6 +75,7 @@ export function LoginForm() {
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <div className="scene-dim" aria-hidden />
       <div className="w-full max-w-md">
         <div className="mb-7 flex flex-col items-center text-center">
           <AppMark className="h-14 w-14" />
@@ -82,7 +83,7 @@ export function LoginForm() {
           <p className="mt-1.5 text-sm text-ink-2">Usa a mesma conta da app da BYD.</p>
         </div>
 
-        <form onSubmit={submit} className="animate-in space-y-5 rounded-2xl border border-line bg-surface-1 p-5 shadow-card sm:p-6">
+        <form onSubmit={submit} className="glass animate-in space-y-5 rounded-3xl p-5 sm:p-6">
           {error ? <Notice tone="critical">{error}</Notice> : null}
 
           <div className="flex items-center justify-between gap-3">
@@ -192,7 +193,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-xl bg-sun text-[15px] font-semibold text-sun-ink transition hover:brightness-105 disabled:opacity-70"
+            className="h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-70"
           >
             {busy ? "A verificar com a BYD…" : "Entrar"}
           </button>

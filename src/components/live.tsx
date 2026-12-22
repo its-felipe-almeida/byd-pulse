@@ -185,20 +185,21 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
     <>
       <button
         onClick={() => setOpen(true)}
-        className="relative inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink"
+        className="tool"
         aria-label={`Eventos ao vivo (${liveLabel(status)})${unseen ? `, ${unseen} novos` : ""}`}
         title="Eventos ao vivo"
       >
-        <StatusDot status={status} />
-        <span className="hidden lg:inline">Eventos</span>
-        <IconBell size={16} className="lg:hidden" />
+        <IconBell size={21} />
+        <span className="absolute bottom-[18%] right-[18%]">
+          <StatusDot status={status} />
+        </span>
         {unseen ? (
-          <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-[11px] font-semibold text-sun-ink">
+          <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold text-accent-ink">
             {unseen > 99 ? "99+" : unseen}
           </span>
         ) : null}
       </button>
-      {/* Portal: the sticky, blurred header would otherwise trap the fixed panel inside it. */}
+      {/* Portal: the blurred header would otherwise trap the fixed panel inside it. */}
       {open ? createPortal(<EventsPanel events={events} status={status} onClose={close} />, document.body) : null}
     </>
   );
@@ -226,7 +227,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Eventos ao vivo">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="animate-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line bg-surface-1 shadow-pop">
+      <aside className="pop animate-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line shadow-pop">
         <header className="border-b border-line px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -261,7 +262,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
                 return (
                   <li key={ev.id}>
                     {header ? (
-                      <div className="sticky top-0 z-10 -mx-5 bg-surface-1/95 px-5 pb-2 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-3 backdrop-blur first-letter:uppercase">
+                      <div className="sticky top-0 z-10 -mx-5 bg-[#10222c] px-5 pb-2 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-3 first-letter:uppercase">
                         {header}
                       </div>
                     ) : null}
@@ -359,8 +360,8 @@ export function LiveToast({ ev, onDone }: { ev: LiveEvent | null; onDone: () => 
   const shown = ev;
   if (!shown) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 sm:bottom-0 sm:justify-end sm:px-6 sm:pb-6">
-      <div role="status" className="animate-in pointer-events-auto flex max-w-sm items-center gap-3 rounded-xl border border-line-strong bg-surface-1 px-4 py-3 text-sm shadow-pop">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 desk:bottom-0 desk:justify-end desk:px-6 desk:pb-6">
+      <div role="status" className="pop animate-in pointer-events-auto flex max-w-sm items-center gap-3 rounded-2xl border border-line-strong px-4 py-3 text-sm shadow-pop">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/12 text-accent">
           <IconBell size={16} />
         </span>

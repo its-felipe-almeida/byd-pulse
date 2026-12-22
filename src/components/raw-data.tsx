@@ -28,10 +28,10 @@ function flatten(value: unknown, prefix = "", out: [string, string][] = []): [st
   return out;
 }
 
-/** Every field the BYD cloud returned, searchable. Opens straight away when it starts with a search. */
-export function RawData({ data, initialQuery = "" }: { data: VehicleOverview; initialQuery?: string }) {
-  const [open, setOpen] = useState(initialQuery !== "");
-  const [query, setQuery] = useState(initialQuery);
+/** Every field the BYD cloud returned, searchable. */
+export function RawData({ data, startOpen = false }: { data: VehicleOverview; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [query, setQuery] = useState("");
   const rows = useMemo(
     () => SECTIONS.map(([key, label]) => ({ key, label, rows: flatten(data[key]) })),
     [data],
@@ -40,9 +40,9 @@ export function RawData({ data, initialQuery = "" }: { data: VehicleOverview; in
   const total = rows.reduce((s, r) => s + r.rows.length, 0);
 
   return (
-    <section className="rounded-2xl border border-line bg-surface-1 shadow-card">
+    <section className="glass relative rounded-3xl">
       <button
-        className="flex w-full items-center justify-between gap-3 rounded-2xl p-5 text-left transition hover:bg-surface-2/50"
+        className="flex w-full items-center justify-between gap-3 rounded-3xl p-5 text-left transition hover:bg-surface-2/50"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >

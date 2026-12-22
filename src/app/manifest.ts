@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Estado, carregamento, consumo e histórico do seu BYD.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#161412",
-    theme_color: "#161412",
+    background_color: "#04121b",
+    theme_color: "#04121b",
     lang: "pt-PT",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },

@@ -119,7 +119,7 @@ export function EventsPage() {
       <AppHeader current="events">
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
       </AppHeader>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8">
+      <main className="page page-top mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Eventos</h1>
@@ -154,14 +154,14 @@ export function EventsPage() {
             { label: "Avisos da BYD", v: counts.byd, on: () => (reset(), setSource("mqtt")) },
             { label: "Erros e alertas", v: counts.errors, on: () => (reset(), setOnlyErrors(true)) },
           ].map((k) => (
-            <button key={k.label} onClick={k.on} className="rounded-2xl border border-line bg-surface-1 p-4 text-left shadow-card transition hover:border-line-strong">
+            <button key={k.label} onClick={k.on} className="glass relative rounded-2xl p-4 text-left transition hover:bg-surface-3">
               <div className="text-xs font-medium text-ink-2">{k.label}</div>
               <div className="tabular mt-1 text-2xl font-semibold tracking-tight">{fmt(k.v, "", 0)}</div>
             </button>
           ))}
         </div>
 
-        <section className="sticky top-14 z-20 -mx-4 mb-4 border-y border-line bg-[var(--header)] px-4 py-3 backdrop-blur-xl sm:top-16 sm:mx-0 sm:rounded-2xl sm:border sm:px-4">
+        <section className="pop sticky top-0 z-20 -mx-4 mb-4 px-4 py-3 sm:top-3 sm:mx-0 sm:rounded-2xl">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <label className="relative flex-1">
               <span className="sr-only">Pesquisar eventos</span>
@@ -231,7 +231,7 @@ export function EventsPage() {
 
         {!stored && !error ? <SkeletonCard lines={8} /> : null}
         {stored ? (
-          <div className="rounded-2xl border border-line bg-surface-1 px-4 shadow-card sm:px-5">
+          <div className="glass relative rounded-3xl px-4 sm:px-5">
             {page.length ? (
               <ol>
                 {page.map((ev, i) => {

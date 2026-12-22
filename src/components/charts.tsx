@@ -49,7 +49,7 @@ export function DistributionBar({ parts }: { parts: { label: string; value: numb
 }
 
 /** Measures the chart container so one SVG unit is one CSS pixel and text never scales. */
-export function useWidth(fallback: number) {
+function useWidth(fallback: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(fallback);
   useEffect(() => {
@@ -164,7 +164,7 @@ function Tooltip({ leftPct, children }: { leftPct: number; children: React.React
   const clamped = Math.max(14, Math.min(86, leftPct));
   return (
     <div
-      className="pointer-events-none absolute -top-2 z-10 min-w-44 rounded-xl border border-line-strong bg-surface-1 px-3 py-2.5 text-xs shadow-pop"
+      className="pointer-events-none absolute -top-2 z-10 min-w-44 pop rounded-xl border border-line-strong px-3 py-2.5 text-xs shadow-pop"
       style={{ left: `${clamped}%`, transform: "translate(-50%, -100%)" }}
     >
       {children}
