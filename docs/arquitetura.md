@@ -38,7 +38,10 @@ flowchart TD
 |---|---|
 | [`src/proxy.ts`](../src/proxy.ts) | Exige sessão em todas as páginas e rotas. É o equivalente ao antigo middleware do Next.js |
 | [`src/instrumentation.ts`](../src/instrumentation.ts) | Inicia a recolha quando o servidor arranca |
-| [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Cria e verifica o cookie de sessão |
+| [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Cria, verifica e termina sessões |
+| [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limita as tentativas de login |
+| [`src/lib/security/`](../src/lib/security) | `request.ts` verifica a origem e o tamanho dos pedidos, `files.ts` as permissões dos ficheiros |
+| [`scripts/secure.mjs`](../scripts/secure.mjs) | Servidor HTTPS à frente do Next.js. Vê [HTTPS](https.md) |
 | [`src/lib/settings/`](../src/lib/settings) | `schema.ts` descreve as definições, `store.ts` lê e grava, `apply.ts` aplica e desfaz se a BYD recusar |
 | [`src/lib/byd/client.ts`](../src/lib/byd/client.ts) | Login, sessão, pausas após falhas e endpoints da BYD |
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | Cifra e assinaturas do protocolo |
@@ -151,4 +154,4 @@ O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Co
 
 ### Código sem uso atual
 
-`POST /api/vehicles/[vin]/realtime`, com a função `quickPoll`, vem do tempo em que a página consultava o carro periodicamente. Também não são chamadas `clearLoginBlock` e `resetSession`, em `client.ts`, nem `sameSecret`, em `session.ts`.
+`POST /api/vehicles/[vin]/realtime`, com a função `quickPoll`, vem do tempo em que a página consultava o carro periodicamente. Também não são chamadas `clearLoginBlock` e `resetSession`, em `client.ts`.

@@ -51,3 +51,7 @@ next-env.d.ts
 /data/byd-session.json
 /data/vehicles.json
 /data/byd-login-block.json
+/data/revoked-sessions.json
+
+# HTTPS certificate and private keys of this computer
+/data/https/

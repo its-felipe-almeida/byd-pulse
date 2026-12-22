@@ -1,6 +1,6 @@
 import "server-only";
 import { md5Hex } from "./crypto";
-import { flag, setting } from "@/lib/settings/store";
+import { flag, setting as savedSetting } from "@/lib/settings/store";
 
 /** Regional API clusters of the BYD overseas app. */
 export const REGIONS: Record<string, { label: string; baseUrl: string }> = {
@@ -57,10 +57,20 @@ export interface BydConfig {
 
 export function isDemoMode(): boolean {
   if (flag("BYD_DEMO")) return true;
-  return !setting("BYD_USERNAME")?.trim() || !setting("BYD_PASSWORD")?.trim();
+  return !savedSetting("BYD_USERNAME")?.trim() || !savedSetting("BYD_PASSWORD")?.trim();
 }
 
-export function loadConfig(): BydConfig {
+/** The BYD cloud is only ever contacted over HTTPS (plain HTTP: a test server on this computer). */
+function checkedBaseUrl(raw: string): string {
+  const u = new URL(raw);
+  const local = u.hostname === "127.0.0.1" || u.hostname === "localhost";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) throw new Error("BYD_BASE_URL tem de começar por https://");
+  return raw.replace(/\/+$/, "");
+}
+
+/** The saved account, or the one in `changes` when it is still to be checked. */
+export function loadConfig(changes: Record<string, string | null> = {}): BydConfig {
+  const setting = (key: string) => changes[key] ?? savedSetting(key);
   const env = process.env;
   const username = (setting("BYD_USERNAME") ?? "").trim();
   // A password set on the page wins; otherwise BYD_PASSWORD_BASE64 (which
@@ -73,7 +83,7 @@ export function loadConfig(): BydConfig {
   return {
     username,
     password,
-    baseUrl: baseUrl.replace(/\/+$/, ""),
+    baseUrl: checkedBaseUrl(baseUrl),
     countryCode: setting("BYD_COUNTRY_CODE") || "BR",
     language: setting("BYD_LANGUAGE") || "pt",
     timeZone: setting("BYD_TIME_ZONE") || "America/Sao_Paulo",

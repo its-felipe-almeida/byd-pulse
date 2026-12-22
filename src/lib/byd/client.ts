@@ -14,6 +14,7 @@
 import "server-only";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PRIVATE_DIR } from "@/lib/security/files";
 import { decodeEnvelope, encodeEnvelope } from "./bangcle";
 import type { BydConfig } from "./config";
 import {
@@ -104,7 +105,7 @@ function setBlock(block: LoginBlock | undefined): void {
   gLogin.bydLoginBlock = block;
   gLogin.bydLoginBlockLoaded = true;
   try {
-    mkdirSync(path.dirname(BLOCK_FILE), { recursive: true });
+    mkdirSync(path.dirname(BLOCK_FILE), PRIVATE_DIR);
     const data = block
       ? { until: block.until, failures: block.failures, key: block.key, message: block.error.message, code: block.error.code, endpoint: block.error.endpoint }
       : {};
@@ -132,7 +133,7 @@ function loadSession(c: BydConfig): Session | null {
 
 function saveSession(c: BydConfig, session: Session | null): void {
   try {
-    mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
+    mkdirSync(path.dirname(SESSION_FILE), PRIVATE_DIR);
     const tmp = `${SESSION_FILE}.tmp`;
     writeFileSync(tmp, JSON.stringify(session ? { account: credentialsKey(c), session } : {}), { mode: 0o600 });
     renameSync(tmp, SESSION_FILE);
@@ -216,6 +217,7 @@ export class BydClient {
       body: JSON.stringify({ request: encodeEnvelope(asciiJson(outer)) }),
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
+      redirect: "error", // never follow BYD to another address
     });
     this.storeCookies(res);
     const date = res.headers.get("date");
@@ -224,12 +226,12 @@ export class BydClient {
       this.clockOffsetMs = Math.abs(drift) > 30_000 ? drift : 0;
     }
     const text = await res.text();
-    if (!res.ok) throw new BydApiError(`HTTP ${res.status} em ${endpoint}: ${text.slice(0, 200)}`, `http_${res.status}`, endpoint);
+    if (!res.ok) throw new BydApiError(`HTTP ${res.status} em ${endpoint}`, `http_${res.status}`, endpoint);
     let body: { response?: unknown };
     try {
       body = JSON.parse(text);
     } catch {
-      throw new BydApiError(`Resposta inválida de ${endpoint}: ${text.slice(0, 200)}`, "invalid_json", endpoint);
+      throw new BydApiError(`Resposta inválida de ${endpoint}`, "invalid_json", endpoint);
     }
     if (typeof body.response !== "string" || !body.response.trim()) {
       throw new BydApiError(`Resposta vazia de ${endpoint}`, "empty", endpoint);
@@ -325,7 +327,17 @@ export class BydClient {
     };
   }
 
-  private async ensureSession(): Promise<Session> {
+  /** Sign in with an account that is not saved yet. Throws when BYD refuses it; the saved account is not touched. */
+  async checkLogin(): Promise<void> {
+    await this.ensureSession(false);
+  }
+
+  /** Keep the session checkLogin() got, now that the account is saved: no second login. */
+  keepSession(): void {
+    if (this.session) saveSession(this.config, this.session);
+  }
+
+  private async ensureSession(save = true): Promise<Session> {
     if (this.session && Date.now() - this.session.createdAt < SESSION_TTL_MS) return this.session;
     const saved = loadSession(this.config);
     if (saved) return (this.session = saved);
@@ -338,13 +350,16 @@ export class BydClient {
       this.loginPromise = this.login()
         .then((s) => {
           if (gLogin.bydLoginBlock) setBlock(undefined);
-          saveSession(this.config, s);
+          if (save) saveSession(this.config, s);
           return (this.session = s);
         })
         .catch((err: unknown) => {
           if (err instanceof BydApiError) {
             const key = credentialsKey(this.config);
             const prevBlock = currentBlock();
+            // A failed try with other credentials never lifts the pause of the saved account.
+            const active = prevBlock && (Date.now() < prevBlock.until || prevBlock.error.code === "1033");
+            if (!save && active && prevBlock.key !== key) throw err;
             const prev = prevBlock?.key === key ? prevBlock.failures : 0;
             const failures = prev + 1;
             const minutes = BACKOFF_MIN[Math.min(failures, BACKOFF_MIN.length) - 1];

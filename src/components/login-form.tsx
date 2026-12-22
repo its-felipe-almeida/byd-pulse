@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
 import { IconLock } from "./icons";
@@ -38,6 +38,20 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
+/** Where to go after signing in: only pages of this dashboard. */
+function safeNext(next: string | null): string {
+  try {
+    const url = new URL(next ?? "/home", window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/home";
+  } catch {
+    return "/home";
+  }
+}
+
+const noChange = () => () => {};
+/** Opened over plain HTTP from another device: what is typed here can be read on the way. */
+const isExposed = () => window.location.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+
 /** Sign in with the BYD app's account. BYD checks it; the password stays on this computer. */
 export function LoginForm() {
   const params = useSearchParams();
@@ -52,6 +66,7 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const phone = identifierType === "1";
+  const exposed = useSyncExternalStore(noChange, isExposed, () => false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,12 +80,12 @@ export function LoginForm() {
       });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!r.ok || !j.ok) throw new Error(j.error ?? `Erro ${r.status}`);
-      const next = params.get("next");
+      const next = safeNext(params.get("next"));
       // A new login always reads the car when Agora opens (dashboard.tsx), whatever was read before.
       try {
         sessionStorage.setItem("byd-read-on-open", "1");
       } catch {}
-      window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
+      window.location.href = next;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -205,7 +220,7 @@ export function LoginForm() {
 
         <p className="mt-5 flex items-center justify-center gap-2 px-1 text-xs text-ink-3">
           <IconLock size={14} className="shrink-0" />
-          <span>Os teus dados estão seguros.</span>
+          <span>{exposed ? "Esta ligação não está cifrada. Usa o endereço https:// do painel." : "Os teus dados estão seguros."}</span>
         </p>
       </div>
     </main>

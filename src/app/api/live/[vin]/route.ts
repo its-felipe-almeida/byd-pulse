@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/byd/config";
+import { SESSION_COOKIE, hasValidSession } from "@/lib/auth/session";
+import { vehicleParam } from "@/lib/byd/service";
 import { recentEvents, subscribe } from "@/lib/live/bus";
 import { startDemoEvents } from "@/lib/live/demo";
 import type { LiveEvent } from "@/lib/live/types";
@@ -11,7 +13,10 @@ import type { LiveEvent } from "@/lib/live/types";
  * it carries, so the dashboard updates without pressing "Atualizar".
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vin]">) {
-  const vin = decodeURIComponent((await ctx.params).vin);
+  const car = await vehicleParam(ctx.params);
+  if ("denied" in car) return car.denied;
+  const { vin } = car;
+  const session = request.cookies.get(SESSION_COOKIE)?.value;
   if (isDemoMode()) startDemoEvents(vin);
   const enc = new TextEncoder();
   let cleanup = () => {};
@@ -32,6 +37,12 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
       });
       const ping = setInterval(() => {
         try {
+          // Signed out here or on every device: this stream ends too.
+          if (!hasValidSession(session)) {
+            cleanup();
+            controller.close();
+            return;
+          }
           controller.enqueue(enc.encode(`: ping\n\n`));
         } catch {
           cleanup();

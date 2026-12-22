@@ -1,8 +1,9 @@
 import "server-only";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { BydApiError, BydClient } from "./client";
 import { isDemoMode, loadConfig } from "./config";
+import { PRIVATE_DIR, PRIVATE_FILE } from "@/lib/security/files";
 import { numSetting } from "@/lib/settings/store";
 import { demoOverview, demoVehicles } from "./mock";
 import { appendSnapshot, lastSnapshot, readingsBetween, snapshotFrom } from "@/lib/history/store";
@@ -63,13 +64,38 @@ function savedVehicles(): Json[] | null {
   try {
     if (existsSync(VEHICLES_FILE)) return JSON.parse(readFileSync(/*turbopackIgnore: true*/ VEHICLES_FILE, "utf8")) as Json[];
   } catch {}
-  // No copy yet: at least the cars this dashboard has history for.
-  const dir = path.join(process.cwd(), "data", "history");
-  if (!existsSync(dir)) return null;
-  const vins = readdirSync(dir)
-    .filter((f) => f.endsWith(".jsonl") && f !== "events.jsonl")
-    .map((f) => ({ vin: f.slice(0, -6) }) as Json);
-  return vins.length ? vins : null;
+  return null;
+}
+
+/**
+ * Whether the signed-in account has this car. The history on disk can hold
+ * cars of an account used before, and those must not open for another one.
+ */
+export async function ownsVehicle(vin: string): Promise<boolean> {
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(vin)) return false;
+  const has = (list: Json[] | null | undefined) => !!list?.some((v) => v.vin === vin);
+  if (isDemoMode()) return has(demoVehicles());
+  if (has(globalForByd.bydVehicles?.data) || has(savedVehicles())) return true;
+  return has((await listVehiclesOrSaved().catch(() => null))?.vehicles);
+}
+
+/** The [vin] of a route, or the 404 to answer with. */
+export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ vin: string } | { denied: Response }> {
+  let vin = "";
+  try {
+    vin = decodeURIComponent((await params).vin);
+  } catch {
+    // Badly encoded: no such car.
+  }
+  if (await ownsVehicle(vin)) return { vin };
+  return { denied: Response.json({ error: "Veículo não encontrado nesta conta" }, { status: 404 }) };
+}
+
+/** Delete what is kept about the account on this computer, besides the history. */
+export function forgetAccountData(): void {
+  resetByd();
+  rmSync(VEHICLES_FILE, { force: true });
+  rmSync(path.join(process.cwd(), "data", "byd-session.json"), { force: true });
 }
 
 export async function listVehicles(force = false): Promise<{ demo: boolean; vehicles: Json[] }> {
@@ -79,8 +105,8 @@ export async function listVehicles(force = false): Promise<{ demo: boolean; vehi
   const vehicles = await client().getVehicles();
   globalForByd.bydVehicles = { at: Date.now(), data: vehicles };
   try {
-    mkdirSync(path.dirname(VEHICLES_FILE), { recursive: true });
-    writeFileSync(VEHICLES_FILE, JSON.stringify(vehicles), { mode: 0o600 });
+    mkdirSync(path.dirname(VEHICLES_FILE), PRIVATE_DIR);
+    writeFileSync(VEHICLES_FILE, JSON.stringify(vehicles), PRIVATE_FILE);
   } catch {}
   return { demo: false, vehicles };
 }

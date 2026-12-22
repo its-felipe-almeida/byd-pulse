@@ -1,31 +1,25 @@
 import { cookies } from "next/headers";
 import { SETTINGS } from "@/lib/settings/schema";
-import { applySettings } from "@/lib/settings/apply";
-import { flag } from "@/lib/settings/store";
-import { SESSION_COOKIE, SESSION_DAYS, createSession } from "@/lib/auth/session";
+import { applyLogin } from "@/lib/settings/apply";
+import { flag, setting } from "@/lib/settings/store";
+import { SESSION_COOKIE, createSession, rotateSessionKey, sameSecret, sessionCookie } from "@/lib/auth/session";
+import { startAttempt, startBydAttempt } from "@/lib/auth/limiter";
+import { isHttps, readJson } from "@/lib/security/request";
 
-/** Slow down password guessing: at most 8 attempts per 10 minutes per address. */
-const g = globalThis as unknown as { bydLoginTries?: Map<string, number[]> };
-const tries = (g.bydLoginTries ??= new Map<string, number[]>());
+const WRONG = "E-mail ou palavra-passe incorretos.";
 
-function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === (req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * Sign in. Once an account is saved, only that account gets in, so somebody
+ * else's BYD login never opens this dashboard. To use another one, sign in and
+ * choose "Esquecer conta neste computador" in Definições. The saved password is
+ * compared here; BYD is only asked about a first account or a new password.
+ */
 export async function POST(req: Request) {
-  if (!sameOrigin(req)) return Response.json({ error: "Pedido recusado" }, { status: 403 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  const now = Date.now();
-  const recent = (tries.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (recent.length >= 8) return Response.json({ error: "Demasiadas tentativas. Espera alguns minutos e tenta de novo." }, { status: 429 });
+  const attempt = startAttempt(ip);
+  if (!attempt) return Response.json({ error: "Demasiadas tentativas. Espera alguns minutos e tenta de novo." }, { status: 429 });
 
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = await readJson(req);
   const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string).trim() : "");
   const username = str("username");
   const password = str("password");
@@ -59,22 +53,25 @@ export async function POST(req: Request) {
   }
   if (flag("BYD_DEMO") && !process.env.BYD_DEMO) changes.BYD_DEMO = null;
 
-  // Same e-mail and password as saved: nothing to check. Otherwise (or if the
-  // region changed) BYD must accept the login before anything is saved.
-  const res = await applySettings(changes, { mustLogin: true });
-  if (!res.ok) {
-    tries.set(ip, [...recent, now]);
-    return Response.json({ error: res.error.replace("A BYD recusou o login: ", "A BYD não aceitou este login: ") }, { status: 400 });
-  }
+  const account = (setting("BYD_USERNAME") ?? "").trim();
+  const saved = (setting("BYD_PASSWORD") ?? "").trim();
+  const hasAccount = account !== "" && saved !== "";
+  if (hasAccount && !sameSecret(username.toLowerCase(), account.toLowerCase())) return Response.json({ error: WRONG }, { status: 400 });
+  const known = hasAccount && sameSecret(password, saved);
+  if (known) changes.BYD_USERNAME = account; // same account, however it was typed
 
-  tries.delete(ip);
+  const ask = known ? null : startBydAttempt();
+  if (!known && !ask) {
+    return Response.json({ error: "Demasiadas tentativas com uma palavra-passe diferente da guardada. Para a BYD não bloquear a conta, espera uma hora." }, { status: 429 });
+  }
+  const res = await applyLogin(changes);
+  if (!res.ok) return Response.json({ error: res.error }, { status: 400 });
+
+  attempt.succeeded();
+  ask?.succeeded();
+  // A new password or account ends the sessions opened with the old one.
+  if (res.accountChanged) rotateSessionKey();
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, createSession(username), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https",
-    path: "/",
-    maxAge: SESSION_DAYS * 86_400,
-  });
+  jar.set(SESSION_COOKIE, createSession(changes.BYD_USERNAME!), sessionCookie(isHttps(req)));
   return Response.json({ ok: true });
 }

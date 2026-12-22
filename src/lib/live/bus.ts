@@ -2,6 +2,7 @@ import "server-only";
 import { EventEmitter } from "node:events";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PRIVATE_DIR, PRIVATE_FILE } from "@/lib/security/files";
 import type { Json } from "@/lib/byd/types";
 import type { FieldChange, LiveEvent, LiveSource } from "./types";
 
@@ -55,8 +56,8 @@ function persist(full: LiveEvent): void {
   // The merge data is only needed live; raw keeps what was received.
   const ev = !full.changes.length && (full.source === "poll" || full.source === "refresh") ? { ...full, patch: undefined, raw: undefined } : { ...full, patch: undefined };
   try {
-    mkdirSync(path.dirname(FILE), { recursive: true });
-    appendFileSync(FILE, JSON.stringify(ev) + "\n");
+    mkdirSync(path.dirname(FILE), PRIVATE_DIR);
+    appendFileSync(FILE, JSON.stringify(ev) + "\n", PRIVATE_FILE);
     if (statSync(FILE).size > MAX_FILE_BYTES) {
       // Keep the newest KEEP_ON_DISK events.
       const lines = readFileSync(/*turbopackIgnore: true*/ FILE, "utf8").trim().split("\n").slice(-KEEP_ON_DISK);

@@ -6,9 +6,8 @@ import { applySettings } from "@/lib/settings/apply";
 import { collectorStatus, restartCollector } from "@/lib/history/collector";
 import { record } from "@/lib/live/bus";
 import { SETTINGS } from "@/lib/settings/schema";
-import { setting, settingsView } from "@/lib/settings/store";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, SESSION_DAYS, createSession } from "@/lib/auth/session";
+import { settingsView } from "@/lib/settings/store";
+import { readJson } from "@/lib/security/request";
 
 const DATA = path.join(process.cwd(), "data", "history");
 
@@ -33,22 +32,12 @@ function state() {
   return { settings: settingsView(), demo: isDemoMode(), collector: collectorStatus(), storage: storage() };
 }
 
-/** Changes may only come from this dashboard's own pages. */
-function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).host === (req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
-  } catch {
-    return false;
-  }
-}
-
 function validate(changes: Record<string, unknown>): { ok: Record<string, string | null> } | { error: string } {
   const ok: Record<string, string | null> = {};
   for (const [key, raw] of Object.entries(changes)) {
     const def = SETTINGS.find((s) => s.key === key);
-    if (!def) return { error: `Definição desconhecida: ${key}` };
+    if (!def) return { error: "Definição desconhecida" };
+    if (def.section === "account") return { error: `"${def.label}" só se muda na página de login` };
     if (raw === null) {
       ok[key] = null;
       continue;
@@ -68,15 +57,7 @@ function validate(changes: Record<string, unknown>): { ok: Record<string, string
     }
     if (def.kind === "select" && def.options && !def.options.some((o) => o.value === v)) return { error: `Opção inválida em "${def.label}"` };
     if (def.kind === "toggle" && v !== "0" && v !== "1") return { error: `Valor inválido em "${def.label}"` };
-    if (key === "BYD_COUNTRY_CODE" && v && !/^[A-Za-z]{2}$/.test(v)) return { error: "O código do país tem duas letras, por exemplo PT" };
-    if (key === "BYD_TIME_ZONE" && v) {
-      try {
-        new Intl.DateTimeFormat("pt-PT", { timeZone: v });
-      } catch {
-        return { error: `Fuso horário desconhecido: ${v}` };
-      }
-    }
-    ok[key] = key === "BYD_COUNTRY_CODE" ? v.toUpperCase() : v;
+    ok[key] = v;
   }
   return { ok };
 }
@@ -86,8 +67,7 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  if (!sameOrigin(req)) return Response.json({ error: "Pedido recusado" }, { status: 403 });
-  const body = (await req.json().catch(() => null)) as { changes?: Record<string, unknown> } | null;
+  const body = (await readJson(req)) as { changes?: Record<string, unknown> } | null;
   if (!body?.changes || typeof body.changes !== "object") return Response.json({ error: "Pedido inválido" }, { status: 400 });
   const checked = validate(body.changes);
   if ("error" in checked) return Response.json({ error: checked.error }, { status: 400 });
@@ -95,17 +75,11 @@ export async function PUT(req: Request) {
   const res = await applySettings(checked.ok);
   if (!res.ok) return Response.json({ error: `${res.error}. Nada foi alterado.` }, { status: 400 });
   const { changed, relogin } = res;
-  if (changed.includes("BYD_USERNAME")) {
-    // Sessions are tied to the account: keep this browser signed in to the new one.
-    const user = (setting("BYD_USERNAME") ?? "").trim();
-    if (user) (await cookies()).set(SESSION_COOKIE, createSession(user), { httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86_400 });
-  }
   return Response.json({ ...state(), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {
-  if (!sameOrigin(req)) return Response.json({ error: "Pedido recusado" }, { status: 403 });
-  const body = (await req.json().catch(() => null)) as { action?: string } | null;
+  const body = (await readJson(req)) as { action?: string } | null;
   if (body?.action === "clear-cache") {
     const n = clearCache();
     record({ vin: null, source: "system", event: "settings", summary: "Cache limpa: a próxima leitura pergunta ao carro" });

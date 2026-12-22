@@ -6,8 +6,9 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 
 - Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
 - Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
-- `/api/auth/*` e as escritas em `/api/settings` exigem que o cabeçalho `Origin` seja o do próprio painel. Caso contrário respondem `403`.
-- `[vin]` é o número do veículo, tal como vem em `/api/vehicles`.
+- Todos os pedidos que não sejam `GET` exigem que o cabeçalho `Origin` seja o do próprio painel. Pedidos feitos por outros sites, incluindo `GET`, respondem `403`.
+- `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta responde `404`.
+- As respostas levam `Cache-Control: no-store` e os corpos aceites têm no máximo 16 KB.
 
 | Rota | Função | Contacta a BYD |
 |---|---|---|
@@ -38,13 +39,13 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 }
 ```
 
-Só `username` e `password` são obrigatórios. Se algum dado da conta mudar, é confirmado com a BYD antes de ficar guardado. Se a confirmação falhar, os valores anteriores são repostos.
+Só `username` e `password` são obrigatórios. Com uma conta guardada, só esse e-mail entra. Se algum dado da conta mudar, é confirmado com a BYD antes de ficar guardado. Se a confirmação falhar, nada muda.
 
-Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` após 8 falhas em 10 minutos.
+Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` com tentativas a mais.
 
 ### `POST /api/auth/logout`
 
-Corpo opcional: `{"everywhere": true}` termina todas as sessões. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
+Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
 
 ## Carros
 
@@ -114,7 +115,7 @@ Devolve `settings`, `demo`, `collector` e `storage`. A palavra-passe nunca é de
 { "changes": { "BYD_PRICE_KWH": "0.18", "BYD_BATTERY_KWH": null } }
 ```
 
-Os valores são texto e `null` repõe o padrão. Tudo é validado antes de gravar. Mudanças na conta são confirmadas com a BYD e desfeitas se ela recusar.
+Os valores são texto e `null` repõe o padrão. Tudo é validado antes de gravar. A conta não se muda aqui, só no login. Desligar a demonstração confirma a conta com a BYD e é desfeito se ela recusar.
 
 ### `POST /api/settings`
 

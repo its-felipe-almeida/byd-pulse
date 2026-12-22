@@ -27,12 +27,13 @@ npm run dev
 
 Abre <http://localhost:3000> e entra com o e-mail e a palavra-passe da app BYD. Não é preciso criar nenhum ficheiro de configuração.
 
-Para uso diário, compila e arranca em modo de produção:
+Para uso diário e para abrir o painel no telemóvel com a ligação cifrada:
 
 ```bash
-npm run build
-npm start
+npm run secure
 ```
+
+Na primeira vez é preciso [preparar o telemóvel](docs/https.md#preparar-o-telemóvel-uma-só-vez).
 
 O histórico só é gravado enquanto o servidor estiver a correr. Vê [Operação](docs/operacao.md) para o manter sempre ligado.
 
@@ -45,6 +46,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 | [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
 | [Configuração](docs/configuracao.md) | Todas as definições, variáveis de ambiente e modo de demonstração |
 | [Operação](docs/operacao.md) | Produção, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
+| [HTTPS e telemóvel](docs/https.md) | Ligação cifrada na rede local e certificado do telemóvel |
 | [Arquitetura](docs/arquitetura.md) | Como o código está organizado e como os dados circulam |
 | [Histórico](docs/historico.md) | Como são detetadas as cargas e viagens e feitos os cálculos |
 | [Nuvem da BYD](docs/nuvem-byd.md) | Protocolo, endpoints, sessão, limites de login e MQTT |

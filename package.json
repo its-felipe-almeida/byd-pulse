@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "secure": "node scripts/secure.mjs",
+    "secure:dev": "node scripts/secure.mjs --dev",
     "lint": "eslint"
   },
   "dependencies": {

@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PRIVATE_DIR } from "@/lib/security/files";
 import { SETTINGS, type SettingView } from "./schema";
 
 /**
@@ -75,7 +76,7 @@ export function replacePageValues(data: Record<string, string>): void {
 }
 
 function write(data: Record<string, string>): void {
-  mkdirSync(path.dirname(FILE), { recursive: true });
+  mkdirSync(path.dirname(FILE), PRIVATE_DIR);
   const tmp = `${FILE}.tmp`;
   writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
   renameSync(tmp, FILE);

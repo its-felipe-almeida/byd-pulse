@@ -61,6 +61,7 @@ Depois de um login falhado, o painel não volta a tentar com as mesmas credencia
 - A pausa fica em `data/byd-login-block.json` e resiste a reinícios do servidor.
 - Só se aplica às mesmas credenciais e ao mesmo formato de login. Corrigir a palavra-passe permite tentar de imediato. Quem alterar o pedido de login deve aumentar `LOGIN_FORMAT`, em `client.ts`, para que pausas antigas deixem de contar.
 - Um login com sucesso apaga-a.
+- A página de login tem ainda um limite próprio: no máximo 5 palavras-passe recusadas pela BYD por hora. Uma tentativa falhada não altera a conta, a sessão nem a pausa já guardadas.
 
 Depois da pausa, quem volta a tentar depende do erro:
 
@@ -71,7 +72,7 @@ Depois da pausa, quem volta a tentar depende do erro:
 
 Enquanto esperam, a recolha e o MQTT só verificam o estado local, sem pedidos à BYD. Retomam sozinhos assim que houver sessão.
 
-Sem sessão, pedir a lista de carros (abrir qualquer página, ou o Histórico aberto a refazer o relatório a cada minuto) não faz login: usa a cópia guardada em `data/vehicles.json`, ou os carros do histórico. Só ler o carro faz login.
+Sem sessão, pedir a lista de carros (abrir qualquer página, ou o Histórico aberto a refazer o relatório a cada minuto) não faz login: usa a cópia guardada em `data/vehicles.json`. Só ler o carro faz login.
 
 ## Cabo de carga
 

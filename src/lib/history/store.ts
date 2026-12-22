@@ -2,6 +2,7 @@ import "server-only";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { num } from "@/lib/format";
+import { PRIVATE_DIR, PRIVATE_FILE } from "@/lib/security/files";
 import type { Json } from "@/lib/byd/types";
 import type { Snapshot } from "./types";
 
@@ -50,8 +51,8 @@ export function appendSnapshot(vin: string, snap: Snapshot): boolean {
     if (snap.t <= last.t) return false; // same or older car reading
     if (sameState(last, snap) && snap.t - last.t < KEEPALIVE_MS && snap.lat == null) return false;
   }
-  mkdirSync(DIR, { recursive: true });
-  appendFileSync(/*turbopackIgnore: true*/ fileFor(vin), JSON.stringify(snap) + "\n");
+  mkdirSync(DIR, PRIVATE_DIR);
+  appendFileSync(/*turbopackIgnore: true*/ fileFor(vin), JSON.stringify(snap) + "\n", PRIVATE_FILE);
   const { raw: _raw, ...light } = snap;
   void _raw;
   list.push(light);

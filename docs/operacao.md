@@ -8,11 +8,10 @@ Serve um computador sempre ligado, um Raspberry Pi, um servidor caseiro ou um VP
 
 ```bash
 npm ci
-npm run build
-npm start                    # porta 3000
-npm start -- -p 8080         # outra porta
-npm start -- -H 127.0.0.1    # só acessível neste computador
+npm run secure               # compila e arranca; telemóvel por HTTPS
 ```
+
+Vê [HTTPS e acesso pelo telemóvel](https.md). Para usar só neste computador, `npm run build` e `npm start -- -H 127.0.0.1` chegam.
 
 Arranca sempre a partir da raiz do projeto, porque a pasta `data/` é procurada no diretório atual. A compilação precisa de internet para obter os tipos de letra do Google Fonts, que depois são servidos pelo próprio painel.
 
@@ -21,10 +20,9 @@ Arranca sempre a partir da raiz do projeto, porque a pasta `data/` é procurada 
 ```bash
 git pull
 npm ci
-npm run build
 ```
 
-Depois reinicia o processo. A sessão BYD fica em disco e é reutilizada, por isso reiniciar não obriga a um login novo enquanto ela for válida.
+Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em disco e é reutilizada, por isso reiniciar não obriga a um login novo enquanto ela for válida.
 
 ## Ficheiros de dados
 
@@ -32,6 +30,8 @@ Depois reinicia o processo. A sessão BYD fica em disco e é reutilizada, por is
 |---|---|---|
 | `data/settings.json` | Definições e **credenciais da BYD** | É preciso entrar de novo e refazer as definições |
 | `data/session.key` | Chave que assina as sessões do painel | Todas as sessões terminam depois de reiniciar |
+| `data/revoked-sessions.json` | Sessões terminadas com **Sair**, para uma cópia do cookie não voltar a servir | Essas sessões voltam a ser válidas até à data de validade |
+| `data/https/` | Certificado e chaves do HTTPS | São criados de novo e o telemóvel tem de instalar o certificado outra vez |
 | `data/byd-session.json` | Sessão BYD, válida até 12 horas | O próximo acesso faz um login novo |
 | `data/byd-login-block.json` | Pausa ativa depois de um login recusado | Perde-se a pausa: risco de agravar o erro 1033 |
 | `data/vehicles.json` | Última lista de carros | É criado de novo |
@@ -39,7 +39,7 @@ Depois reinicia o processo. A sessão BYD fica em disco e é reutilizada, por is
 | `data/history/events.jsonl` | Registo de eventos | Perde-se o registo |
 | `data/bangcle_tables.bin` | Tabelas da cifra. **Faz parte do código** | O painel deixa de falar com a BYD |
 
-Todos são ignorados pelo git, exceto `bangcle_tables.bin` e `PYBYD_LICENSE`. Os que têm credenciais, chaves ou sessões são criados com permissões `600`.
+Todos são ignorados pelo git, exceto `bangcle_tables.bin` e `PYBYD_LICENSE`. Ao arrancar, o servidor garante que a pasta `data/` e o `.env.local` só podem ser lidos pelo utilizador que o corre.
 
 O registo de eventos é cortado quando passa de 20 MB, ficando os 20 000 mais recentes. O ficheiro de leituras não tem limite e cresce com o uso, porque guarda também a resposta completa da BYD.
 
@@ -52,11 +52,17 @@ Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` e só d
 ## Segurança e privacidade
 
 - Todas as páginas e rotas exigem sessão, verificada em [`src/proxy.ts`](../src/proxy.ts). Só ficam públicos o login, o manifesto e os ícones.
-- O cookie contém uma data de validade e uma assinatura. Não contém credenciais.
-- Os pedidos que alteram definições ou a sessão só são aceites a partir do próprio painel.
-- O login aceita no máximo 8 tentativas falhadas por endereço em cada 10 minutos.
-- Por omissão, o servidor fica **acessível a toda a rede local**, em HTTP sem cifra. Usa `-H 127.0.0.1` se só precisares dele neste computador.
-- Não o exponhas diretamente à internet. Para acesso de fora, usa uma VPN, ou um proxy com HTTPS e `DASHBOARD_PASSWORD`.
+- O cookie contém uma data de validade e uma assinatura. Não contém credenciais. **Sair** invalida-o no servidor e fecha as ligações em tempo real em menos de 20 segundos.
+- Depois de guardada uma conta, só essa entra. Para mudar, usa **Esquecer conta neste computador**, em Definições. O histórico de um carro só abre para a conta que o tem.
+- Mudar a palavra-passe ou a conta termina todas as sessões abertas.
+- A palavra-passe guardada é comparada neste computador. A BYD só é consultada para uma conta nova ou uma palavra-passe diferente, no máximo 5 vezes falhadas por hora, para ninguém provocar um bloqueio da conta.
+- O login aceita no máximo 8 tentativas falhadas por endereço, e 40 no total, em cada 10 minutos.
+- Pedidos feitos por outros sites são recusados em todas as rotas, e o painel só responde a endereços locais. Para usar um domínio próprio, define `BYD_ALLOWED_HOSTS`.
+- Os cabeçalhos de segurança (CSP e outros) estão em [`next.config.ts`](../next.config.ts). Limitam de onde a página carrega conteúdo e para onde pode enviar dados.
+- As ligações à BYD usam sempre HTTPS e MQTT sobre TLS, com verificação do certificado.
+- `npm run secure` cifra a ligação na rede local. `npm run dev` e `npm start`, sozinhos, usam HTTP simples: junta `-- -H 127.0.0.1` para os limitar a este computador.
+- Não exponhas o painel diretamente à internet. Para acesso de fora, usa uma VPN.
+- A palavra-passe da BYD é guardada em texto simples em `data/settings.json`, porque o servidor precisa dela para entrar sozinho. Mantém o disco cifrado (FileVault, no Mac).
 
 **Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.
 

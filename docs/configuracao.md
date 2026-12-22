@@ -65,7 +65,9 @@ Só no ambiente ou no `.env.local`, sem campo na página.
 | Variável | Descrição |
 |---|---|
 | `DASHBOARD_PASSWORD` | Pede uma palavra-passe extra (HTTP Basic, qualquer utilizador) antes do login |
-| `BYD_BASE_URL` | Endereço do servidor BYD, em vez do da região |
+| `BYD_ALLOWED_HOSTS` | Domínios próprios por onde o painel pode ser aberto, separados por vírgulas. IPs, `localhost` e nomes locais (`.local`, `.lan`, `.home`) não precisam |
+| `PORT`, `HTTPS_PORT` | Portas de `npm run secure`. Só como variáveis de ambiente, não no `.env.local` |
+| `BYD_BASE_URL` | Endereço do servidor BYD, em vez do da região. Tem de ser `https://` |
 | `BYD_APP_VERSION`, `BYD_APP_INNER_VERSION`, `BYD_APP_NAME` | Versão e nome da app que o painel declara à BYD |
 | `BYD_SEND_APP_NAME` | `1` volta a enviar o nome da app no login. Só para diagnóstico: vê [erro 1033](nuvem-byd.md#limite-de-logins-e-erro-1033) |
 | `BYD_TBOX_VERSION` | Versão do módulo telemático indicada nas leituras |

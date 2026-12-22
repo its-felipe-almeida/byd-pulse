@@ -227,6 +227,7 @@ async function connectMqtt(state: CollectorState): Promise<void> {
       keepalive: 120,
       reconnectPeriod: 30_000,
       connectTimeout: 30_000,
+      rejectUnauthorized: true, // only a server with a valid certificate
     });
     state.client = client;
     let failures = 0;

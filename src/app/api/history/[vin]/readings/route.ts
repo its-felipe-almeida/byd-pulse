@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/byd/config";
+import { vehicleParam } from "@/lib/byd/service";
 import { demoSnapshots } from "@/lib/history/demo";
 import { readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
@@ -15,7 +16,9 @@ const MATCH_MS = 2 * 60_000;
  * one was received within two minutes.
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) {
-  const vin = decodeURIComponent((await ctx.params).vin);
+  const car = await vehicleParam(ctx.params);
+  if ("denied" in car) return car.denied;
+  const { vin } = car;
   const from = Number(request.nextUrl.searchParams.get("from"));
   const to = Number(request.nextUrl.searchParams.get("to"));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {

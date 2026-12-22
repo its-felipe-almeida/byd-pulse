@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/byd/config";
-import { errorMessage } from "@/lib/byd/service";
+import { errorMessage, vehicleParam } from "@/lib/byd/service";
 import { quickPoll } from "@/lib/history/collector";
 
 // Asking the car and waiting for its answer can take ~30 s.
@@ -11,10 +11,11 @@ export const maxDuration = 60;
  * page through the live stream; throttled server-side so several tabs share one check.
  */
 export async function POST(_request: NextRequest, ctx: RouteContext<"/api/vehicles/[vin]/realtime">) {
-  const vin = decodeURIComponent((await ctx.params).vin);
+  const car = await vehicleParam(ctx.params);
+  if ("denied" in car) return car.denied;
   if (isDemoMode()) return Response.json({ skipped: true, demo: true });
   try {
-    return Response.json(await quickPoll(vin));
+    return Response.json(await quickPoll(car.vin));
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }
