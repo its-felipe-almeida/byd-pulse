@@ -7,7 +7,8 @@ import { record } from "@/lib/live/bus";
 import { isDemoMode } from "@/lib/byd/config";
 import { flag, numSetting } from "@/lib/settings/store";
 import type { Json } from "@/lib/byd/types";
-import { appendSnapshot as storeSnapshot, lastSnapshot, snapshotFrom } from "./store";
+import { appendSnapshot as storeSnapshot, lastSnapshot, readSnapshots, snapshotFrom } from "./store";
+import { fixFromGps, type GpsFix } from "./analytics";
 import { MEMBER_MIN_POLL, getUser, registry, userState, type UserId } from "@/lib/users/registry";
 import type { Snapshot } from "./types";
 
@@ -146,6 +147,52 @@ function startCollector(uid: UserId, delayMs = 0): void {
   }
 }
 
+/** GPS replies that came by MQTT, per car: the HTTP result request sometimes misses them. */
+function gpsPushes(uid: UserId) {
+  return userState(uid, "gpsPush", () => new Map<string, GpsFix>());
+}
+
+/** Waits up to `ms` for a GPS reply by MQTT that arrived after `since`. */
+async function pushedFix(uid: UserId, vin: string, since: number, ms: number): Promise<GpsFix | null> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const f = gpsPushes(uid).get(vin);
+    if (f && f.t >= since) return f;
+    if (Date.now() >= end) return null;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/** Asks for the position; when the reply does not come back over HTTP, uses the one BYD sends by MQTT. */
+async function locate(uid: UserId, vin: string): Promise<Json | null> {
+  const t0 = Date.now() - 1_000;
+  const gps = await getClient(uid)
+    .getGps(vin)
+    .catch(() => null);
+  if (fixFromGps(gps, Date.now())) return gps;
+  const f = await pushedFix(uid, vin, t0, 10_000);
+  return f ? { latitude: f.lat, longitude: f.lon, gpsTimeStamp: f.gpsT ?? f.t, fromPush: true } : gps;
+}
+
+/**
+ * After a trip the collector makes sure it has one position taken with the car parked at the new odometer:
+ * it is the end of that trip and the start of the next. If the request fails it tries again on the next
+ * polls (5 min apart), at most PARK_FIX_TRIES times per stop, since each request can wake the car.
+ */
+const PARK_FIX_TRIES = 3;
+function parkFix(uid: UserId, vin: string) {
+  const all = userState(uid, "parkFix", () => new Map<string, { odo: number | null; tries: number; fixedOdo: number | null }>());
+  let st = all.get(vin);
+  if (!st) {
+    // The last parked position on disk, so a restart does not ask again for a stop already located.
+    const last = readSnapshots(uid, vin)
+      .reverse()
+      .find((s) => s.lat != null && (s.speed ?? 0) === 0);
+    all.set(vin, (st = { odo: null, tries: 0, fixedOdo: last?.odoKm ?? null }));
+  }
+  return st;
+}
+
 /** Poll every car once. Returns true when a car is charging or moving. */
 async function pollAll(state: CollectorState): Promise<boolean> {
   const { uid } = state;
@@ -163,15 +210,23 @@ async function pollAll(state: CollectorState): Promise<boolean> {
     if (!snap) continue;
     const moved = before?.odoKm != null && snap.odoKm != null && snap.odoKm > before.odoKm;
     const chargeChanged = before && before.charging !== snap.charging;
+    const pf = parkFix(uid, vin);
+    if (pf.odo !== snap.odoKm) Object.assign(pf, { odo: snap.odoKm, tries: 0 });
+    const stopped = (snap.speed ?? 0) === 0;
+    const needParkFix = stopped && snap.odoKm != null && pf.fixedOdo !== snap.odoKm && pf.tries < PARK_FIX_TRIES;
     // Location only when something happened, to avoid waking the car twice.
-    if (!before || moved || chargeChanged) {
-      const gps = await c.getGps(vin).catch(() => null);
+    if (!before || moved || chargeChanged || needParkFix) {
+      const gps = await locate(uid, vin);
       snap = snapshotFrom(rt, "poll", { charging, gps }) ?? snap;
+      if (snap.lat != null && stopped) pf.fixedOdo = snap.odoKm;
+      else if (needParkFix) pf.tries++;
     }
     if (!alive(state)) return false; // stopped, or the person was removed, meanwhile
     appendSnapshot(uid, vin, snap);
     live(uid, vin, "poll", "poll", { realtime: rt, ...(charging ? { charging } : {}) }, { realtime: rt, charging });
-    active ||= snap.charging === true || (snap.speed ?? 0) > 0 || moved;
+    // A stop still without a parked position keeps the 5-minute pace for the few retries.
+    const fixPending = stopped && snap.odoKm != null && pf.fixedOdo !== snap.odoKm && pf.tries < PARK_FIX_TRIES;
+    active ||= snap.charging === true || (snap.speed ?? 0) > 0 || moved || fixPending;
   }
   state.lastPoll = Date.now();
   state.lastError = null;
@@ -333,6 +388,11 @@ function handlePush(uid: UserId, msg: Json): void {
     const snap = snapshotFrom({ time: body.updateTime ?? body.time, elecPercent: body.soc, totalMileage: prev?.odoKm ?? null }, "mqtt", { charging: body });
     if (snap) appendSnapshot(uid, vin, { ...snap, odoKm: snap.odoKm ?? prev?.odoKm ?? null });
   } else {
+    // A GPS reply: keep it for the poll that asked for it (see locate()).
+    if (event === "remoteControl") {
+      const f = fixFromGps(msg, Date.now());
+      if (f) gpsPushes(uid).set(vin, f);
+    }
     // Unknown push (e.g. a remote command result): pages re-read the server's copy.
     live(uid, vin, "mqtt", event, undefined, msg);
   }

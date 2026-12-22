@@ -117,6 +117,82 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
   return sessions;
 }
 
+/** A GPS reply BYD sent (by MQTT), kept in the event log. `t` is when it arrived. */
+export interface GpsFix {
+  t: number;
+  lat: number;
+  lon: number;
+  gpsT: number | null;
+}
+
+/**
+ * Readings saved without a position get the GPS reply BYD sent within 60 s of them. Older versions of the
+ * collector asked for the position but missed the reply when it came only by MQTT; it is still in the event log.
+ * Nothing is invented: only real replies are used, and readings that already have a position are left alone.
+ */
+export function attachFixes(snaps: Snapshot[], fixes: GpsFix[]): Snapshot[] {
+  if (!fixes.length) return snaps;
+  const sorted = [...fixes].sort((a, b) => a.t - b.t);
+  return snaps.map((s) => {
+    if (s.lat != null && s.lon != null) return s;
+    let best: GpsFix | null = null;
+    for (const f of sorted) {
+      const d = Math.abs(f.t - s.t);
+      if (d <= 60_000 && (!best || d < Math.abs(best.t - s.t))) best = f;
+      if (f.t > s.t + 60_000) break;
+    }
+    return best ? { ...s, lat: best.lat, lon: best.lon, gpsT: best.gpsT ?? best.t } : s;
+  });
+}
+
+/** The position in a BYD GPS reply (remoteControl push or getGpsInfoResult), if it has a real one. */
+export function fixFromGps(gps: unknown, at: number): GpsFix | null {
+  const o = (gps ?? {}) as Record<string, unknown>;
+  const inner = (x: unknown) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
+  // Push shape: { data: { respondData: { res, data: { latitude, … } } } }; HTTP shape: { latitude, … }.
+  const d = "latitude" in o ? o : inner(inner(inner(o.data).respondData).data);
+  const lat = Number(d.latitude);
+  const lon = Number(d.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const raw = Number(d.gpsTimeStamp);
+  const gpsT = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : null;
+  return { t: at, lat, lon, gpsT };
+}
+
+const hasPos = (s: Snapshot | undefined): s is Snapshot & { lat: number; lon: number } => !!s && s.lat != null && s.lon != null;
+
+/**
+ * Where the car was parked before a trip: the start reading's own position, otherwise the closest earlier
+ * reading with a position and the same odometer (the car had not moved in between).
+ */
+function originOf(snaps: Snapshot[], startIdx: number): { pos: Snapshot & { lat: number; lon: number }; approx: boolean } | null {
+  const a = snaps[startIdx];
+  if (hasPos(a)) return { pos: a, approx: false };
+  for (let i = startIdx - 1; i >= 0; i--) {
+    const s = snaps[i];
+    if (s.odoKm != null && a.odoKm != null && s.odoKm !== a.odoKm) break;
+    if (hasPos(s)) return { pos: s, approx: true };
+  }
+  return null;
+}
+
+/**
+ * Where the car stopped: a position taken with the car standing still at the arrival odometer, preferring the
+ * arrival reading itself, then the next parked readings (until the odometer changes). A position taken while
+ * still driving is used only when nothing better exists, and is then marked approximate.
+ */
+function destinationOf(snaps: Snapshot[], endIdx: number): { pos: Snapshot & { lat: number; lon: number }; approx: boolean } | null {
+  const b = snaps[endIdx];
+  const parked = (s: Snapshot) => (s.speed ?? 0) === 0;
+  if (hasPos(b) && parked(b)) return { pos: b, approx: false };
+  for (let i = endIdx + 1; i < snaps.length; i++) {
+    const s = snaps[i];
+    if (s.odoKm != null && b.odoKm != null && s.odoKm !== b.odoKm) break;
+    if (hasPos(s) && parked(s)) return { pos: s, approx: true };
+  }
+  return hasPos(b) ? { pos: b, approx: true } : null;
+}
+
 export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: number | null): Trip[] {
   const trips: Trip[] = [];
   let startIdx: number | null = null;
@@ -135,6 +211,19 @@ export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: numbe
     const gap = firstMoving.t - a.t;
     const startT = gap > ACTIVE_GAP_MS ? firstMoving.t - ACTIVE_GAP_MS : a.t;
     const km = round((b.odoKm ?? 0) - (a.odoKm ?? 0), 1);
+    const origin = originOf(snaps, startIdx);
+    const dest = destinationOf(snaps, endIdx);
+    // Origin, the positions recorded on the way, then the destination: the map always gets both ends it has.
+    const path = () => {
+      const pts = snaps
+        .slice(startIdx as number, endIdx + 1)
+        .filter(hasPos)
+        .map((s) => ({ lat: s.lat, lon: s.lon, t: s.gpsT ?? s.t }));
+      const same = (p: { lat: number; lon: number } | undefined, q: { lat: number; lon: number }) => !!p && p.lat === q.lat && p.lon === q.lon;
+      if (origin && !same(pts[0], origin.pos)) pts.unshift({ lat: origin.pos.lat, lon: origin.pos.lon, t: origin.pos.gpsT ?? origin.pos.t });
+      if (dest && !same(pts[pts.length - 1], dest.pos)) pts.push({ lat: dest.pos.lat, lon: dest.pos.lon, t: dest.pos.gpsT ?? dest.pos.t });
+      return pts;
+    };
     if (km >= 0.5) {
       const kwh = socKnown ? round((socUsed / 100) * capacityKwh, 1) : null;
       const lowPrecision = socUsed < 3 || km < 10;
@@ -148,12 +237,12 @@ export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: numbe
         kwh,
         kwhPer100: kwh !== null && km > 0 ? round((kwh / km) * 100, 1) : null,
         avgSpeed: moving >= 2 && hours > 0.02 ? round(km / hours, 0) : null,
-        from: a.lat != null && a.lon != null ? { lat: a.lat, lon: a.lon } : null,
-        to: b.lat != null && b.lon != null ? { lat: b.lat, lon: b.lon } : null,
-        path: snaps
-          .slice(startIdx, endIdx + 1)
-          .filter((s) => s.lat != null && s.lon != null)
-          .map((s) => ({ lat: s.lat as number, lon: s.lon as number, t: s.gpsT ?? s.t })),
+        from: origin ? { lat: origin.pos.lat, lon: origin.pos.lon } : null,
+        to: dest ? { lat: dest.pos.lat, lon: dest.pos.lon } : null,
+        startAfter: gap > ACTIVE_GAP_MS ? a.t : undefined,
+        fromApprox: origin?.approx ?? false,
+        toApprox: dest?.approx ?? false,
+        path: path(),
         lowPrecision,
         approximate: gap > ACTIVE_GAP_MS || moving < 2,
         cost: price === null || kwh === null ? null : round(kwh * price, 2),
@@ -226,4 +315,52 @@ export function aggregate(
       cost: price === null ? null : round(p.kwhCharged * price, 2),
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** A check of the car that found it standing still: saved readings skip these when nothing changed. */
+export interface ParkedCheck {
+  t: number;
+  odoKm: number;
+}
+
+function findNum(o: unknown, key: string, depth = 0): number | null {
+  if (!o || typeof o !== "object" || depth > 4) return null;
+  const rec = o as Record<string, unknown>;
+  const v = rec[key];
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  for (const child of Object.values(rec)) {
+    const n = findNum(child, key, depth + 1);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+/** Reads a parked check out of a logged event's raw BYD answer (totalMileage with speed 0), at the car's own time when given. */
+export function parkedCheckFrom(raw: unknown, at: number): ParkedCheck | null {
+  const odo = findNum(raw, "totalMileage");
+  const speed = findNum(raw, "speed");
+  if (odo === null || odo <= 0 || speed !== 0) return null;
+  const carT = findNum(raw, "time");
+  const t = carT !== null && carT > 1e9 ? (carT < 1e11 ? carT * 1000 : carT) : at;
+  return { t, odoKm: odo };
+}
+
+/**
+ * Unchanged readings are not saved, so a trip's "left after" can be older than the last check that still saw the
+ * car parked. Moves it to the latest such check (same odometer as the departure, before the trip ended).
+ */
+export function narrowDepartures(trips: Trip[], snaps: Snapshot[], checks: ParkedCheck[]): Trip[] {
+  if (!checks.length) return trips;
+  return trips.map((trip) => {
+    if (trip.startAfter === undefined) return trip;
+    const from = snaps.find((s) => s.t === trip.startAfter);
+    if (!from || from.odoKm == null) return trip;
+    let best = trip.startAfter;
+    for (const c of checks) {
+      if (c.t > best && c.t < trip.end && Math.abs(c.odoKm - (from.odoKm as number)) < 0.5) best = c.t;
+    }
+    if (best === trip.startAfter) return trip;
+    return { ...trip, startAfter: best, start: Math.max(trip.start, best) };
+  });
 }

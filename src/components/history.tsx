@@ -526,7 +526,7 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
       <Card
         title="Mapa das viagens"
         icon={<IconPin size={16} />}
-        subtitle="Pontos GPS gravados durante a viagem, cerca de 1 a cada 5 minutos. Entre pontos o traço é uma linha reta."
+        subtitle="Partida, pontos GPS gravados pelo caminho (cerca de 1 a cada 5 minutos) e chegada. Entre pontos o traço é uma linha reta. ≈ marca uma posição tirada de uma leitura vizinha com o mesmo conta-km."
         action={
           withGps.length ? (
             <select
@@ -549,10 +549,13 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
             <TripMap points={trip.path} />
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-white/70" /> Partida {trip.approximate ? "≈ " : ""}{time(trip.start)}
+                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-white/70" /> Partida {trip.approximate ? "≈ " : ""}
+                {time(trip.start)}
+                {!trip.from ? <span className="text-ink-3">(sem posição)</span> : trip.fromApprox ? <span className="text-ink-3">(posição ≈, leitura anterior)</span> : null}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-white/70" /> Chegada {time(trip.end)}
+                {!trip.to ? <span className="text-ink-3">(sem posição)</span> : trip.toApprox ? <span className="text-ink-3">(posição ≈, já estacionado)</span> : null}
               </span>
               <span className="tabular">
                 {fmt(trip.km, "km")} · {trip.path.length} {trip.path.length === 1 ? "ponto GPS" : "pontos GPS"}
@@ -626,7 +629,7 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
             <div className="tabular mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
               <span>
                 {t.approximate ? "≈ " : ""}
-                {time(t.start)}–{time(t.end)} · {fmt(t.avgSpeed, "km/h", 0)}
+                <span title={startTitle(t)}>{time(t.start)}–{time(t.end)}</span> · {speed(t)}
               </span>
               <span>
                 {t.lowPrecision ? "≈ " : ""}
@@ -678,7 +681,7 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
                   <td className={`${TD} font-medium first-letter:uppercase`}>{day(t.start)}</td>
                   <td className={`${TD} text-ink-2`}>
                     {t.approximate ? "≈ " : ""}
-                    {time(t.start)} – {time(t.end)}
+                    <span title={startTitle(t)}>{time(t.start)} – {time(t.end)}</span>
                   </td>
                   <td className={`${TD} text-right font-semibold`}>{fmt(t.km, "km")}</td>
                   <td className={TD}>{t.socStart !== null && t.socEnd !== null ? <SocRange from={t.socStart} to={t.socEnd} /> : <span className="text-ink-3">—</span>}</td>
@@ -687,7 +690,7 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
                     {t.lowPrecision ? <span className="text-ink-3">≈ </span> : ""}
                     {fmt(t.kwhPer100)} <span className="text-xs text-ink-3">kWh/100km</span>
                   </td>
-                  <td className={`${TD} text-right`}>{fmt(t.avgSpeed, "km/h", 0)}</td>
+                  <td className={`${TD} text-right`}>{speed(t)}</td>
                   <td className={`${TD} text-right`}>{money(t.cost, currency)}</td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
                     {t.path.length ? (
@@ -780,6 +783,17 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
     null,
     2,
   );
+  const place = (p: { lat: number; lon: number } | null, approx: boolean | undefined, note: string) =>
+    p ? (
+      <>
+        <span className="private-text font-mono text-[11px] text-ink-2">
+          {p.lat.toFixed(5)}, {p.lon.toFixed(5)}
+        </span>
+        {approx ? <span className="text-ink-3"> ≈ {note}</span> : null}
+      </>
+    ) : (
+      <span className="text-ink-3">sem posição guardada</span>
+    );
   return (
     <div className="rounded-xl border border-line bg-surface-1">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
@@ -795,6 +809,20 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
           </button>
         </div>
       </div>
+      <dl className="grid gap-1 border-b border-line px-4 py-2.5 text-xs sm:grid-cols-2">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <dt className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <span className="h-2 w-2 rounded-full bg-good" /> Origem
+          </dt>
+          <dd>{place(trip.from, trip.fromApprox, "leitura anterior, mesmo conta-km")}</dd>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <dt className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <span className="h-2 w-2 rounded-full bg-critical" /> Destino
+          </dt>
+          <dd>{place(trip.to, trip.toApprox, "leitura seguinte, já estacionado")}</dd>
+        </div>
+      </dl>
       {allJson ? (
         <pre className="scroll-thin max-h-96 overflow-auto px-4 py-3 font-mono text-[11px] leading-relaxed text-ink-2">{json}</pre>
       ) : (
@@ -832,4 +860,22 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
       ) : null}
     </div>
   );
+}
+
+const NO_SPEED =
+  "Sem velocidade média: nenhuma leitura apanhou o carro em andamento, por isso a hora real de partida não é conhecida.";
+
+function speed(t: Trip) {
+  if (t.avgSpeed !== null) return fmt(t.avgSpeed, "km/h", 0);
+  return (
+    <span className="text-xs text-ink-3" title={NO_SPEED}>
+      sem leituras em andamento
+    </span>
+  );
+}
+
+function startTitle(t: Trip): string | undefined {
+  if (t.startAfter === undefined) return undefined;
+  const hm = (ms: number) => new Date(ms).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  return `Partiu entre as ${hm(t.startAfter)} e as ${hm(t.end)}: a hora de partida mostrada é uma estimativa.`;
 }

@@ -2,7 +2,19 @@ import "server-only";
 import { isDemoMode } from "@/lib/byd/config";
 import { numSetting, setting } from "@/lib/settings/store";
 import { listVehiclesOrSaved } from "@/lib/byd/service";
-import { detectCharges, detectTrips, guessCapacity, normalize } from "./analytics";
+import {
+  attachFixes,
+  detectCharges,
+  detectTrips,
+  fixFromGps,
+  guessCapacity,
+  narrowDepartures,
+  normalize,
+  parkedCheckFrom,
+  type GpsFix,
+  type ParkedCheck,
+} from "./analytics";
+import { allEvents } from "@/lib/live/bus";
 import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
@@ -23,10 +35,21 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
   const price = priceRaw > 0 ? priceRaw : demo ? 0.18 : null;
   const timeZone = setting(uid, "BYD_TIME_ZONE") || "Europe/Lisbon";
 
-  const snaps = normalize(demo ? demoSnapshots(capacityKwh) : readSnapshots(uid, vin));
+  // GPS replies BYD sent by MQTT are in the event log; readings that missed them get them back here.
+  const events = demo ? [] : allEvents(uid, vin);
+  const fixes: GpsFix[] = events
+    .filter((e) => e.event === "remoteControl")
+    .map((e) => fixFromGps(e.raw, e.at))
+    .filter((f): f is GpsFix => f !== null);
+  const snaps = normalize(demo ? demoSnapshots(capacityKwh) : attachFixes(readSnapshots(uid, vin), fixes));
   // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
   const allCharges = detectCharges(snaps, capacityKwh, price);
-  const allTrips = detectTrips(snaps, capacityKwh, price);
+  // Checks that saw the car parked but were not saved (nothing had changed) narrow when a trip can have started.
+  const checks: ParkedCheck[] = events
+    .filter((e) => e.event !== "remoteControl")
+    .map((e) => parkedCheckFrom(e.raw, e.at))
+    .filter((c): c is ParkedCheck => c !== null);
+  const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price), snaps, checks);
   const day = (t: number) => dayKey(t, timeZone);
   const period = parsePeriod(periodId);
   const charges = allCharges.filter((c) => inPeriod(day(c.start), period));

@@ -5,6 +5,7 @@ import { demoSnapshots } from "@/lib/history/demo";
 import { readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
 import { allEvents } from "@/lib/live/bus";
+import { attachFixes, fixFromGps, type GpsFix } from "@/lib/history/analytics";
 
 const LOOKBACK_MS = 12 * 3600_000;
 const MATCH_MS = 2 * 60_000;
@@ -29,17 +30,34 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/
         .filter((s) => s.t >= from - LOOKBACK_MS && s.t <= to)
         .map((s) => ({ ...s, raw: demoRaw(s) }))
     : readingsBetween(uid, vin, from - LOOKBACK_MS, to);
-  const before = all.filter((s) => s.t < from - 5 * 60_000);
-  const inside = all.filter((s) => s.t >= from - 5 * 60_000);
-  const readings = [...before.slice(-1), ...inside];
+  const demo = isDemoMode(uid);
+  const events = demo ? [] : allEvents(uid, vin);
+  // GPS replies that came only by MQTT (kept in the event log) give readings their position back.
+  const fixes = events
+    .filter((e) => e.event === "remoteControl")
+    .map((e) => fixFromGps(e.raw, e.at))
+    .filter((f): f is GpsFix => f !== null);
+  const located = attachFixes(all, fixes);
+  const before = located.filter((s) => s.t < from - 5 * 60_000);
+  const inside = located.filter((s) => s.t >= from - 5 * 60_000);
+  // Before the trip: back to the last reading with a position at the starting odometer (the origin).
+  const startOdo = before[before.length - 1]?.odoKm ?? null;
+  let k = before.length - 1;
+  while (k > 0 && before[k].lat == null && before[k - 1].odoKm === startOdo) k--;
+  // After it: the first parked reading with a position at the arrival odometer (the destination).
+  const last = inside[inside.length - 1];
+  const after = demo || !last ? [] : attachFixes(readingsBetween(uid, vin, to + 1, to + 6 * 3600_000), fixes);
+  const arrival = after.find((s) => s.odoKm === last?.odoKm && s.lat != null && (s.speed ?? 0) === 0);
+  const tail = arrival && !(last.lat != null && (last.speed ?? 0) === 0) ? after.slice(0, after.indexOf(arrival) + 1) : [];
+  const readings = [...before.slice(Math.max(0, k)), ...inside, ...tail];
 
   const missing = readings.filter((s) => !s.raw);
   let fromLog = 0;
-  if (missing.length && !isDemoMode(uid)) {
-    const events = allEvents(uid, vin).filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
+  if (missing.length && !demo) {
+    const withRaw = events.filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
     for (const s of missing) {
       let best: { d: number; raw: unknown } | null = null;
-      for (const e of events) {
+      for (const e of withRaw) {
         const d = Math.abs(e.at - s.t);
         if (d <= MATCH_MS && (!best || d < best.d)) best = { d, raw: e.raw };
       }

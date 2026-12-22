@@ -61,9 +61,13 @@ Uma viagem começa quando os quilómetros aumentam. Acaba na última leitura em 
 | Distância | Diferença do conta-quilómetros |
 | Energia | Soma das descidas da bateria × capacidade. A regeneração que faz subir a % não é descontada |
 | Consumo | Energia ÷ distância × 100 |
-| Velocidade média | Distância ÷ duração, só com duas ou mais leituras em andamento |
-| Partida | Se a leitura anterior for antiga, assume 5 minutos antes da primeira leitura em andamento |
+| Velocidade média | Distância ÷ duração, só com duas ou mais leituras em andamento. Sem elas a hora real de partida não é conhecida, e a tabela diz "sem leituras em andamento" em vez de inventar um valor |
+| Partida | Se a leitura anterior for antiga, assume 5 minutos antes da primeira leitura em andamento (marcado com ≈; ao passar o rato vês entre que horas o carro partiu). O início dessa janela é a última consulta que viu o carro parado, mesmo que não tenha sido gravada por nada ter mudado (vem do registo de eventos) |
+| Origem | Posição da primeira leitura. Se não tiver, a de uma leitura anterior com o mesmo conta-quilómetros, marcada com ≈ |
+| Destino | Posição da última leitura com o carro parado. Se não tiver, a de uma leitura seguinte, ainda parado e com o mesmo conta-quilómetros, marcada com ≈ |
 | Custo | Energia × preço |
+
+As posições que a BYD envia por MQTT em resposta a um pedido de GPS (evento `remoteControl`) também contam: quando uma leitura não tem posição, usa a do registo de eventos com menos de 60 segundos de diferença. Nenhum ponto é inventado e as leituras guardadas não são alteradas.
 
 O consumo é marcado com ≈ quando a viagem tem menos de 10 km ou gastou menos de 3 % de bateria. A BYD dá a percentagem em passos de 1 %, e num carro de 60 kWh cada passo vale 0,6 kWh.
 

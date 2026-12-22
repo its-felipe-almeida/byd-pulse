@@ -50,6 +50,11 @@ export interface Trip {
   avgSpeed: number | null;
   from: { lat: number; lon: number } | null;
   to: { lat: number; lon: number } | null;
+  /** The position was taken from an earlier (from) or later (to) parked reading, with the same odometer. */
+  /** Set when no reading covered the departure: the car left some time after this parked reading. */
+  startAfter?: number;
+  fromApprox?: boolean;
+  toApprox?: boolean;
   /** GPS readings from departure to arrival, in order (may be empty). */
   path: { lat: number; lon: number; t: number }[];
   /** Too short for the 1 % SoC resolution to give a reliable consumption. */

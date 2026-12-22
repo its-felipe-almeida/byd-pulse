@@ -90,7 +90,8 @@ A BYD não guarda cargas nem viagens. O painel constrói esse histórico a parti
 - **Por dia** (em km ou kWh): últimos 30 dias em **Tudo**, ou todos os dias do mês ou da semana escolhidos. Ao lado, o resumo **por mês** (Tudo), **por semana** (Mês) ou **por dia** (Semana).
 - **Nível da bateria**: últimos 14 dias em **Tudo**, ou o período escolhido.
 - **Cargas**: horário, percentagem, energia, potência, AC ou DC, custo e local.
-- **Mapa das viagens**: pontos GPS da viagem escolhida. Entre dois pontos o traço é uma linha reta, não a estrada percorrida.
+- **Mapa das viagens**: partida, pontos GPS pelo caminho e chegada da viagem escolhida. Uma partida ou chegada com ≈ veio de uma leitura vizinha com o mesmo conta-quilómetros (o carro não andou entre as duas). Entre dois pontos o traço é uma linha reta, não a estrada percorrida. Os detalhes de cada viagem mostram a Origem e o Destino.
+- **Velocidade média**: "sem leituras em andamento" quando a viagem aconteceu toda entre duas consultas, porque a hora real de partida não é conhecida.
 - **Viagens**: as do período escolhido, 25 por página. Cada linha abre as leituras dessa viagem com a resposta em bruto da BYD.
 
 O sinal **≈** marca valores aproximados: horas estimadas porque não houve leitura no momento exato, ou consumo de viagens curtas. As regras estão em [Histórico](historico.md).

@@ -100,7 +100,7 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 
 ### Recolha em segundo plano
 
-Começa 5 segundos depois do arranque e repete a cada `BYD_POLL_MINUTES`, ou a cada 5 minutos durante uma carga ou viagem. Pede a telemetria e o carregamento. Só pede o GPS na primeira leitura, quando o carro andou ou quando a carga começou ou acabou.
+Começa 5 segundos depois do arranque e repete a cada `BYD_POLL_MINUTES`, ou a cada 5 minutos durante uma carga ou viagem. Pede a telemetria e o carregamento. Só pede o GPS na primeira leitura, quando o carro andou ou quando a carga começou ou acabou. Se a resposta HTTP não trouxer a posição, espera até 10 segundos pela que a BYD envia por MQTT. Depois de uma viagem garante uma posição com o carro já parado: se falhar, tenta de novo até 3 vezes, de 5 em 5 minutos (cada tentativa pode acordar o carro).
 
 Em paralelo mantém a ligação MQTT, por onde chegam notificações da BYD.
 
