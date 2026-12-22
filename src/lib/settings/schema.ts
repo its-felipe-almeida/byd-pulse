@@ -66,7 +66,7 @@ export const SETTINGS: SettingDef[] = [
 
   // Bateria e custos
   { key: "BYD_BATTERY_KWH", section: "battery", kind: "number", label: "Capacidade útil da bateria", help: "Em branco, é estimada pelo modelo do carro.", fallback: "", min: 0, max: 250, step: 0.1, unit: "kWh", placeholder: "Automático" },
-  { key: "BYD_PRICE_KWH", section: "battery", kind: "number", label: "Preço da eletricidade", help: "Para calcular o custo das cargas e viagens.", fallback: "", min: 0, max: 10, step: 0.001, unit: "/kWh", placeholder: "0,18" },
+  { key: "BYD_PRICE_KWH", section: "battery", kind: "number", label: "Preço da eletricidade", help: "Para calcular o custo das cargas e viagens.", fallback: "", min: 0, max: 10, step: 0.0001, unit: "/kWh", placeholder: "0,18" },
   {
     key: "BYD_CURRENCY", section: "battery", kind: "select", label: "Moeda", fallback: "EUR",
     options: [{ value: "EUR", label: "Euro (€)" }, { value: "BRL", label: "Real (R$)" }, { value: "USD", label: "Dólar (US$)" }, { value: "GBP", label: "Libra (£)" }],

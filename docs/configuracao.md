@@ -53,10 +53,10 @@ Os valores de origem ainda são os do Brasil. Se preencheres a conta só no `.en
 | Variável | Origem | Descrição |
 |---|---|---|
 | `BYD_BATTERY_KWH` | vazio | Capacidade útil, até 250 kWh. Vazio, é estimada pelo modelo |
-| `BYD_PRICE_KWH` | vazio | Preço por kWh. Vazio, os custos não aparecem |
+| `BYD_PRICE_KWH` | vazio | Preço por kWh por omissão. Cada viagem pode ter o seu no Histórico; este só se usa nas viagens sem preço próprio e nas cargas |
 | `BYD_CURRENCY` | `EUR` | `EUR`, `BRL`, `USD` ou `GBP` |
 
-O preço aplica-se a todo o histórico, incluindo cargas antigas. Não há preços por período nem por local.
+O preço de Definições aplica-se a todo o histórico, incluindo cargas antigas, exceto às viagens a que deste um preço próprio no Histórico.
 
 ## Outras variáveis
 

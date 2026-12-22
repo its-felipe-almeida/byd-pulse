@@ -65,7 +65,9 @@ Uma viagem começa quando os quilómetros aumentam. Acaba na última leitura em 
 | Partida | Se a leitura anterior for antiga, assume 5 minutos antes da primeira leitura em andamento (marcado com ≈; ao passar o rato vês entre que horas o carro partiu). O início dessa janela é a última consulta que viu o carro parado, mesmo que não tenha sido gravada por nada ter mudado (vem do registo de eventos) |
 | Origem | Posição da primeira leitura. Se não tiver, a de uma leitura anterior com o mesmo conta-quilómetros, marcada com ≈ |
 | Destino | Posição da última leitura com o carro parado. Se não tiver, a de uma leitura seguinte, ainda parado e com o mesmo conta-quilómetros, marcada com ≈ |
-| Custo | Energia × preço |
+| Custo | Energia × preço da viagem: o que lhe deste no Histórico ou, sem ele, o de Definições. `0` é um preço (carregamento grátis) |
+
+O preço de uma viagem fica guardado pelo conta-quilómetros onde ela acabou, por isso não se perde quando as horas da viagem são recalculadas.
 
 As posições que a BYD envia por MQTT em resposta a um pedido de GPS (evento `remoteControl`) também contam: quando uma leitura não tem posição, usa a do registo de eventos com menos de 60 segundos de diferença. Nenhum ponto é inventado e as leituras guardadas não são alteradas.
 
@@ -79,5 +81,5 @@ Por ordem: o valor em Definições, a estimativa pelo nome do modelo e, por fim,
 
 - Os dias e meses seguem o fuso `BYD_TIME_ZONE`. Uma viagem ou carga conta no dia em que começou.
 - O consumo médio só aparece a partir de 5 km no período.
-- O custo diário, mensal e total refere-se às **cargas**. O custo de cada viagem é uma estimativa separada, pela energia gasta.
-- «Custo por 100 km» é o consumo médio × preço.
+- O custo diário, semanal, mensal e total é a soma do custo das **viagens** (energia gasta × preço de cada viagem), para bater certo com a tabela das viagens. O custo de cada carga continua a usar o preço de Definições.
+- «Custo por 100 km» é esse custo a dividir pelos quilómetros das viagens que têm preço.

@@ -48,7 +48,8 @@ function validate(user: User, changes: Record<string, unknown>): { ok: Record<st
     if (v.length > 300) return { error: `"${def.label}" é demasiado longo` };
     if (def.kind === "secret" && v === "") continue; // empty keeps the current one
     if (def.kind === "number" && v !== "") {
-      const n = Number(v.replace(",", "."));
+      // Only plain non-negative numbers: no sign, exponent, spaces or letters ("1e3", "-1" and "Infinity" are refused).
+      const n = /^\d{1,9}([.,]\d{1,6})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
       if (!Number.isFinite(n)) return { error: `"${def.label}" tem de ser um número` };
       if ((def.min !== undefined && n < def.min) || (def.max !== undefined && n > def.max)) {
         return { error: `"${def.label}" tem de estar entre ${def.min} e ${def.max}` };

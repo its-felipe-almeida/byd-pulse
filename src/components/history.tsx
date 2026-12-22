@@ -5,6 +5,7 @@ import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
 import { breakdownLabel, monthLabel, periodLabel, weekLabel, type BreakdownKind } from "@/lib/history/period";
 import { fmt, fmtDate } from "@/lib/format";
+import { cleanNumber } from "./number-input";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconBolt, IconChart, IconEuro, IconExternal, IconChevron, IconLeaf, IconPin, IconPlug, IconRoute } from "./icons";
 import { TripMap } from "./trip-map";
@@ -140,6 +141,7 @@ export function History() {
         ) : null}
         {report ? <Report
             r={report}
+            onReload={() => setReloadKey((k) => k + 1)}
             onPeriod={(id) => {
               setLoading(true);
               setPeriod(id);
@@ -203,7 +205,7 @@ function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; val
   );
 }
 
-function Report({ r, onPeriod, loading }: { r: HistoryReport; onPeriod: (id: string) => void; loading: boolean }) {
+function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod: (id: string) => void; loading: boolean; onReload: () => void }) {
   const cur = r.currency;
   const empty = !r.periods.months.length;
   const none = !empty && !r.trips.length && !r.charges.length;
@@ -235,20 +237,20 @@ function Report({ r, onPeriod, loading }: { r: HistoryReport; onPeriod: (id: str
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-        <Kpi icon={<IconRoute size={14} />} label="Distância" value={fmt(r.totals.km, "km", 0)} hint={`${r.totals.trips} viagens`} />
-        <Kpi icon={<IconBattery size={14} />} label="Energia gasta" value={fmt(r.totals.kwhUsed, "kWh", 0)} />
+        <Kpi icon={<IconRoute size={14} />} label="Distância" value={fmt(r.totals.km, "km")} hint={`${r.totals.trips} viagens`} />
+        <Kpi icon={<IconBattery size={14} />} label="Energia gasta" value={fmt(r.totals.kwhUsed, "kWh")} />
         <Kpi icon={<IconLeaf size={14} />} label="Consumo médio" value={fmt(r.totals.kwhPer100)} hint="kWh/100 km" />
-        <Kpi icon={<IconPlug size={14} />} label="Energia carregada" value={fmt(r.totals.kwhCharged, "kWh", 0)} hint={`${r.totals.charges} cargas`} />
+        <Kpi icon={<IconPlug size={14} />} label="Energia carregada" value={fmt(r.totals.kwhCharged, "kWh")} hint={`${r.totals.charges} cargas`} />
         <Kpi
           icon={<IconEuro size={14} />}
-          label="Custo das cargas"
+          label="Custo das viagens"
           value={money(r.totals.cost, cur)}
-          hint={r.pricePerKwh ? `${money(r.pricePerKwh, cur)}/kWh` : "Defina BYD_PRICE_KWH"}
+          hint={r.pricePerKwh !== null ? `Padrão ${money(r.pricePerKwh, cur)}/kWh` : "Preço padrão em Definições"}
         />
         <Kpi
           icon={<IconEuro size={14} />}
           label="Custo por 100 km"
-          value={money(r.totals.kwhPer100 !== null && r.pricePerKwh ? r.totals.kwhPer100 * r.pricePerKwh : null, cur)}
+          value={money(r.totals.costPer100, cur)}
         />
       </div>
 
@@ -271,7 +273,7 @@ function Report({ r, onPeriod, loading }: { r: HistoryReport; onPeriod: (id: str
           }
         >
           <div className="mt-6">
-            <DailyChart days={r.days} keys={r.chartDays} metric={metric} />
+            <DailyChart days={r.days} keys={r.chartDays} metric={metric} currency={cur} />
           </div>
         </Card>
         <Card title={r.breakdown.kind === "month" ? "Por mês" : r.breakdown.kind === "week" ? "Por semana" : "Por dia"} icon={<IconChart size={16} />}>
@@ -299,7 +301,7 @@ function Report({ r, onPeriod, loading }: { r: HistoryReport; onPeriod: (id: str
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
 
       <Card title="Viagens" icon={<IconRoute size={16} />} subtitle="Consumo calculado pela variação da bateria entre a partida e a chegada" padded={false}>
-        <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} />
+        <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} onPriceChange={onReload} />
       </Card>
     </div>
   );
@@ -322,9 +324,9 @@ function BreakdownTable({ rows, kind, currency }: { rows: PeriodStats[]; kind: B
         {[...rows].reverse().map((m) => (
           <tr key={m.key} className="border-t border-line">
             <td className="py-2.5 font-medium">{breakdownLabel(kind, m.key)}</td>
-            <td className="py-2.5 text-right">{fmt(m.km, "", 0)}</td>
+            <td className="py-2.5 text-right">{fmt(m.km)}</td>
             <td className="py-2.5 text-right">{fmt(m.kwhPer100)}</td>
-            <td className="py-2.5 text-right">{fmt(m.kwhCharged, "kWh", 0)}</td>
+            <td className="py-2.5 text-right">{fmt(m.kwhCharged, "kWh")}</td>
             <td className="py-2.5 text-right">{money(m.cost, currency)}</td>
           </tr>
         ))}
@@ -579,7 +581,19 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
 
 const TRIP_PAGE = 25;
 
-function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; currency: string; onShow: (start: number) => void; vin: string }) {
+function TripTable({
+  trips: all,
+  currency,
+  onShow,
+  vin,
+  onPriceChange,
+}: {
+  trips: Trip[];
+  currency: string;
+  onShow: (start: number) => void;
+  vin: string;
+  onPriceChange: () => void;
+}) {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const filtered = all;
@@ -615,7 +629,7 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
         <span className="tabular text-xs text-ink-2">
-          {fmt(filtered.length, "", 0)} {filtered.length === 1 ? "viagem" : "viagens"} · {fmt(km, "km", 0)}
+          {fmt(filtered.length, "", 0)} {filtered.length === 1 ? "viagem" : "viagens"} · {fmt(km, "km")}
         </span>
       </div>
 
@@ -635,6 +649,10 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
                 {t.lowPrecision ? "≈ " : ""}
                 {fmt(t.kwhPer100, "kWh/100km")}
               </span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-2">
+              <span>Custo</span>
+              <TripCost trip={t} currency={currency} vin={vin} onSaved={onPriceChange} />
             </div>
             <div className="mt-2 flex items-center gap-4">
               {t.path.length ? (
@@ -691,7 +709,9 @@ function TripTable({ trips: all, currency, onShow, vin }: { trips: Trip[]; curre
                     {fmt(t.kwhPer100)} <span className="text-xs text-ink-3">kWh/100km</span>
                   </td>
                   <td className={`${TD} text-right`}>{speed(t)}</td>
-                  <td className={`${TD} text-right`}>{money(t.cost, currency)}</td>
+                  <td className={`${TD} text-right`}>
+                    <TripCost trip={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+                  </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
                     {t.path.length ? (
                       <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline pointer-coarse:py-2">
@@ -878,4 +898,98 @@ function startTitle(t: Trip): string | undefined {
   if (t.startAfter === undefined) return undefined;
   const hm = (ms: number) => new Date(ms).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
   return `Partiu entre as ${hm(t.startAfter)} e as ${hm(t.end)}: a hora de partida mostrada é uma estimativa.`;
+}
+
+/** Price shown with the decimal comma, without currency: what the person types back. */
+function priceText(v: number): string {
+  return v.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+/**
+ * A trip's cost, with the price it used: the trip's own (set here) or the default from Definições. A click opens
+ * a small editor to set, change or clear the trip's price. 0 is a real price (free charging); empty means default.
+ */
+function TripCost({ trip, currency, vin, onSaved }: { trip: Trip; currency: string; vin: string; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const unit = `${money(trip.priceKwh, currency)}/kWh`;
+  if (!trip.key) return <span>{money(trip.cost, currency)}</span>;
+
+  const save = (price: string | null) => {
+    setBusy(true);
+    setError(null);
+    fetch(`/api/history/${encodeURIComponent(vin)}/trip-price`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: trip.key, price }),
+    })
+      .then((r) => r.json())
+      .then((j: { error?: string }) => {
+        if (j.error) throw new Error(j.error);
+        setEditing(false);
+        onSaved();
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setValue(trip.ownPrice && trip.priceKwh !== null ? priceText(trip.priceKwh) : "");
+          setError(null);
+          setEditing(true);
+        }}
+        className="inline-flex flex-col items-end text-right hover:underline pointer-coarse:py-1"
+        title="Mudar o preço do kWh desta viagem"
+      >
+        <span className="font-medium text-ink">{money(trip.cost, currency)}</span>
+        <span className="text-[11px] text-ink-3">
+          {trip.priceKwh === null ? "sem preço · definir" : trip.ownPrice ? `${unit} · desta viagem` : `${unit} · padrão`}
+        </span>
+      </button>
+    );
+  }
+  return (
+    <form
+      className="inline-flex flex-col items-end gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(value);
+      }}
+    >
+      <label className="flex items-center gap-1 text-xs text-ink-2">
+        <span className="sr-only">Preço do kWh desta viagem</span>
+        <input
+          autoFocus
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => setValue(cleanNumber(e.target.value, 4))}
+          placeholder={trip.priceKwh !== null && !trip.ownPrice ? priceText(trip.priceKwh) : "0,15"}
+          className="w-20 rounded-md border border-line bg-surface-1 px-2 py-1 text-right text-sm text-ink pointer-coarse:py-2"
+          aria-invalid={error ? true : undefined}
+        />
+        <span>{currency === "EUR" ? "€" : currency}/kWh</span>
+      </label>
+      <div className="flex items-center gap-2 text-xs">
+        <button type="submit" disabled={busy} className="font-semibold text-accent hover:underline disabled:opacity-50 pointer-coarse:py-2">
+          Guardar
+        </button>
+        {trip.ownPrice ? (
+          <button type="button" disabled={busy} onClick={() => save(null)} className="text-ink-2 hover:underline disabled:opacity-50 pointer-coarse:py-2">
+            Usar o padrão
+          </button>
+        ) : null}
+        <button type="button" disabled={busy} onClick={() => setEditing(false)} className="text-ink-3 hover:underline pointer-coarse:py-2">
+          Cancelar
+        </button>
+      </div>
+      {error ? <span className="max-w-48 text-[11px] text-critical">{error}</span> : null}
+    </form>
+  );
 }

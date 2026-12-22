@@ -51,6 +51,12 @@ export interface Trip {
   from: { lat: number; lon: number } | null;
   to: { lat: number; lon: number } | null;
   /** The position was taken from an earlier (from) or later (to) parked reading, with the same odometer. */
+  /** Odometer where the trip ended: the key a trip's own price is saved under (survives re-estimated times). */
+  endOdoKm: number | null;
+  key: string | null;
+  /** Price per kWh used for `cost`: the trip's own when ownPrice, otherwise the one in Definições. */
+  priceKwh: number | null;
+  ownPrice: boolean;
   /** Set when no reading covered the departure: the car left some time after this parked reading. */
   startAfter?: number;
   fromApprox?: boolean;
@@ -88,7 +94,17 @@ export interface HistoryReport {
   trips: Trip[];
   days: PeriodStats[];
   months: PeriodStats[];
-  totals: { km: number; kwhUsed: number; kwhCharged: number; kwhPer100: number | null; cost: number | null; charges: number; trips: number };
+  /** cost = sum of the trips' costs (energy used × each trip's price); costPer100 = that cost per 100 km of the trips that have one. */
+  totals: {
+    km: number;
+    kwhUsed: number;
+    kwhCharged: number;
+    kwhPer100: number | null;
+    cost: number | null;
+    costPer100: number | null;
+    charges: number;
+    trips: number;
+  };
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
   /** SoC readings for the chart: the chosen period, or the last 14 days for "all". */
   socSeries: { t: number; soc: number }[];

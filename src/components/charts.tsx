@@ -66,7 +66,7 @@ function useWidth(fallback: number) {
 
 export type DailyMetric = "km" | "kwhUsed";
 
-export function DailyChart({ days, keys, metric }: { days: PeriodStats[]; keys: string[]; metric: DailyMetric }) {
+export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats[]; keys: string[]; metric: DailyMetric; currency: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(720);
   const byKey = new Map(days.map((d) => [d.key, d]));
@@ -153,6 +153,10 @@ export function DailyChart({ days, keys, metric }: { days: PeriodStats[]; keys: 
           <TipRow label="Energia gasta" value={fmt(h.d?.kwhUsed ?? 0, "kWh")} strong={metric === "kwhUsed"} />
           {h.d?.kwhCharged ? <TipRow label="Carregado" value={fmt(h.d.kwhCharged, "kWh")} /> : null}
           {h.d?.trips ? <TipRow label="Viagens" value={String(h.d.trips)} /> : null}
+          {/* The day's trips, each at its own price or the default; left out when no price is known. */}
+          {h.d?.cost != null ? (
+            <TipRow label="Custo" value={new Intl.NumberFormat("pt-PT", { style: "currency", currency }).format(h.d.cost)} />
+          ) : null}
         </Tooltip>
       ) : null}
     </div>

@@ -86,11 +86,12 @@ A BYD não guarda cargas nem viagens. O painel constrói esse histórico a parti
 
 - **Faixa de estado**: se a recolha está a gravar, o estado das notificações da BYD e a última consulta.
 - **Período** (no topo): **Tudo**, **Mês** ou **Semana** (segunda a domingo), com setas para o período anterior e o seguinte e uma lista dos períodos que têm viagens ou cargas. Aplica-se a toda a página: totais, gráficos, tabelas e mapa. Cada mudança pede ao servidor só esse período; nunca contacta a BYD.
-- **Totais**: distância, energia gasta, consumo médio, energia carregada, custo das cargas e custo por 100 km.
+- **Totais**: distância, energia gasta, consumo médio, energia carregada, custo das viagens e custo por 100 km.
 - **Por dia** (em km ou kWh): últimos 30 dias em **Tudo**, ou todos os dias do mês ou da semana escolhidos. Ao lado, o resumo **por mês** (Tudo), **por semana** (Mês) ou **por dia** (Semana).
 - **Nível da bateria**: últimos 14 dias em **Tudo**, ou o período escolhido.
 - **Cargas**: horário, percentagem, energia, potência, AC ou DC, custo e local.
 - **Mapa das viagens**: partida, pontos GPS pelo caminho e chegada da viagem escolhida. Uma partida ou chegada com ≈ veio de uma leitura vizinha com o mesmo conta-quilómetros (o carro não andou entre as duas). Entre dois pontos o traço é uma linha reta, não a estrada percorrida. Os detalhes de cada viagem mostram a Origem e o Destino.
+- **Preço por viagem**: na coluna Custo de cada viagem, toca no valor para pôr o preço do kWh dessa viagem (aceita vírgula; 0 para carregamento grátis). Por baixo do custo vês "desta viagem" ou "padrão". **Usar o padrão** apaga o preço próprio e volta ao de Definições.
 - **Velocidade média**: "sem leituras em andamento" quando a viagem aconteceu toda entre duas consultas, porque a hora real de partida não é conhecida.
 - **Viagens**: as do período escolhido, 25 por página. Cada linha abre as leituras dessa viagem com a resposta em bruto da BYD.
 

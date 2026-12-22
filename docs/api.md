@@ -22,6 +22,7 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 | `GET /api/events/[vin]` | Eventos guardados | Não |
 | `GET /api/history/[vin]` | Relatório do histórico | Só para a lista de carros |
 | `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
+| `PUT /api/history/[vin]/trip-price` | Preço do kWh de uma viagem | Não |
 | `GET`, `POST /api/people` | Pessoas com acesso, só para o dono | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
 
@@ -104,6 +105,14 @@ As viagens e cargas são detetadas em todas as leituras guardadas e depois filtr
 Leituras do intervalo com a resposta original da BYD, mais a última antes da partida. O intervalo não pode passar de 7 dias.
 
 Leituras antigas, gravadas sem a resposta, vão buscá-la ao registo de eventos quando há um com menos de dois minutos de diferença. `fromLog` indica quantas.
+
+### `PUT /api/history/[vin]/trip-price`
+
+```json
+{ "key": "odo:1014", "price": "0,15" }
+```
+
+Guarda o preço por kWh de uma viagem. `key` é o `key` da viagem no relatório: o conta-quilómetros onde ela acabou, que não muda quando as horas da viagem são recalculadas. `price` aceita número ou texto com vírgula ou ponto, de 0 a 100. `0` é um preço (carregamento grátis); `null` ou `""` apaga-o e a viagem volta ao preço de Definições. Fica em `data/users/<id>/history/<VIN>.trip-prices.json`.
 
 ## Pessoas
 

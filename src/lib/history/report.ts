@@ -15,6 +15,7 @@ import {
   type ParkedCheck,
 } from "./analytics";
 import { allEvents } from "@/lib/live/bus";
+import { readTripPrices, tripKey } from "./trip-prices";
 import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
@@ -49,7 +50,15 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
     .filter((e) => e.event !== "remoteControl")
     .map((e) => parkedCheckFrom(e.raw, e.at))
     .filter((c): c is ParkedCheck => c !== null);
-  const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price), snaps, checks);
+  // A price set on a trip wins over the one in Definições, which is only the fallback. 0 (free charging) is a price.
+  const own = readTripPrices(uid, vin);
+  const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price), snaps, checks).map((t) => {
+    const key = tripKey(t.endOdoKm);
+    const mine = key !== null && key in own ? own[key] : null;
+    const p = mine ?? price;
+    const cost = p === null || t.kwh === null ? null : Math.round(t.kwh * p * 100) / 100;
+    return { ...t, key, priceKwh: p, ownPrice: mine !== null, cost };
+  });
   const day = (t: number) => dayKey(t, timeZone);
   const period = parsePeriod(periodId);
   const charges = allCharges.filter((c) => inPeriod(day(c.start), period));
@@ -62,17 +71,20 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
   };
   const today = day(Date.now());
   const chartDays = period.from && period.to ? dayRange(period.from, period.to) : dayRange(addDays(today, -29), today);
-  const days = aggregateBy(trips, charges, day, price).filter((d) => chartDays.includes(d.key));
-  const months = aggregateBy(allTrips, allCharges, (t) => day(t).slice(0, 7), price);
+  const days = aggregateBy(trips, charges, day).filter((d) => chartDays.includes(d.key));
+  const months = aggregateBy(allTrips, allCharges, (t) => day(t).slice(0, 7));
   const breakdown =
     period.kind === "all"
       ? { kind: "month" as const, rows: months }
       : period.kind === "month"
-        ? { kind: "week" as const, rows: aggregateBy(trips, charges, (t) => weekStart(day(t)), price) }
-        : { kind: "day" as const, rows: aggregateBy(trips, charges, day, price) };
+        ? { kind: "week" as const, rows: aggregateBy(trips, charges, (t) => weekStart(day(t))) }
+        : { kind: "day" as const, rows: aggregateBy(trips, charges, day) };
   const km = trips.reduce((s, t) => s + t.km, 0);
   const kwhUsed = trips.reduce((s, t) => s + (t.kwh ?? 0), 0);
   const kwhCharged = charges.reduce((s, c) => s + c.kwh, 0);
+  const priced = trips.filter((t) => t.cost !== null);
+  const cost = priced.length ? Math.round(priced.reduce((s, t) => s + (t.cost as number), 0) * 100) / 100 : null;
+  const pricedKm = priced.reduce((s, t) => s + t.km, 0);
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const recent = addDays(today, -13);
   const socIn = (t: number) => (period.kind === "all" ? day(t) >= recent : inPeriod(day(t), period));
@@ -95,7 +107,8 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
       kwhUsed: r1(kwhUsed),
       kwhCharged: r1(kwhCharged),
       kwhPer100: km >= 5 ? r1((kwhUsed / km) * 100) : null,
-      cost: price === null ? null : Math.round(kwhCharged * price * 100) / 100,
+      cost,
+      costPer100: cost !== null && pricedKm >= 5 ? Math.round((cost / pricedKm) * 100 * 100) / 100 : null,
       charges: charges.length,
       trips: trips.length,
     },

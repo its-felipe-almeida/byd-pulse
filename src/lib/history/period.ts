@@ -76,7 +76,6 @@ export function aggregateBy(
   trips: Trip[],
   charges: ChargeSession[],
   keyOf: (t: number) => string,
-  price: number | null,
 ): PeriodStats[] {
   const map = new Map<string, PeriodStats>();
   const get = (t: number) => {
@@ -90,6 +89,8 @@ export function aggregateBy(
     p.km += t.km;
     p.kwhUsed += t.kwh ?? 0;
     p.trips++;
+    // Cost is what the trips cost: energy used × each trip's price (its own, or the default).
+    if (t.cost !== null) p.cost = (p.cost ?? 0) + t.cost;
   }
   for (const c of charges) {
     const p = get(c.start);
@@ -103,7 +104,7 @@ export function aggregateBy(
       kwhUsed: round(p.kwhUsed, 1),
       kwhCharged: round(p.kwhCharged, 1),
       kwhPer100: p.km >= 5 ? round((p.kwhUsed / p.km) * 100, 1) : null,
-      cost: price === null ? null : round(p.kwhCharged * price, 2),
+      cost: p.cost === null ? null : round(p.cost, 2),
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }

@@ -38,6 +38,7 @@ Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em d
 | `data/users/<id>/byd-login-block.json` | Pausa ativa depois de um login recusado | Perde-se a pausa: risco de agravar o erro 1033 |
 | `data/users/<id>/vehicles.json` | Última lista de carros | É criado de novo |
 | `data/users/<id>/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
+| `data/users/<id>/history/<VIN>.trip-prices.json` | Preços do kWh escolhidos viagem a viagem | As viagens voltam ao preço de Definições |
 | `data/users/<id>/history/events.jsonl` | Registo de eventos | Perde-se o registo |
 | `data/backups/` | Cópia feita ao passar para várias pessoas | Perde-se a cópia |
 | `data/bangcle_tables.bin` | Tabelas da cifra. **Faz parte do código** | O painel deixa de falar com a BYD |

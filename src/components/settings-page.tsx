@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { cleanNumber, decimalsOf } from "./number-input";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
 import { timeAgo } from "@/lib/format";
 import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
@@ -245,16 +246,13 @@ function Field({
       <div className="relative w-full sm:w-64">
         <input
           id={id}
-          type={def.kind === "number" ? "number" : def.key === "BYD_USERNAME" ? "email" : "text"}
-          inputMode={def.kind === "number" ? "decimal" : undefined}
-          min={def.min}
-          max={def.max}
-          step={def.step}
-          value={value}
+          type={def.key === "BYD_USERNAME" ? "email" : "text"}
+          inputMode={def.kind === "number" ? (decimalsOf(def.step) > 0 ? "decimal" : "numeric") : undefined}
+          value={def.kind === "number" ? cleanNumber(value, decimalsOf(def.step)) : value}
           disabled={disabled}
           placeholder={def.placeholder}
           autoComplete={def.key === "BYD_USERNAME" ? "username" : "off"}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(def.kind === "number" ? cleanNumber(e.target.value, decimalsOf(def.step)) : e.target.value)}
           className={`${INPUT} ${def.unit ? "pr-14" : ""}`}
         />
         {def.unit ? <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-ink-3">{def.unit}</span> : null}
