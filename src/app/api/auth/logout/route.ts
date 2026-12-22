@@ -1,25 +1,28 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, revokeSession, rotateSessionKey } from "@/lib/auth/session";
-import { forgetAccountData } from "@/lib/byd/service";
+import { SESSION_COOKIE, currentUser, revokeSession } from "@/lib/auth/session";
+import { forgetAccountData, signedOut } from "@/lib/byd/service";
 import { readJson } from "@/lib/security/request";
 import { applySettings } from "@/lib/settings/apply";
+import { endSessions } from "@/lib/users/registry";
 
 /**
- * End the session (proxy.ts already checked it). With { everywhere: true }
- * every device is signed out; with { forget: true } the BYD account saved by
- * the login page is deleted from this computer too.
+ * End the session. With { everywhere: true } this person is signed out on every
+ * device; with { forget: true } their BYD account is deleted from this computer
+ * too. Nobody else is affected, and they can sign in again later.
  */
 export async function POST(req: Request) {
+  const user = await currentUser();
+  if (!user) return signedOut();
   const body = await readJson(req);
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (body?.forget === true) {
     // An empty value also hides an account left in .env.local, which null would bring back.
     const none = (...keys: string[]) => (keys.some((k) => process.env[k]) ? "" : null);
-    await applySettings({ BYD_USERNAME: none("BYD_USERNAME"), BYD_PASSWORD: none("BYD_PASSWORD", "BYD_PASSWORD_BASE64") });
-    forgetAccountData();
+    await applySettings(user.id, { BYD_USERNAME: none("BYD_USERNAME"), BYD_PASSWORD: none("BYD_PASSWORD", "BYD_PASSWORD_BASE64") });
+    forgetAccountData(user.id);
   }
-  if (body?.everywhere === true || body?.forget === true) rotateSessionKey();
+  if (body?.everywhere === true || body?.forget === true) endSessions(user.id);
   else if (token) revokeSession(token);
   jar.delete(SESSION_COOKIE);
   return Response.json({ ok: true });

@@ -28,41 +28,58 @@ Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em d
 
 | Ficheiro | Conteúdo | Se for apagado |
 |---|---|---|
-| `data/settings.json` | Definições e **credenciais da BYD** | É preciso entrar de novo e refazer as definições |
+| `data/users.json` | Quem usa o painel e quem está autorizado | O painel recusa-se a abrir, para ninguém entrar como dono. Repõe-no de uma cópia |
+| `data/users/<id>/settings.json` | Definições e credenciais da BYD de uma pessoa, com a palavra-passe cifrada | Essa pessoa tem de entrar de novo e refazer as definições |
+| `~/.byd-pulse/secret.key` | Chave que abre as palavras-passe. **Fora da pasta do projeto** | Todos têm de escrever a palavra-passe de novo. O histórico mantém-se |
 | `data/session.key` | Chave que assina as sessões do painel | Todas as sessões terminam depois de reiniciar |
 | `data/revoked-sessions.json` | Sessões terminadas com **Sair**, para uma cópia do cookie não voltar a servir | Essas sessões voltam a ser válidas até à data de validade |
 | `data/https/` | Certificado e chaves do HTTPS | São criados de novo e o telemóvel tem de instalar o certificado outra vez |
-| `data/byd-session.json` | Sessão BYD, válida até 12 horas | O próximo acesso faz um login novo |
-| `data/byd-login-block.json` | Pausa ativa depois de um login recusado | Perde-se a pausa: risco de agravar o erro 1033 |
-| `data/vehicles.json` | Última lista de carros | É criado de novo |
-| `data/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
-| `data/history/events.jsonl` | Registo de eventos | Perde-se o registo |
+| `data/users/<id>/byd-session` | Sessão BYD, cifrada, válida até 12 horas | O próximo acesso faz um login novo |
+| `data/users/<id>/byd-login-block.json` | Pausa ativa depois de um login recusado | Perde-se a pausa: risco de agravar o erro 1033 |
+| `data/users/<id>/vehicles.json` | Última lista de carros | É criado de novo |
+| `data/users/<id>/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
+| `data/users/<id>/history/events.jsonl` | Registo de eventos | Perde-se o registo |
+| `data/backups/` | Cópia feita ao passar para várias pessoas | Perde-se a cópia |
 | `data/bangcle_tables.bin` | Tabelas da cifra. **Faz parte do código** | O painel deixa de falar com a BYD |
 
 Todos são ignorados pelo git, exceto `bangcle_tables.bin` e `PYBYD_LICENSE`. Ao arrancar, o servidor garante que a pasta `data/` e o `.env.local` só podem ser lidos pelo utilizador que o corre.
 
 O registo de eventos é cortado quando passa de 20 MB, ficando os 20 000 mais recentes. O ficheiro de leituras não tem limite e cresce com o uso, porque guarda também a resposta completa da BYD.
 
+### Passar da versão de um só utilizador
+
+Acontece sozinho no primeiro arranque desta versão:
+
+1. Os ficheiros antigos são copiados para `data/backups/before-multi-user-<data>/` e a cópia é verificada.
+2. O histórico, as definições e a sessão BYD passam para a conta que estava guardada, que fica dona do painel. Não há login novo na BYD, mas tens de entrar uma vez no painel.
+3. Os ficheiros antigos ficam onde estavam, por isso a versão anterior continua a funcionar. Se a usares, as leituras que ela gravar são juntas no arranque seguinte desta versão. O que esta versão gravar não passa para a antiga.
+
+Se for interrompido, recomeça ou termina no arranque seguinte. Se trocares o código com `npm run dev` a correr, o painel pede para reiniciares o servidor antes de mexer nos dados.
+
+Quando já não precisares de voltar atrás, usa **Apagar ficheiros antigos** em Definições → Pessoas. Apaga-os e retira a palavra-passe em texto simples também da cópia de segurança. O histórico fica nos dois sítios.
+
 ### Cópia de segurança
 
-Copia `data/history/` e, se quiseres manter as definições, `data/settings.json`. Guarda a cópia num sítio protegido: contém os teus trajetos e a palavra-passe da BYD em texto simples.
+Copia a pasta `data/` inteira. Guarda a cópia num sítio protegido: contém os trajetos de todas as pessoas. As palavras-passe vão cifradas e não se abrem sem `~/.byd-pulse/secret.key`. Guarda a chave noutro sítio, ou não a guardes: sem ela, cada pessoa só tem de escrever a palavra-passe de novo.
 
-Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` e só depois arranca o novo. Não deixes os dois a correr com a mesma conta.
+Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` (e a chave, para ninguém ter de entrar de novo na BYD) e só depois arranca o novo. Não deixes os dois a correr com a mesma conta.
 
 ## Segurança e privacidade
 
 - Todas as páginas e rotas exigem sessão, verificada em [`src/proxy.ts`](../src/proxy.ts). Só ficam públicos o login, o manifesto e os ícones.
 - O cookie contém uma data de validade e uma assinatura. Não contém credenciais. **Sair** invalida-o no servidor e fecha as ligações em tempo real em menos de 20 segundos.
-- Depois de guardada uma conta, só essa entra. Para mudar, usa **Esquecer conta neste computador**, em Definições. O histórico de um carro só abre para a conta que o tem.
-- Mudar a palavra-passe ou a conta termina todas as sessões abertas.
-- A palavra-passe guardada é comparada neste computador. A BYD só é consultada para uma conta nova ou uma palavra-passe diferente, no máximo 5 vezes falhadas por hora, para ninguém provocar um bloqueio da conta.
+- A primeira conta a entrar fica dona. Depois só entram as pessoas que o dono autorizou, cada uma com a sua conta BYD. Um desconhecido com uma conta BYD válida é recusado sem a BYD ser consultada.
+- Cada pessoa só chega ao seu carro, histórico, eventos e definições. O dono vê no painel os e-mails e se a recolha está a correr, mais nada.
+- **Quem administra o computador consegue abrir os ficheiros de todos**, incluindo os trajetos, e o servidor consegue decifrar as palavras-passe. Quem entra tem de confiar em quem o gere.
+- Mudar a palavra-passe termina todas as sessões abertas dessa pessoa, e só dela.
+- A palavra-passe guardada é comparada neste computador. A BYD só é consultada para uma conta nova ou uma palavra-passe diferente, no máximo 5 vezes falhadas por hora e por e-mail, e 12 no total, para ninguém provocar um bloqueio da conta.
 - O login aceita no máximo 8 tentativas falhadas por endereço, e 40 no total, em cada 10 minutos.
 - Pedidos feitos por outros sites são recusados em todas as rotas, e o painel só responde a endereços locais. Para usar um domínio próprio, define `BYD_ALLOWED_HOSTS`.
 - Os cabeçalhos de segurança (CSP e outros) estão em [`next.config.ts`](../next.config.ts). Limitam de onde a página carrega conteúdo e para onde pode enviar dados.
 - As ligações à BYD usam sempre HTTPS e MQTT sobre TLS, com verificação do certificado.
 - `npm run secure` cifra a ligação na rede local. `npm run dev` e `npm start`, sozinhos, usam HTTP simples: junta `-- -H 127.0.0.1` para os limitar a este computador.
 - Não exponhas o painel diretamente à internet. Para acesso de fora, usa uma VPN.
-- A palavra-passe da BYD é guardada em texto simples em `data/settings.json`, porque o servidor precisa dela para entrar sozinho. Mantém o disco cifrado (FileVault, no Mac).
+- As palavras-passe e as sessões da BYD são guardadas cifradas (AES-256-GCM), com a chave fora da pasta do projeto. Isto protege uma cópia da pasta: um zip, uma cópia de segurança, uma sincronização na nuvem. **Não protege** de quem já entrou neste utilizador do computador, porque o servidor precisa de as abrir sozinho. O histórico não é cifrado. Mantém o disco cifrado (FileVault, no Mac).
 
 **Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.
 
@@ -86,7 +103,7 @@ A app oficial pode continuar a funcionar durante este período, porque reutiliza
 
 ### «Recolha em pausa»
 
-A BYD recusou o último login e não há sessão guardada. A recolha espera para não piorar a situação. Depois da pausa, abre o painel ou carrega em **Atualizar**.
+A BYD recusou o último login e não há sessão guardada. A recolha espera para não piorar a situação. Com várias pessoas, um 1033 de uma segura também os logins em segundo plano das outras até ao fim da pausa. Depois da pausa, abre o painel ou carrega em **Atualizar**.
 
 ### O carro não responde
 

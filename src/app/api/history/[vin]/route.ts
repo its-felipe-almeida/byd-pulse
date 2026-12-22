@@ -6,7 +6,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
   try {
-    return Response.json(await buildReport(car.vin, request.nextUrl.searchParams.get("period")));
+    return Response.json(await buildReport(car.uid, car.vin, request.nextUrl.searchParams.get("period")));
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }

@@ -12,9 +12,10 @@
  * pyBYD client (https://github.com/jkaberg/pyBYD).
  */
 import "server-only";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { PRIVATE_DIR } from "@/lib/security/files";
+import { existsSync, readFileSync } from "node:fs";
+import { writePrivate } from "@/lib/security/files";
+import { seal, unseal } from "@/lib/security/secret";
+import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import { decodeEnvelope, encodeEnvelope } from "./bangcle";
 import type { BydConfig } from "./config";
 import {
@@ -68,61 +69,101 @@ interface Session {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * The BYD session is kept on disk (data/byd-session.json, mode 600), so a
- * server restart reuses it instead of logging in again. BYD throttles logins
- * (code 1033 "Rede ocupada"), so after a failed login no new attempt is made
- * for a while: 5 min, then 15, 30 and at most 60 min.
+ * Each person's BYD session is kept on disk (data/users/<id>/byd-session,
+ * encrypted), so a server restart reuses it instead of logging in again. BYD
+ * throttles logins (code 1033 "Rede ocupada"), so after a failed login no new
+ * attempt is made for a while: 5 min, then 15, 30 and at most 60 min.
  */
-const SESSION_FILE = path.join(process.cwd(), "data", "byd-session.json");
-const BLOCK_FILE = path.join(process.cwd(), "data", "byd-login-block.json");
 const BACKOFF_MIN = [5, 15, 30, 60];
 
 type LoginBlock = { until: number; failures: number; error: BydApiError; key: string };
-const gLogin = globalThis as unknown as { bydLoginBlock?: LoginBlock; bydLoginBlockLoaded?: boolean };
+const gLogin = globalThis as unknown as {
+  /** Failed logins of accounts that are not users yet, by credentials. Memory only. */
+  bydGuestBlocks?: Map<string, LoginBlock>;
+  /** Until when BYD is assumed to be refusing logins from this address (1033 for anybody here). */
+  byd1033Until?: number;
+  bydLoginQueue?: Promise<unknown>;
+};
+const guestBlocks = (gLogin.bydGuestBlocks ??= new Map());
+const blockFile = (uid: UserId) => userFile(uid, "byd-login-block.json");
+const ownBlock = (uid: UserId) => userState<{ loaded: boolean; block?: LoginBlock }>(uid, "login-block", () => ({ loaded: false }));
+
+function note1033(block: LoginBlock): void {
+  if (block.error.code === "1033") gLogin.byd1033Until = Math.max(gLogin.byd1033Until ?? 0, block.until);
+}
 
 /** The block survives a server restart, so a restart never fires a login BYD would refuse. */
-function currentBlock(): LoginBlock | undefined {
-  if (!gLogin.bydLoginBlockLoaded) {
-    gLogin.bydLoginBlockLoaded = true;
+function currentBlock(c: BydConfig): LoginBlock | undefined {
+  if (!c.userId) return guestBlocks.get(credentialsKey(c));
+  const own = ownBlock(c.userId);
+  if (!own.loaded) {
+    own.loaded = true;
     try {
-      if (existsSync(BLOCK_FILE)) {
-        const b = JSON.parse(readFileSync(/*turbopackIgnore: true*/ BLOCK_FILE, "utf8")) as {
+      const file = blockFile(c.userId);
+      if (existsSync(/*turbopackIgnore: true*/ file)) {
+        const b = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as {
           until: number; failures: number; key: string; message: string; code: string; endpoint: string;
         };
         // A 1033 block is kept after its pause too: only a person retries it.
         if (b.until > Date.now() || b.code === "1033") {
-          gLogin.bydLoginBlock = { until: b.until, failures: b.failures, key: b.key, error: new BydApiError(b.message, b.code, b.endpoint) };
+          own.block = { until: b.until, failures: b.failures, key: b.key, error: new BydApiError(b.message, b.code, b.endpoint) };
+          note1033(own.block);
         }
       }
     } catch {
       // Unreadable: no block.
     }
   }
-  return gLogin.bydLoginBlock;
+  return own.block;
 }
 
-function setBlock(block: LoginBlock | undefined): void {
-  gLogin.bydLoginBlock = block;
-  gLogin.bydLoginBlockLoaded = true;
+function setBlock(c: BydConfig, block: LoginBlock | undefined): void {
+  if (block) note1033(block);
+  if (!c.userId) {
+    for (const [k, b] of guestBlocks) if (b.until < Date.now() - 24 * 3600_000) guestBlocks.delete(k);
+    if (block) guestBlocks.set(block.key, block);
+    else guestBlocks.delete(credentialsKey(c));
+    return;
+  }
+  const own = ownBlock(c.userId);
+  own.block = block;
+  own.loaded = true;
   try {
-    mkdirSync(path.dirname(BLOCK_FILE), PRIVATE_DIR);
+    prepareUserDir(c.userId);
     const data = block
       ? { until: block.until, failures: block.failures, key: block.key, message: block.error.message, code: block.error.code, endpoint: block.error.endpoint }
       : {};
-    writeFileSync(BLOCK_FILE, JSON.stringify(data), { mode: 0o600 });
+    writePrivate(blockFile(c.userId), JSON.stringify(data));
   } catch {
     // Not fatal: the block still lives in memory.
   }
+}
+
+/** Logins of different people go one at a time, a few seconds apart: BYD sees them all coming from this address. */
+const LOGIN_GAP_MS = 5_000;
+function inLoginQueue<T>(fn: () => Promise<T>): Promise<T> {
+  const run = (gLogin.bydLoginQueue ?? Promise.resolve()).then(fn);
+  gLogin.bydLoginQueue = run.then(
+    () => sleep(LOGIN_GAP_MS),
+    () => sleep(LOGIN_GAP_MS),
+  );
+  return run;
 }
 
 function accountKey(c: BydConfig): string {
   return md5Hex(`${c.username.toLowerCase()}|${c.baseUrl}|${c.identifierType}`);
 }
 
+const sessionFile = (uid: UserId) => userFile(uid, "byd-session");
+
 function loadSession(c: BydConfig): Session | null {
+  if (!c.userId) return null;
   try {
-    if (!existsSync(SESSION_FILE)) return null;
-    const saved = JSON.parse(readFileSync(/*turbopackIgnore: true*/ SESSION_FILE, "utf8")) as { account?: string; session?: Session };
+    const file = sessionFile(c.userId);
+    if (!existsSync(/*turbopackIgnore: true*/ file)) return null;
+    const plain = unseal(readFileSync(/*turbopackIgnore: true*/ file, "utf8"), `${c.userId}:session`);
+    if (plain === null) return null;
+    const saved = JSON.parse(plain) as { account?: string; session?: Session };
     // Keyed by e-mail AND password: a wrong password never reuses the saved session.
     if (saved.account !== credentialsKey(c) || !saved.session) return null;
     return Date.now() - saved.session.createdAt < SESSION_TTL_MS ? saved.session : null;
@@ -132,11 +173,10 @@ function loadSession(c: BydConfig): Session | null {
 }
 
 function saveSession(c: BydConfig, session: Session | null): void {
+  if (!c.userId) return;
   try {
-    mkdirSync(path.dirname(SESSION_FILE), PRIVATE_DIR);
-    const tmp = `${SESSION_FILE}.tmp`;
-    writeFileSync(tmp, JSON.stringify(session ? { account: credentialsKey(c), session } : {}), { mode: 0o600 });
-    renameSync(tmp, SESSION_FILE);
+    prepareUserDir(c.userId);
+    writePrivate(sessionFile(c.userId), seal(JSON.stringify(session ? { account: credentialsKey(c), session } : {}), `${c.userId}:session`));
   } catch {
     // Not fatal: the session still lives in memory.
   }
@@ -150,25 +190,23 @@ function credentialsKey(c: BydConfig): string {
   return md5Hex(`${accountKey(c)}|${md5Hex(c.password)}|v${LOGIN_FORMAT}`);
 }
 
-/** Forget a login block, e.g. after the account changed. */
-export function clearLoginBlock(): void {
-  setBlock(undefined);
-}
-
 /**
  * Whether the background (collector, MQTT) may log in by itself. After BYD
  * throttled the account (1033), it never does: the next login waits for a
  * person (opening the page, Atualizar or the login page), after the pause.
+ * A 1033 of anybody here also holds the background logins of the others until
+ * that pause ends, because BYD may be refusing this address.
  */
 export function autoLoginAllowed(c: BydConfig): boolean {
-  const b = currentBlock();
+  const b = currentBlock(c);
+  if (Date.now() < (gLogin.byd1033Until ?? 0)) return false;
   if (!b || b.key !== credentialsKey(c)) return true;
   return Date.now() >= b.until && b.error.code !== "1033";
 }
 
 /** When the next login may be tried, if logins are paused for these credentials. */
 export function loginBlockedUntil(c: BydConfig): number | null {
-  const b = currentBlock();
+  const b = currentBlock(c);
   return b && Date.now() < b.until && b.key === credentialsKey(c) ? b.until : null;
 }
 
@@ -332,38 +370,39 @@ export class BydClient {
     await this.ensureSession(false);
   }
 
-  /** Keep the session checkLogin() got, now that the account is saved: no second login. */
-  keepSession(): void {
-    if (this.session) saveSession(this.config, this.session);
+  /** Keep the session checkLogin() got, now that the account is saved for this person: no second login. */
+  keepSession(uid: UserId): void {
+    if (this.session) saveSession({ ...this.config, userId: uid }, this.session);
   }
 
   private async ensureSession(save = true): Promise<Session> {
     if (this.session && Date.now() - this.session.createdAt < SESSION_TTL_MS) return this.session;
     const saved = loadSession(this.config);
     if (saved) return (this.session = saved);
-    const block = currentBlock();
+    const block = currentBlock(this.config);
     if (block && Date.now() < block.until && block.key === credentialsKey(this.config)) {
       const at = new Date(block.until).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
       throw new BydApiError(`${block.error.message} (o painel só volta a tentar o login às ${at}, para não ser bloqueado pela BYD)`, block.error.code, block.error.endpoint);
     }
     if (!this.loginPromise) {
-      this.loginPromise = this.login()
+      this.loginPromise = inLoginQueue(() => this.login())
         .then((s) => {
-          if (gLogin.bydLoginBlock) setBlock(undefined);
+          gLogin.byd1033Until = undefined; // BYD is accepting logins
+          if (currentBlock(this.config)) setBlock(this.config, undefined);
           if (save) saveSession(this.config, s);
           return (this.session = s);
         })
         .catch((err: unknown) => {
           if (err instanceof BydApiError) {
             const key = credentialsKey(this.config);
-            const prevBlock = currentBlock();
+            const prevBlock = currentBlock(this.config);
             // A failed try with other credentials never lifts the pause of the saved account.
             const active = prevBlock && (Date.now() < prevBlock.until || prevBlock.error.code === "1033");
             if (!save && active && prevBlock.key !== key) throw err;
             const prev = prevBlock?.key === key ? prevBlock.failures : 0;
             const failures = prev + 1;
             const minutes = BACKOFF_MIN[Math.min(failures, BACKOFF_MIN.length) - 1];
-            setBlock({ until: Date.now() + minutes * 60_000, failures, error: err, key });
+            setBlock(this.config, { until: Date.now() + minutes * 60_000, failures, error: err, key });
           }
           throw err;
         })
@@ -487,12 +526,6 @@ export class BydClient {
       topic: `oversea/res/${session.userId}`,
       contentKey: session.contentKey,
     };
-  }
-
-  /** Drop the session so the next call logs in again (e.g. MQTT key went stale). */
-  resetSession(): void {
-    this.session = null;
-    saveSession(this.config, null);
   }
 
   // ------------------------------------------------------------------ data API

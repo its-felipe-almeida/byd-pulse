@@ -1,43 +1,67 @@
 import "server-only";
 import { BydClient } from "@/lib/byd/client";
 import { isDemoMode, loadConfig } from "@/lib/byd/config";
-import { errorMessage, forgetAccountData, listVehicles, resetByd } from "@/lib/byd/service";
+import { errorMessage, keepVehicles, listVehicles, resetByd } from "@/lib/byd/service";
+import type { Json } from "@/lib/byd/types";
 import { restartCollector } from "@/lib/history/collector";
 import { record } from "@/lib/live/bus";
+import { addUser, endSessions, getUser, type User, type UserId } from "@/lib/users/registry";
+import { adoptLegacyHistory } from "@/lib/users/upgrade";
 import { SETTINGS } from "./schema";
 import { flag, pageValues, replacePageValues, saveSettings, setting } from "./store";
 
+type Result = { ok: true; user: User } | { ok: false; error: string };
+
 /**
- * Save an account from the login page once BYD has accepted it. Until then the
- * saved account, its BYD session and the background collector are untouched, so
- * somebody guessing passwords cannot disturb them.
+ * Save an account from the login page once BYD has accepted it. Until then
+ * nothing is saved, so somebody guessing passwords cannot disturb the BYD
+ * session or the background collector of anybody.
  */
-export async function applyLogin(changes: Record<string, string | null>): Promise<{ ok: true; accountChanged: boolean } | { ok: false; error: string }> {
-  const demo = "BYD_DEMO" in changes ? false : flag("BYD_DEMO");
+export async function applyLogin(user: User | null, changes: Record<string, string | null>): Promise<Result> {
+  const uid = user?.id ?? null;
+  const demo = "BYD_DEMO" in changes ? false : flag(uid, "BYD_DEMO");
   const def = (key: string) => SETTINGS.find((s) => s.key === key);
-  const changed = Object.entries(changes).filter(([k, v]) => v !== null && v !== (setting(k) || def(k)?.fallback)).map(([k]) => k);
-  const relogin = changed.some((k) => def(k)?.relogin);
+  const changed = Object.entries(changes).filter(([k, v]) => v !== null && v !== (setting(uid, k) || def(k)?.fallback)).map(([k]) => k);
+  const relogin = !user || changed.some((k) => def(k)?.relogin);
   if (demo && relogin) {
     // Demo mode never talks to BYD, so it cannot vouch for a login.
     return { ok: false, error: "O modo de demonstração está ligado (BYD_DEMO no .env.local), por isso não é possível confirmar o login na BYD" };
   }
   let checked: BydClient | undefined;
+  let vehicles: Json[] | undefined;
   if (relogin) {
     try {
-      checked = new BydClient(loadConfig(changes));
+      checked = new BydClient(loadConfig(uid, changes));
       await checked.checkLogin();
+      // Somebody new only joins when BYD also shows their cars.
+      if (!user) vehicles = await checked.getVehicles();
     } catch (err) {
       return { ok: false, error: `A BYD não aceitou este login: ${errorMessage(err)}` };
     }
   }
-  const otherAccount = changed.includes("BYD_USERNAME");
-  if (otherAccount) forgetAccountData();
-  checked?.keepSession();
+  if (!user) {
+    let joined: User;
+    try {
+      joined = addUser(changes.BYD_USERNAME!);
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+    saveSettings(joined.id, changes);
+    checked!.keepSession(joined.id);
+    keepVehicles(joined.id, vehicles!);
+    adoptLegacyHistory(joined);
+    restartCollector(joined.id);
+    return { ok: true, user: joined };
+  }
+  checked?.keepSession(user.id);
   // Values that already apply are left alone, so signing in again never contacts BYD.
   const account = ["BYD_USERNAME", "BYD_PASSWORD"];
-  const res = await applySettings(Object.fromEntries(Object.entries(changes).filter(([k, v]) => v === null || changed.includes(k) || account.includes(k))));
+  const res = await applySettings(user.id, Object.fromEntries(Object.entries(changes).filter(([k, v]) => v === null || changed.includes(k) || account.includes(k))));
   if (!res.ok) return res;
-  return { ok: true, accountChanged: otherAccount || changed.includes("BYD_PASSWORD") };
+  // A new password ends the sessions opened with the old one.
+  if (changed.includes("BYD_PASSWORD")) endSessions(user.id);
+  const now = getUser(user.id);
+  return now ? { ok: true, user: now } : { ok: false, error: "O acesso deste e-mail mudou entretanto. Tenta de novo." };
 }
 
 /**
@@ -45,31 +69,32 @@ export async function applyLogin(changes: Record<string, string | null>): Promis
  * first; if BYD refuses, the old values are put back and nothing changes.
  */
 export async function applySettings(
+  uid: UserId,
   changes: Record<string, string | null>,
 ): Promise<{ ok: true; changed: string[]; relogin: boolean; vehicles?: number } | { ok: false; error: string }> {
-  const before = pageValues();
-  const changed = saveSettings(changes);
+  const before = pageValues(uid);
+  const changed = saveSettings(uid, changes);
   const defs = SETTINGS.filter((s) => changed.includes(s.key));
   const relogin = defs.some((d) => d.relogin);
   const restart = defs.some((d) => d.restart);
   let vehicles: number | undefined;
   if (relogin) {
-    resetByd();
-    if (!isDemoMode()) {
+    resetByd(uid);
+    if (!isDemoMode(uid)) {
       try {
-        vehicles = (await listVehicles(true)).vehicles.length;
+        vehicles = (await listVehicles(uid, true)).vehicles.length;
       } catch (err) {
-        replacePageValues(before);
-        resetByd();
+        replacePageValues(uid, before);
+        resetByd(uid);
         return { ok: false, error: `A BYD recusou o login: ${errorMessage(err)}` };
       }
     }
   }
-  if (restart) restartCollector();
+  if (restart) restartCollector(uid);
   if (changed.length) {
     const names = defs.filter((d) => d.kind !== "secret").map((d) => d.label);
     if (defs.some((d) => d.kind === "secret")) names.push("palavra-passe");
-    record({ vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names.join(", ")}` });
+    record(uid, { vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names.join(", ")}` });
   }
   return { ok: true, changed, relogin, vehicles };
 }

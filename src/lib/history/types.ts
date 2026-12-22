@@ -1,6 +1,6 @@
 import type { Json } from "@/lib/byd/types";
 
-/** One reading of the car, stored as a line of JSON in data/history/<vin>.jsonl. */
+/** One reading of the car, stored as a line of JSON in data/users/<id>/history/<vin>.jsonl. */
 export interface Snapshot {
   /** When the car took the reading (ms). */
   t: number;

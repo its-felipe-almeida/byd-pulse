@@ -1,28 +1,33 @@
 import "server-only";
+import { isDemoMode } from "@/lib/byd/config";
+import { getUser, userState, type UserId } from "@/lib/users/registry";
 import { record } from "./bus";
 
 /** Demo mode only: a fake BYD push every 25 s, so the live updates and the event log can be seen without a car. */
-const g = globalThis as unknown as { bydDemoLive?: Set<string> };
-
-export function startDemoEvents(vin: string): void {
-  const started = (g.bydDemoLive ??= new Set());
+export function startDemoEvents(uid: UserId, vin: string): void {
+  const started = userState(uid, "demo", () => new Set<string>());
   if (started.has(vin)) return;
   started.add(vin);
   let n = 0;
   let locked = true;
   let soc = 72;
-  record({ vin, source: "demo", event: "demo", summary: "Modo demonstração: eventos simulados a cada 25 segundos", patch: { realtime: { leftFrontDoorLock: 2, rightFrontDoorLock: 2, leftRearDoorLock: 2, rightRearDoorLock: 2, elecPercent: soc, tempInCar: 27 } } });
-  setInterval(() => {
+  record(uid, { vin, source: "demo", event: "demo", summary: "Modo demonstração: eventos simulados a cada 25 segundos", patch: { realtime: { leftFrontDoorLock: 2, rightFrontDoorLock: 2, leftRearDoorLock: 2, rightRearDoorLock: 2, elecPercent: soc, tempInCar: 27 } } });
+  const timer = setInterval(() => {
+    if (!getUser(uid) || !isDemoMode(uid)) {
+      clearInterval(timer);
+      started.delete(vin);
+      return;
+    }
     n++;
     if (n % 3 === 0) {
       soc = Math.min(100, soc + 1);
       const realtime = { elecPercent: soc, enduranceMileage: Math.round(soc * 4.1) };
-      record({ vin, source: "demo", event: "vehicleInfo", patch: { realtime }, raw: { event: "vehicleInfo", vin, data: { respondData: realtime } } });
+      record(uid, { vin, source: "demo", event: "vehicleInfo", patch: { realtime }, raw: { event: "vehicleInfo", vin, data: { respondData: realtime } } });
     } else {
       locked = !locked;
       const l = locked ? 2 : 1;
       const realtime = { leftFrontDoorLock: l, rightFrontDoorLock: l, leftRearDoorLock: l, rightRearDoorLock: l, tempInCar: 26 + (n % 3) };
-      record({
+      record(uid, {
         vin,
         source: "demo",
         event: "vehicleStatusPush",
@@ -30,5 +35,6 @@ export function startDemoEvents(vin: string): void {
         raw: { event: "vehicleStatusPush", vin, data: { respondData: { doorLockDto: realtime } } },
       });
     }
-  }, 25_000).unref?.();
+  }, 25_000);
+  timer.unref?.();
 }

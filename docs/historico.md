@@ -12,7 +12,7 @@ A BYD só informa o estado atual do carro. O painel guarda leituras ao longo do 
 
 ## Formato
 
-Uma linha JSON por leitura, em `data/history/<VIN>.jsonl`. Exemplo com valores fictícios:
+Uma linha JSON por leitura, em `data/users/<id>/history/<VIN>.jsonl`. Exemplo com valores fictícios:
 
 ```json
 {"t":1767225600000,"src":"poll","soc":72,"rangeKm":298,"odoKm":18342,"speed":0,"charging":false,"chargePowerKw":null,"lat":null,"lon":null,"gpsT":null,"raw":{"realtime":{}},"insideTemp":21}

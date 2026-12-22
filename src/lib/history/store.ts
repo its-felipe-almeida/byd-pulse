@@ -1,26 +1,23 @@
 import "server-only";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { num } from "@/lib/format";
-import { PRIVATE_DIR, PRIVATE_FILE } from "@/lib/security/files";
+import { PRIVATE_FILE } from "@/lib/security/files";
+import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
 import type { Snapshot } from "./types";
 
-const DIR = path.join(process.cwd(), "data", "history");
-
-function fileFor(vin: string): string {
-  return path.join(DIR, `${vin.replace(/[^A-Za-z0-9]/g, "")}.jsonl`);
+/** Readings are kept per person, also when two people share a car. */
+export function historyFile(uid: UserId, vin: string): string {
+  return userFile(uid, "history", `${vin.replace(/[^A-Za-z0-9]/g, "")}.jsonl`);
 }
 
-const g = globalThis as unknown as { bydHistory?: Map<string, Snapshot[]> };
-const memory = (g.bydHistory ??= new Map());
-
-export function readSnapshots(vin: string): Snapshot[] {
+export function readSnapshots(uid: UserId, vin: string): Snapshot[] {
+  const memory = userState(uid, "history", () => new Map<string, Snapshot[]>());
   const hit = memory.get(vin);
   if (hit) return hit;
-  const file = fileFor(vin);
+  const file = historyFile(uid, vin);
   const list: Snapshot[] = [];
-  if (existsSync(file)) {
+  if (existsSync(/*turbopackIgnore: true*/ file)) {
     for (const line of readFileSync(/*turbopackIgnore: true*/ file, "utf8").split("\n")) {
       if (!line.trim()) continue;
       try {
@@ -43,16 +40,16 @@ function sameState(a: Snapshot, b: Snapshot): boolean {
 
 const KEEPALIVE_MS = 60 * 60_000;
 
-export function appendSnapshot(vin: string, snap: Snapshot): boolean {
+export function appendSnapshot(uid: UserId, vin: string, snap: Snapshot): boolean {
   if (!snap.t || (snap.soc === null && snap.odoKm === null)) return false;
-  const list = readSnapshots(vin);
+  const list = readSnapshots(uid, vin);
   const last = list[list.length - 1];
   if (last) {
     if (snap.t <= last.t) return false; // same or older car reading
     if (sameState(last, snap) && snap.t - last.t < KEEPALIVE_MS && snap.lat == null) return false;
   }
-  mkdirSync(DIR, PRIVATE_DIR);
-  appendFileSync(/*turbopackIgnore: true*/ fileFor(vin), JSON.stringify(snap) + "\n", PRIVATE_FILE);
+  prepareUserDir(uid, "history");
+  appendFileSync(/*turbopackIgnore: true*/ historyFile(uid, vin), JSON.stringify(snap) + "\n", PRIVATE_FILE);
   const { raw: _raw, ...light } = snap;
   void _raw;
   list.push(light);
@@ -60,9 +57,9 @@ export function appendSnapshot(vin: string, snap: Snapshot): boolean {
 }
 
 /** Readings between two times, read from disk with BYD's raw replies. */
-export function readingsBetween(vin: string, from: number, to: number): Snapshot[] {
-  const file = fileFor(vin);
-  if (!existsSync(file)) return [];
+export function readingsBetween(uid: UserId, vin: string, from: number, to: number): Snapshot[] {
+  const file = historyFile(uid, vin);
+  if (!existsSync(/*turbopackIgnore: true*/ file)) return [];
   const out: Snapshot[] = [];
   for (const line of readFileSync(/*turbopackIgnore: true*/ file, "utf8").split("\n")) {
     if (!line.trim()) continue;
@@ -76,8 +73,8 @@ export function readingsBetween(vin: string, from: number, to: number): Snapshot
   return out.sort((a, b) => a.t - b.t);
 }
 
-export function lastSnapshot(vin: string): Snapshot | null {
-  const list = readSnapshots(vin);
+export function lastSnapshot(uid: UserId, vin: string): Snapshot | null {
+  const list = readSnapshots(uid, vin);
   return list[list.length - 1] ?? null;
 }
 

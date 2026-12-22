@@ -60,6 +60,12 @@ export const IconPin = (p: P) => (
     <circle cx="12" cy="9.5" r="2.5" />
   </Svg>
 );
+export const IconPeople = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.4-3.8 3-6 6.5-6s6.1 2.2 6.5 6M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2 .9 3.2 2.8 3.5 5.4" />
+  </Svg>
+);
 export const IconLock = (p: P) => (
   <Svg {...p}>
     <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />

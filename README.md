@@ -2,7 +2,7 @@
 
 Painel web, em português, para acompanhar um carro BYD. Lê a mesma nuvem que a app oficial da BYD e mostra a bateria, a autonomia, o carregamento, a localização, o estado do carro e um histórico de cargas e viagens que a própria BYD não guarda.
 
-É um projeto pessoal e não oficial, sem ligação à BYD. Corre no teu computador ou servidor, com a tua conta BYD.
+É um projeto pessoal e não oficial, sem ligação à BYD. Corre no teu computador ou servidor. Pode ser usado por várias pessoas, cada uma com a sua conta BYD e a ver só o seu carro.
 
 ## O que faz
 
@@ -11,7 +11,7 @@ Painel web, em português, para acompanhar um carro BYD. Lê a mesma nuvem que a
 | **Agora** | `/home` | Estado do carro neste momento: bateria, autonomia, localização, portas, pneus, climatização, alertas |
 | **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
 | **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
-| **Definições** | `/settings` | Sessão, estado do servidor, atualizações, bateria e custos |
+| **Definições** | `/settings` | Sessão, pessoas (só o dono), estado do servidor, atualizações, bateria e custos |
 | **Entrar** | `/login` | Login com a conta da app BYD |
 
 O painel só lê dados. Não tranca, não climatiza nem envia qualquer outro comando ao carro.
@@ -25,7 +25,9 @@ npm install
 npm run dev
 ```
 
-Abre <http://localhost:3000> e entra com o e-mail e a palavra-passe da app BYD. Não é preciso criar nenhum ficheiro de configuração.
+Abre <http://localhost:3000> e entra com o e-mail e a palavra-passe da app BYD. **A primeira conta a entrar fica dona do painel**, por isso entra antes de o abrires a outras pessoas. Não é preciso criar nenhum ficheiro de configuração.
+
+Para juntar alguém, autoriza o e-mail da conta BYD dessa pessoa em Definições → Pessoas. Vê [Várias pessoas](docs/utilizacao.md#várias-pessoas).
 
 Para uso diário e para abrir o painel no telemóvel com a ligação cifrada:
 
@@ -56,7 +58,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 
 - **Cada leitura completa acorda o carro.** Acontece ao abrir a página Agora (no máximo uma vez a cada 10 minutos por separador), ao carregar em Atualizar e na recolha em segundo plano. Leituras muito frequentes gastam bateria.
 - **A BYD pode recusar logins** com o erro 1033, «Rede ocupada». O painel guarda a sessão e faz pausas para não insistir. Vê [Limite de logins](docs/nuvem-byd.md#limite-de-logins-e-erro-1033).
-- **Os dados são pessoais.** A pasta `data/` contém a palavra-passe da BYD, a sessão e as posições GPS do carro. Os ficheiros pessoais estão fora do git e assim devem ficar.
+- **Os dados são pessoais.** A pasta `data/` contém as contas, as sessões e as posições GPS dos carros de todas as pessoas. As palavras-passe estão cifradas, o histórico não. Os ficheiros pessoais estão fora do git e assim devem ficar.
 
 ## Tecnologia
 

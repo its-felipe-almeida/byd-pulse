@@ -6,8 +6,8 @@ Não é obrigatório configurar nada: basta entrar em `/login`. Este documento e
 
 Por ordem de prioridade:
 
-1. O que foi guardado pelo painel (login e Definições), em `data/settings.json`.
-2. As variáveis de ambiente ou o `.env.local`.
+1. O que a própria pessoa guardou no painel (login e Definições), em `data/users/<id>/settings.json`.
+2. As variáveis de ambiente ou o `.env.local`, comuns a todos. Exceções: a conta BYD só serve a pessoa com esse e-mail, e a bateria e os custos só servem o dono.
 3. O valor de origem.
 
 As definições estão descritas num único sítio, [`src/lib/settings/schema.ts`](../src/lib/settings/schema.ts), usado pelo servidor e pela página. A leitura e a escrita estão em [`store.ts`](../src/lib/settings/store.ts).
@@ -41,7 +41,7 @@ Os valores de origem ainda são os do Brasil. Se preencheres a conta só no `.en
 
 | Variável | Origem | Descrição |
 |---|---|---|
-| `BYD_POLL_MINUTES` | `30` | Intervalo da consulta em segundo plano, de 0 a 1440 minutos. `0` desliga. Durante uma carga ou viagem passa a 5 minutos |
+| `BYD_POLL_MINUTES` | `30` | Intervalo da consulta em segundo plano, de 0 a 1440 minutos. `0` desliga. Durante uma carga ou viagem passa a 5 minutos. Para quem não é dono, o mínimo é 15 |
 | `BYD_CACHE_SECONDS` | `300` | Tempo durante o qual uma leitura completa pode ser reaproveitada |
 | `BYD_MQTT` | `1` | Notificações da BYD em tempo real |
 | `BYD_COLLECTOR` | `1` | Recolha em segundo plano. Desligada, para também o MQTT e o histórico só recebe as leituras feitas pela página Agora |
@@ -66,12 +66,13 @@ Só no ambiente ou no `.env.local`, sem campo na página.
 |---|---|
 | `DASHBOARD_PASSWORD` | Pede uma palavra-passe extra (HTTP Basic, qualquer utilizador) antes do login |
 | `BYD_ALLOWED_HOSTS` | Domínios próprios por onde o painel pode ser aberto, separados por vírgulas. IPs, `localhost` e nomes locais (`.local`, `.lan`, `.home`) não precisam |
+| `BYD_KEY_FILE` | Onde fica a chave que cifra as palavras-passe. Origem: `~/.byd-pulse/secret.key`. Não a ponhas dentro da pasta do projeto |
 | `PORT`, `HTTPS_PORT` | Portas de `npm run secure`. Só como variáveis de ambiente, não no `.env.local` |
 | `BYD_BASE_URL` | Endereço do servidor BYD, em vez do da região. Tem de ser `https://` |
 | `BYD_APP_VERSION`, `BYD_APP_INNER_VERSION`, `BYD_APP_NAME` | Versão e nome da app que o painel declara à BYD |
 | `BYD_SEND_APP_NAME` | `1` volta a enviar o nome da app no login. Só para diagnóstico: vê [erro 1033](nuvem-byd.md#limite-de-logins-e-erro-1033) |
 | `BYD_TBOX_VERSION` | Versão do módulo telemático indicada nas leituras |
-| `BYD_IMEI`, `BYD_IMEI_MD5`, `BYD_MOBILE_MODEL` | Identificação do dispositivo que o painel declara à BYD |
+| `BYD_IMEI`, `BYD_IMEI_MD5`, `BYD_MOBILE_MODEL` | Identificação do dispositivo que o painel declara à BYD. As duas primeiras só valem para o dono |
 
 As variáveis a partir de `BYD_APP_VERSION` são para diagnóstico. Os valores de origem estão em [`config.ts`](../src/lib/byd/config.ts).
 
@@ -99,4 +100,4 @@ BYD_LANGUAGE=pt
 BYD_IDENTIFIER_TYPE=0
 ```
 
-São precisas todas as linhas. Se algum valor da conta for diferente do que a página de login envia, o painel tenta confirmar a conta e recusa, porque em demonstração não fala com a BYD. Faz isto numa pasta sem `data/settings.json`, porque esse ficheiro tem prioridade.
+São precisas todas as linhas. Se algum valor da conta for diferente do que a página de login envia, o painel tenta confirmar a conta e recusa, porque em demonstração não fala com a BYD. Faz isto numa cópia do projeto sem dados em `data/` (além das tabelas da cifra), porque esses têm prioridade.

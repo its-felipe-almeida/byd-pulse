@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, hasValidSession, sameSecret } from "@/lib/auth/session";
+import { SESSION_COOKIE, sameSecret, sessionUser } from "@/lib/auth/session";
+import { server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
 /** Pages and files anyone may open: the login page and what it needs. */
@@ -13,7 +14,8 @@ function basicPassword(header: string): string | null {
 /**
  * Every page and API needs a signed-in session (see /login), because the
  * dashboard shows the car's location and can change its settings. No
- * exceptions, demo mode included. DASHBOARD_PASSWORD in .env.local still adds
+ * exceptions, demo mode included. Which person it is, and what they may see, is
+ * decided again in each API route. DASHBOARD_PASSWORD in .env.local still adds
  * HTTP Basic auth in front, as before. Requests that another site makes
  * through the browser are refused here, for every route.
  */
@@ -30,11 +32,16 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
+  if (!server.ready) {
+    const problem = server.problem ?? "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
+    if (isApi) return NextResponse.json({ error: problem }, { status: 503 });
+    return new NextResponse(problem, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
   const reads = request.method === "GET" || request.method === "HEAD";
   if ((isApi && crossSite(request.headers)) || (!reads && !sameOrigin(request.headers))) {
     return NextResponse.json({ error: "Pedido recusado" }, { status: 403 });
   }
-  const signedIn = hasValidSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const signedIn = sessionUser(request.cookies.get(SESSION_COOKIE)?.value) !== null;
 
   if (/^\/login\/?$/.test(pathname)) {
     return signedIn ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();

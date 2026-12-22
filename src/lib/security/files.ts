@@ -1,9 +1,25 @@
-import { chmodSync, existsSync, readdirSync, statSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** Personal files (password, sessions, GPS history) are only for the user who runs the server. */
 export const PRIVATE_FILE = { mode: 0o600 };
 export const PRIVATE_DIR = { recursive: true, mode: 0o700 };
+
+export const DATA_DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
+
+/** Replace a private file in one step: a crash leaves the old one or the new one, never half of it. */
+export function writePrivate(file: string, content: string): void {
+  mkdirSync(path.dirname(file), PRIVATE_DIR);
+  const tmp = `${file}.tmp`;
+  const fd = openSync(tmp, "w", 0o600);
+  try {
+    writeFileSync(fd, content);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmp, file);
+}
 
 /** Fix files written before the modes above, or copied from another machine. */
 export function protectDataFiles(): void {
@@ -17,8 +33,7 @@ export function protectDataFiles(): void {
       // Best effort: some disks have no permissions.
     }
   };
-  const data = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
-  if (existsSync(data)) lock(data);
+  if (existsSync(DATA_DIR)) lock(DATA_DIR);
   const env = path.join(/*turbopackIgnore: true*/ process.cwd(), ".env.local");
   if (existsSync(env)) lock(env);
 }

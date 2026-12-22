@@ -18,25 +18,25 @@ const MATCH_MS = 2 * 60_000;
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) {
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
-  const { vin } = car;
+  const { uid, vin } = car;
   const from = Number(request.nextUrl.searchParams.get("from"));
   const to = Number(request.nextUrl.searchParams.get("to"));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {
     return Response.json({ error: "Intervalo inválido" }, { status: 400 });
   }
-  const all: Snapshot[] = isDemoMode()
+  const all: Snapshot[] = isDemoMode(uid)
     ? demoSnapshots(60)
         .filter((s) => s.t >= from - LOOKBACK_MS && s.t <= to)
         .map((s) => ({ ...s, raw: demoRaw(s) }))
-    : readingsBetween(vin, from - LOOKBACK_MS, to);
+    : readingsBetween(uid, vin, from - LOOKBACK_MS, to);
   const before = all.filter((s) => s.t < from - 5 * 60_000);
   const inside = all.filter((s) => s.t >= from - 5 * 60_000);
   const readings = [...before.slice(-1), ...inside];
 
   const missing = readings.filter((s) => !s.raw);
   let fromLog = 0;
-  if (missing.length && !isDemoMode()) {
-    const events = allEvents(vin).filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
+  if (missing.length && !isDemoMode(uid)) {
+    const events = allEvents(uid, vin).filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
     for (const s of missing) {
       let best: { d: number; raw: unknown } | null = null;
       for (const e of events) {

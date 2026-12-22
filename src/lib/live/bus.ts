@@ -1,19 +1,19 @@
 import "server-only";
 import { EventEmitter } from "node:events";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { PRIVATE_DIR, PRIVATE_FILE } from "@/lib/security/files";
+import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { PRIVATE_FILE, writePrivate } from "@/lib/security/files";
+import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
 import type { FieldChange, LiveEvent, LiveSource } from "./types";
 
 /**
  * Everything the server receives about the car (BYD MQTT pushes, polls, manual
  * refreshes, connection changes) goes through here. Each event is diffed against
- * the last known state, kept in a ring buffer + data/history/events.jsonl, and
+ * the last known state, kept in a ring buffer + the person's events.jsonl, and
  * streamed to open pages via Server-Sent Events (/api/live/[vin]).
  */
 const MAX = 500;
-const FILE = path.join(process.cwd(), "data", "history", "events.jsonl");
+const eventsFile = (uid: UserId) => userFile(uid, "history", "events.jsonl");
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const KEEP_ON_DISK = 20_000;
 
@@ -25,18 +25,21 @@ interface LiveState {
   loaded: boolean;
 }
 
-const g = globalThis as unknown as { bydLive?: LiveState };
-const state: LiveState = (g.bydLive ??= (() => {
-  const emitter = new EventEmitter();
-  emitter.setMaxListeners(0);
-  return { emitter, events: [], known: new Map(), seq: 0, loaded: false };
-})());
+/** Each person has their own log and their own listeners: an event never reaches somebody else's page. */
+const live = (uid: UserId) =>
+  userState<LiveState>(uid, "live", () => {
+    const emitter = new EventEmitter();
+    emitter.setMaxListeners(0);
+    return { emitter, events: [], known: new Map(), seq: 0, loaded: false };
+  });
 
-function load(): void {
-  if (state.loaded) return;
+function load(uid: UserId): LiveState {
+  const state = live(uid);
+  if (state.loaded) return state;
   state.loaded = true;
   try {
-    if (!existsSync(FILE)) return;
+    const FILE = eventsFile(uid);
+    if (!existsSync(/*turbopackIgnore: true*/ FILE)) return state;
     const lines = readFileSync(/*turbopackIgnore: true*/ FILE, "utf8").trim().split("\n").slice(-MAX);
     for (const line of lines) {
       try {
@@ -49,19 +52,21 @@ function load(): void {
   } catch {
     // history of events is best effort
   }
+  return state;
 }
 
-function persist(full: LiveEvent): void {
+function persist(uid: UserId, full: LiveEvent): void {
   // Readings with no change are logged without their payload, to keep the file small.
   // The merge data is only needed live; raw keeps what was received.
   const ev = !full.changes.length && (full.source === "poll" || full.source === "refresh") ? { ...full, patch: undefined, raw: undefined } : { ...full, patch: undefined };
   try {
-    mkdirSync(path.dirname(FILE), PRIVATE_DIR);
-    appendFileSync(FILE, JSON.stringify(ev) + "\n", PRIVATE_FILE);
-    if (statSync(FILE).size > MAX_FILE_BYTES) {
+    prepareUserDir(uid, "history");
+    const FILE = eventsFile(uid);
+    appendFileSync(/*turbopackIgnore: true*/ FILE, JSON.stringify(ev) + "\n", PRIVATE_FILE);
+    if (statSync(/*turbopackIgnore: true*/ FILE).size > MAX_FILE_BYTES) {
       // Keep the newest KEEP_ON_DISK events.
       const lines = readFileSync(/*turbopackIgnore: true*/ FILE, "utf8").trim().split("\n").slice(-KEEP_ON_DISK);
-      writeFileSync(FILE, lines.join("\n") + "\n");
+      writePrivate(FILE, lines.join("\n") + "\n");
     }
   } catch {
     // best effort
@@ -110,7 +115,7 @@ function diff(prev: Json, next: Json, section: "realtime" | "charging"): FieldCh
 }
 
 /** Set the baseline from a full reading, without logging changes twice. */
-export function setKnown(vin: string, realtime: Json | null, charging: Json | null): FieldChange[] {
+function setKnown(state: LiveState, vin: string, realtime: Json | null, charging: Json | null): FieldChange[] {
   realtime = reported(realtime);
   charging = reported(charging);
   const k = state.known.get(vin);
@@ -119,7 +124,7 @@ export function setKnown(vin: string, realtime: Json | null, charging: Json | nu
   return changes;
 }
 
-export function record(input: {
+export function record(uid: UserId, input: {
   vin: string | null;
   source: LiveSource;
   event: string;
@@ -128,8 +133,8 @@ export function record(input: {
   raw?: unknown;
   level?: LiveEvent["level"];
 }): LiveEvent {
-  load();
-  const changes = input.vin && input.patch ? setKnown(input.vin, input.patch.realtime ?? null, input.patch.charging ?? null) : [];
+  const state = load(uid);
+  const changes = input.vin && input.patch ? setKnown(state, input.vin, input.patch.realtime ?? null, input.patch.charging ?? null) : [];
   const ev: LiveEvent = {
     id: ++state.seq,
     at: Date.now(),
@@ -147,23 +152,23 @@ export function record(input: {
   };
   state.events.push(ev);
   if (state.events.length > MAX) state.events.splice(0, state.events.length - MAX);
-  if (ev.source !== "demo") persist(ev);
+  if (ev.source !== "demo") persist(uid, ev);
   state.emitter.emit("event", ev);
   return ev;
 }
 
-export function recentEvents(vin: string, limit = 200): LiveEvent[] {
-  load();
-  return state.events.filter((e) => !e.vin || e.vin === vin).slice(-limit);
+export function recentEvents(uid: UserId, vin: string, limit = 200): LiveEvent[] {
+  return load(uid).events.filter((e) => !e.vin || e.vin === vin).slice(-limit);
 }
 
 /** Every stored event for a car (newest last), for the events page. */
-export function allEvents(vin: string): LiveEvent[] {
-  load();
+export function allEvents(uid: UserId, vin: string): LiveEvent[] {
+  const state = load(uid);
+  const FILE = eventsFile(uid);
   const out: LiveEvent[] = [];
   const seen = new Set<number>();
   try {
-    if (existsSync(FILE)) {
+    if (existsSync(/*turbopackIgnore: true*/ FILE)) {
       for (const line of readFileSync(/*turbopackIgnore: true*/ FILE, "utf8").split("\n")) {
         if (!line) continue;
         try {
@@ -184,9 +189,10 @@ export function allEvents(vin: string): LiveEvent[] {
   return out.sort((a, b) => a.at - b.at || a.id - b.id);
 }
 
-export function subscribe(fn: (ev: LiveEvent) => void): () => void {
-  state.emitter.on("event", fn);
+export function subscribe(uid: UserId, fn: (ev: LiveEvent) => void): () => void {
+  const { emitter } = live(uid);
+  emitter.on("event", fn);
   return () => {
-    state.emitter.off("event", fn);
+    emitter.off("event", fn);
   };
 }

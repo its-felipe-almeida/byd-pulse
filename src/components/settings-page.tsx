@@ -5,9 +5,11 @@ import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView }
 import { timeAgo } from "@/lib/format";
 import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
 import { AppHeader, Footer } from "./nav";
+import { PeopleCard } from "./people-card";
 import { Card, Notice, Pill, Row, SkeletonCard } from "./ui";
 
 interface State {
+  role: "owner" | "member";
   settings: SettingView[];
   demo: boolean;
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
@@ -96,7 +98,7 @@ export function SettingsPage() {
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Definições</h1>
-          <p className="mt-1.5 text-sm text-ink-2">As alterações ficam guardadas neste computador e aplicam-se logo, sem reiniciar o servidor.</p>
+          <p className="mt-1.5 text-sm text-ink-2">As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.</p>
         </div>
 
         {error ? (
@@ -118,6 +120,7 @@ export function SettingsPage() {
         ) : (
           <div className="space-y-4">
             <SessionCard state={state} busy={busy} run={run} />
+            {state.role === "owner" ? <PeopleCard /> : null}
             <StatusCard state={state} busy={busy} run={run} setState={setState} setNotice={setNotice} />
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>
@@ -376,7 +379,7 @@ function SessionCard({ state, busy, run }: { state: State; busy: string | null; 
   };
   const btn = "h-9 rounded-lg px-3 text-sm font-medium ring-1 ring-inset ring-line transition hover:bg-surface-2 disabled:opacity-60";
   return (
-    <Card title="Conta e sessão" subtitle="Para mudar a conta ou a região, termina a sessão e entra de novo." icon={<IconLock size={16} />}>
+    <Card title="Conta e sessão" subtitle="Só tu vês o teu carro, o teu histórico e as tuas definições no painel." icon={<IconLock size={16} />}>
       <div className="divide-y divide-line text-sm">
         <Row label="Conta">{user?.value ? <span className="break-all font-medium">{user.value}</span> : "—"}</Row>
         <Row label="Entrar com">{val("BYD_IDENTIFIER_TYPE") === "1" ? "Telemóvel" : "E-mail"}</Row>
@@ -385,7 +388,8 @@ function SessionCard({ state, busy, run }: { state: State; busy: string | null; 
           {val("BYD_COUNTRY_CODE")} · {val("BYD_LANGUAGE")}
         </Row>
         <Row label="Fuso horário">{val("BYD_TIME_ZONE")}</Row>
-        <Row label="Guardada em">Só neste computador</Row>
+        <Row label="Acesso">{state.role === "owner" ? "Dono do painel" : "Convidado pelo dono do painel"}</Row>
+        <Row label="Palavra-passe da BYD">Cifrada, só no computador do painel</Row>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className={`${btn} text-ink`} disabled={busy !== null} onClick={() => logout("logout", {})}>

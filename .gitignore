@@ -41,17 +41,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# car history (personal data)
-/data/history/
+# everything the dashboard saves: people, passwords, sessions, car history, certificates
+/data/*
+!/data/bangcle_tables.bin
+!/data/PYBYD_LICENSE
 .ui-backup-*/
-
-# settings saved from the Definições page (contains secrets)
-/data/settings.json
-/data/session.key
-/data/byd-session.json
-/data/vehicles.json
-/data/byd-login-block.json
-/data/revoked-sessions.json
-
-# HTTPS certificate and private keys of this computer
-/data/https/

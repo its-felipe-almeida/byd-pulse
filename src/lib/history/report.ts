@@ -7,22 +7,23 @@ import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStar
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
 import { readSnapshots } from "./store";
+import type { UserId } from "@/lib/users/registry";
 import type { HistoryReport } from "./types";
 
-export async function buildReport(vin: string, periodId?: string | null): Promise<HistoryReport> {
-  const demo = isDemoMode();
+export async function buildReport(uid: UserId, vin: string, periodId?: string | null): Promise<HistoryReport> {
+  const demo = isDemoMode(uid);
   // Stored history stays visible when the BYD cloud is unreachable.
-  const vehicles = await listVehiclesOrSaved().then((r) => r.vehicles).catch(() => []);
+  const vehicles = await listVehiclesOrSaved(uid).then((r) => r.vehicles).catch(() => []);
   const v = vehicles.find((x) => x.vin === vin) ?? {};
-  const envCap = numSetting("BYD_BATTERY_KWH", 0);
+  const envCap = numSetting(uid, "BYD_BATTERY_KWH", 0);
   const modelCap = guessCapacity(`${v.outModelType ?? ""} ${v.modelName ?? ""}`);
   const capacityKwh = envCap > 0 ? envCap : (modelCap ?? 60);
   const capacitySource = envCap > 0 ? "env" : modelCap ? "model" : "default";
-  const priceRaw = numSetting("BYD_PRICE_KWH", 0);
+  const priceRaw = numSetting(uid, "BYD_PRICE_KWH", 0);
   const price = priceRaw > 0 ? priceRaw : demo ? 0.18 : null;
-  const timeZone = setting("BYD_TIME_ZONE") || "Europe/Lisbon";
+  const timeZone = setting(uid, "BYD_TIME_ZONE") || "Europe/Lisbon";
 
-  const snaps = normalize(demo ? demoSnapshots(capacityKwh) : readSnapshots(vin));
+  const snaps = normalize(demo ? demoSnapshots(capacityKwh) : readSnapshots(uid, vin));
   // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
   const allCharges = detectCharges(snaps, capacityKwh, price);
   const allTrips = detectTrips(snaps, capacityKwh, price);
@@ -59,7 +60,7 @@ export async function buildReport(vin: string, periodId?: string | null): Promis
     capacityKwh,
     capacitySource,
     pricePerKwh: price,
-    currency: setting("BYD_CURRENCY") || "EUR",
+    currency: setting(uid, "BYD_CURRENCY") || "EUR",
     since: snaps[0]?.t ?? null,
     snapshots: snaps.length,
     charges: charges.reverse(),
@@ -75,7 +76,7 @@ export async function buildReport(vin: string, periodId?: string | null): Promis
       charges: charges.length,
       trips: trips.length,
     },
-    collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0 } : collectorStatus(),
+    collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0 } : collectorStatus(uid),
     socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number })),
     period,
     periods,

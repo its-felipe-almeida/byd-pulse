@@ -13,9 +13,9 @@ export const maxDuration = 60;
 export async function POST(_request: NextRequest, ctx: RouteContext<"/api/vehicles/[vin]/realtime">) {
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
-  if (isDemoMode()) return Response.json({ skipped: true, demo: true });
+  if (isDemoMode(car.uid)) return Response.json({ skipped: true, demo: true });
   try {
-    return Response.json(await quickPoll(car.vin));
+    return Response.json(await quickPoll(car.uid, car.vin));
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }

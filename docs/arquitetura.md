@@ -30,6 +30,15 @@ flowchart TD
   bus -->|SSE| browser
 ```
 
+## Várias pessoas
+
+`data/users.json` diz quem usa o painel e que e-mails o dono autorizou. Tudo o resto de cada pessoa está em `data/users/<id>/` e, em memória, em `userState(id, …)`.
+
+- **A pessoa vem sempre do cookie.** `currentUser()` ou `vehicleParam()` devolvem-na, e cada função do servidor recebe esse `UserId` de forma explícita. Não há uma conta «atual» global de que alguma parte se possa servir por engano. O tipo `UserId` é próprio: passar um VIN no lugar dele não compila.
+- **O carro tem de ser da conta de quem pede.** Duas pessoas com o mesmo carro partilhado na BYD têm leituras, histórico e eventos separados.
+- **Cada pessoa tem o seu cliente BYD, a sua recolha e a sua ligação MQTT.** Os logins passam por uma fila comum, porque a BYD os vê a todos vir do mesmo endereço.
+- **Quem é removido não volta a ter pasta.** `prepareUserDir` recusa escrever para quem já não está na lista.
+
 ## Organização do código
 
 ### Servidor
@@ -37,16 +46,18 @@ flowchart TD
 | Ficheiro | Responsabilidade |
 |---|---|
 | [`src/proxy.ts`](../src/proxy.ts) | Exige sessão em todas as páginas e rotas. É o equivalente ao antigo middleware do Next.js |
-| [`src/instrumentation.ts`](../src/instrumentation.ts) | Inicia a recolha quando o servidor arranca |
+| [`src/instrumentation.ts`](../src/instrumentation.ts) | Prepara os dados e inicia as recolhas quando o servidor arranca |
+| [`src/lib/users/registry.ts`](../src/lib/users/registry.ts) | Pessoas, autorizações, pastas e memória de cada uma |
+| [`src/lib/users/upgrade.ts`](../src/lib/users/upgrade.ts) | Passa os dados da versão de um só utilizador para o dono |
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Cria, verifica e termina sessões |
 | [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limita as tentativas de login |
-| [`src/lib/security/`](../src/lib/security) | `request.ts` verifica a origem e o tamanho dos pedidos, `files.ts` as permissões dos ficheiros |
+| [`src/lib/security/`](../src/lib/security) | `request.ts` verifica a origem e o tamanho dos pedidos, `files.ts` as permissões dos ficheiros, `secret.ts` cifra palavras-passe e sessões da BYD |
 | [`scripts/secure.mjs`](../scripts/secure.mjs) | Servidor HTTPS à frente do Next.js. Vê [HTTPS](https.md) |
 | [`src/lib/settings/`](../src/lib/settings) | `schema.ts` descreve as definições, `store.ts` lê e grava, `apply.ts` aplica e desfaz se a BYD recusar |
 | [`src/lib/byd/client.ts`](../src/lib/byd/client.ts) | Login, sessão, pausas após falhas e endpoints da BYD |
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | Cifra e assinaturas do protocolo |
 | [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regiões, dispositivo declarado e modo de demonstração |
-| [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente único, cache, leitura completa e lista de carros |
+| [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente de cada pessoa, cache, leitura completa e lista de carros |
 | [`src/lib/byd/mock.ts`](../src/lib/byd/mock.ts) | Carro de demonstração |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Consultas periódicas e MQTT |
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Grava e lê as leituras em disco |
@@ -65,6 +76,7 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 | [`history.tsx`](../src/components/history.tsx) | Página Histórico |
 | [`events-page.tsx`](../src/components/events-page.tsx) | Página Eventos |
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Página Definições, gerada a partir do `schema.ts` |
+| [`people-card.tsx`](../src/components/people-card.tsx) | Cartão Pessoas, em Definições |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Formulário de login |
 | [`live.tsx`](../src/components/live.tsx) | Ligação em tempo real, painel de eventos e nomes legíveis dos campos |
 | [`nav.tsx`](../src/components/nav.tsx) | Barra lateral, cabeçalho, rodapé e redirecionamento quando a sessão termina |
@@ -104,7 +116,7 @@ A página aplica os campos recebidos sem recarregar. Não há consultas periódi
 
 ## Estado em memória
 
-Cliente BYD, cache, recolha, eventos e chave de sessão são guardados em `globalThis`. Assim sobrevivem ao recarregamento do código em desenvolvimento e existem uma só vez por processo. É por isso que o painel não pode correr com várias instâncias.
+Cliente BYD, cache, recolha e eventos de cada pessoa, e a chave de sessão, são guardados em `globalThis`. Assim sobrevivem ao recarregamento do código em desenvolvimento e existem uma só vez por processo. É por isso que o painel não pode correr com várias instâncias.
 
 ## Decisões a respeitar
 
@@ -119,6 +131,8 @@ Foram tomadas por razões concretas. Convém não as desfazer sem querer.
 | Só entram no histórico leituras que mudam algo, ou uma por hora | Mantém o ficheiro pequeno |
 | As respostas em bruto ficam em disco e fora da memória | Permitem diagnosticar viagens antigas sem pesar no servidor |
 | O texto da interface é português de Portugal e os endereços são em inglês | Os endereços antigos em português são redirecionados em `next.config.ts` |
+| Só entra quem o dono autoriza | Uma conta BYD válida não chega: qualquer pessoa na rede poderia ter uma |
+| Um `users.json` danificado fecha o painel | Lido como vazio, deixaria o próximo a entrar ficar dono |
 | O símbolo da aplicação é original | O logótipo da BYD não pode ser usado |
 
 ## Aspeto visual
@@ -138,15 +152,16 @@ Para acrescentar uma fotografia: escurece-a, coloca-a em `src/assets/backgrounds
 npm run dev      # servidor de desenvolvimento
 npm run lint     # ESLint
 npm run build    # compila e verifica os tipos
+npm test         # depois do build: separação entre pessoas e passagem de dados
 ```
 
-Não há testes automáticos. Antes de publicar, corre o `lint` e o `build` e percorre as páginas em [modo de demonstração](configuracao.md#modo-de-demonstração), que não toca na BYD nem no carro.
+Os testes, em `tests/`, precisam de Node.js 22.18 ou mais recente e do `openssl`. Usam uma BYD a fingir e pastas temporárias: nunca contactam a BYD nem tocam em `data/`. Antes de publicar, corre os três e percorre as páginas em [modo de demonstração](configuracao.md#modo-de-demonstração), que não toca na BYD nem no carro.
 
 O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Consulta `node_modules/next/dist/docs/`, como indica o [AGENTS.md](../AGENTS.md).
 
 ### Tarefas comuns
 
-**Nova definição:** acrescenta-a em `SETTINGS`, no `schema.ts`, e lê-a com `setting()`, `flag()` ou `numSetting()`. O campo aparece sozinho em Definições. Marca `restart` se a recolha tiver de reiniciar e `relogin` se mudar a conta.
+**Nova definição:** acrescenta-a em `SETTINGS`, no `schema.ts`, e lê-a com `setting()`, `flag()` ou `numSetting()`, que recebem a pessoa. O campo aparece sozinho em Definições. Marca `restart` se a recolha tiver de reiniciar e `relogin` se mudar a conta.
 
 **Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora. Mostra-o no cartão certo em `dashboard.tsx`, dá-lhe um nome legível em `FIELDS`, no `live.tsx`, e junta-o ao `mock.ts` para aparecer na demonstração.
 
@@ -154,4 +169,4 @@ O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Co
 
 ### Código sem uso atual
 
-`POST /api/vehicles/[vin]/realtime`, com a função `quickPoll`, vem do tempo em que a página consultava o carro periodicamente. Também não são chamadas `clearLoginBlock` e `resetSession`, em `client.ts`.
+`POST /api/vehicles/[vin]/realtime`, com a função `quickPoll`, vem do tempo em que a página consultava o carro periodicamente.

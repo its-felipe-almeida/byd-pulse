@@ -40,7 +40,7 @@ Se o carro foi partilhado contigo por outra conta, os pedidos têm de o indicar.
 
 ## Sessão
 
-Um login devolve uma sessão que o painel usa durante 12 horas no máximo. É guardada em `data/byd-session.json`, associada à conta e à palavra-passe (uma palavra-passe errada nunca reutiliza a sessão guardada), e reutilizada quando o servidor reinicia.
+Um login devolve uma sessão que o painel usa durante 12 horas no máximo. É guardada, cifrada, em `data/users/<id>/byd-session`, associada à conta e à palavra-passe (uma palavra-passe errada nunca reutiliza a sessão guardada), e reutilizada quando o servidor reinicia.
 
 Se a BYD disser que a sessão expirou (códigos 1002, 1011, 1030, 3001 ou 3003), o cliente apaga-a, faz login e repete o pedido uma vez.
 
@@ -58,10 +58,10 @@ São conhecidas duas causas possíveis:
 Depois de um login falhado, o painel não volta a tentar com as mesmas credenciais durante uma pausa que cresce a cada falha seguida: 5, 15, 30 e, no máximo, 60 minutos.
 
 - Durante a pausa, os pedidos falham logo com a mensagem original e a hora da próxima tentativa, sem contactar a BYD. Na página Agora, o botão Atualizar fica desativado.
-- A pausa fica em `data/byd-login-block.json` e resiste a reinícios do servidor.
+- A pausa fica em `data/users/<id>/byd-login-block.json` e resiste a reinícios do servidor.
 - Só se aplica às mesmas credenciais e ao mesmo formato de login. Corrigir a palavra-passe permite tentar de imediato. Quem alterar o pedido de login deve aumentar `LOGIN_FORMAT`, em `client.ts`, para que pausas antigas deixem de contar.
 - Um login com sucesso apaga-a.
-- A página de login tem ainda um limite próprio: no máximo 5 palavras-passe recusadas pela BYD por hora. Uma tentativa falhada não altera a conta, a sessão nem a pausa já guardadas.
+- A página de login tem ainda um limite próprio: no máximo 5 palavras-passe recusadas pela BYD por hora e por e-mail, e 12 no total. Uma tentativa falhada não altera a conta, a sessão nem a pausa já guardadas.
 
 Depois da pausa, quem volta a tentar depende do erro:
 
@@ -72,7 +72,19 @@ Depois da pausa, quem volta a tentar depende do erro:
 
 Enquanto esperam, a recolha e o MQTT só verificam o estado local, sem pedidos à BYD. Retomam sozinhos assim que houver sessão.
 
-Sem sessão, pedir a lista de carros (abrir qualquer página, ou o Histórico aberto a refazer o relatório a cada minuto) não faz login: usa a cópia guardada em `data/vehicles.json`. Só ler o carro faz login.
+Sem sessão, pedir a lista de carros (abrir qualquer página, ou o Histórico aberto a refazer o relatório a cada minuto) não faz login: usa a cópia guardada de cada pessoa (`vehicles.json`). Só ler o carro faz login.
+
+### Com várias pessoas
+
+Todos os pedidos saem do mesmo endereço, e não se sabe se a BYD conta os logins por conta, por endereço ou por ambos. Por isso:
+
+- os logins passam por uma fila, um de cada vez e com 5 segundos entre eles;
+- no arranque, a recolha de cada pessoa começa 20 segundos depois da anterior;
+- um 1033 de qualquer pessoa suspende os logins em segundo plano de todas até ao fim dessa pausa. Quem carregar em Atualizar pode tentar na mesma;
+- quem não é dono não pode pôr a consulta em segundo plano abaixo de 15 minutos;
+- há no máximo 10 pessoas.
+
+Em condições normais cada pessoa acrescenta cerca de dois logins por dia (a sessão dura 12 horas) e, com o carro parado, uma leitura a cada 30 minutos.
 
 ## Cabo de carga
 

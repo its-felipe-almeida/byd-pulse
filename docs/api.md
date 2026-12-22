@@ -4,10 +4,11 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 
 ## Regras comuns
 
-- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
+- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`. A pessoa é sempre a do cookie: nenhum parâmetro permite indicar outra. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
 - Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
 - Todos os pedidos que não sejam `GET` exigem que o cabeçalho `Origin` seja o do próprio painel. Pedidos feitos por outros sites, incluindo `GET`, respondem `403`.
-- `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta responde `404`.
+- `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta de quem pede responde `404`.
+- Enquanto os dados não estiverem prontos (depois de uma atualização, ou com `data/users.json` danificado), tudo responde `503` com o motivo.
 - As respostas levam `Cache-Control: no-store` e os corpos aceites têm no máximo 16 KB.
 
 | Rota | Função | Contacta a BYD |
@@ -21,6 +22,7 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 | `GET /api/events/[vin]` | Eventos guardados | Não |
 | `GET /api/history/[vin]` | Relatório do histórico | Só para a lista de carros |
 | `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
+| `GET`, `POST /api/people` | Pessoas com acesso, só para o dono | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
 
 ## Sessão
@@ -39,13 +41,13 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 }
 ```
 
-Só `username` e `password` são obrigatórios. Com uma conta guardada, só esse e-mail entra. Se algum dado da conta mudar, é confirmado com a BYD antes de ficar guardado. Se a confirmação falhar, nada muda.
+Só `username` e `password` são obrigatórios. A primeira conta fica dona. Depois só entram as pessoas que já usam o painel e os e-mails autorizados. Se algum dado da conta mudar, é confirmado com a BYD antes de ficar guardado. Se a confirmação falhar, nada muda.
 
 Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` com tentativas a mais.
 
 ### `POST /api/auth/logout`
 
-Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
+Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões dessa pessoa. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
 
 ## Carros
 
@@ -103,11 +105,29 @@ Leituras do intervalo com a resposta original da BYD, mais a última antes da pa
 
 Leituras antigas, gravadas sem a resposta, vão buscá-la ao registo de eventos quando há um com menos de dois minutos de diferença. `fromLog` indica quantas.
 
+## Pessoas
+
+Só para o dono. As outras pessoas recebem `403`.
+
+### `GET /api/people`
+
+Devolve `people` (id, e-mail, papel e estado da recolha), `allowed` (e-mails autorizados que ainda não entraram), `max` e `legacy` (se ainda há ficheiros da versão de um só utilizador). Não inclui nada sobre os carros.
+
+### `POST /api/people`
+
+| Corpo | Efeito |
+|---|---|
+| `{"action": "allow", "email": "…"}` | Autoriza um e-mail |
+| `{"action": "disallow", "email": "…"}` | Cancela uma autorização ainda não usada |
+| `{"action": "remove", "id": "…"}` | Tira a pessoa e **apaga os dados dela** |
+| `{"action": "transfer", "id": "…"}` | Passa o painel para outra pessoa |
+| `{"action": "remove-legacy"}` | Apaga os ficheiros da versão anterior |
+
 ## Definições
 
 ### `GET /api/settings`
 
-Devolve `settings`, `demo`, `collector` e `storage`. A palavra-passe nunca é devolvida, só `isSet`.
+Devolve `role`, `settings`, `demo`, `collector` e `storage`. A palavra-passe nunca é devolvida, só `isSet`.
 
 ### `PUT /api/settings`
 

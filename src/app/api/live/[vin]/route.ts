@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/byd/config";
-import { SESSION_COOKIE, hasValidSession } from "@/lib/auth/session";
+import { SESSION_COOKIE, sessionUser } from "@/lib/auth/session";
 import { vehicleParam } from "@/lib/byd/service";
 import { recentEvents, subscribe } from "@/lib/live/bus";
 import { startDemoEvents } from "@/lib/live/demo";
@@ -15,9 +15,9 @@ import type { LiveEvent } from "@/lib/live/types";
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vin]">) {
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
-  const { vin } = car;
+  const { uid, vin } = car;
   const session = request.cookies.get(SESSION_COOKIE)?.value;
-  if (isDemoMode()) startDemoEvents(vin);
+  if (isDemoMode(uid)) startDemoEvents(uid, vin);
   const enc = new TextEncoder();
   let cleanup = () => {};
   const stream = new ReadableStream<Uint8Array>({
@@ -30,15 +30,15 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
         }
       };
       // The backlog without merge data: the page already has a full reading.
-      send("hello", { at: Date.now(), events: recentEvents(vin, 200).map((e) => ({ ...e, patch: undefined })) });
-      const unsubscribe = subscribe((ev: LiveEvent) => {
+      send("hello", { at: Date.now(), events: recentEvents(uid, vin, 200).map((e) => ({ ...e, patch: undefined })) });
+      const unsubscribe = subscribe(uid, (ev: LiveEvent) => {
         if (ev.vin && ev.vin !== vin) return;
         send("live", ev);
       });
       const ping = setInterval(() => {
         try {
           // Signed out here or on every device: this stream ends too.
-          if (!hasValidSession(session)) {
+          if (sessionUser(session)?.id !== uid) {
             cleanup();
             controller.close();
             return;

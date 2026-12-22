@@ -1,6 +1,7 @@
 import "server-only";
 import { md5Hex } from "./crypto";
 import { flag, setting as savedSetting } from "@/lib/settings/store";
+import { getUser, type UserId } from "@/lib/users/registry";
 
 /** Regional API clusters of the BYD overseas app. */
 export const REGIONS: Record<string, { label: string; baseUrl: string }> = {
@@ -39,6 +40,8 @@ export interface DeviceProfile {
 }
 
 export interface BydConfig {
+  /** Whose account it is. Null while somebody signs in for the first time: nothing is saved for them yet. */
+  userId: UserId | null;
   username: string;
   password: string;
   baseUrl: string;
@@ -55,9 +58,9 @@ export interface BydConfig {
   device: DeviceProfile;
 }
 
-export function isDemoMode(): boolean {
-  if (flag("BYD_DEMO")) return true;
-  return !savedSetting("BYD_USERNAME")?.trim() || !savedSetting("BYD_PASSWORD")?.trim();
+export function isDemoMode(uid: UserId): boolean {
+  if (flag(uid, "BYD_DEMO")) return true;
+  return !savedSetting(uid, "BYD_USERNAME")?.trim() || !savedSetting(uid, "BYD_PASSWORD")?.trim();
 }
 
 /** The BYD cloud is only ever contacted over HTTPS (plain HTTP: a test server on this computer). */
@@ -68,10 +71,12 @@ function checkedBaseUrl(raw: string): string {
   return raw.replace(/\/+$/, "");
 }
 
-/** The saved account, or the one in `changes` when it is still to be checked. */
-export function loadConfig(changes: Record<string, string | null> = {}): BydConfig {
-  const setting = (key: string) => changes[key] ?? savedSetting(key);
+/** A person's saved account, or the one in `changes` when it is still to be checked. */
+export function loadConfig(uid: UserId | null, changes: Record<string, string | null> = {}): BydConfig {
+  const setting = (key: string) => changes[key] ?? savedSetting(uid, key);
   const env = process.env;
+  // BYD tells devices apart by this id: one set in .env.local is only for the owner, or people would disconnect each other.
+  const ownDevice = !uid || getUser(uid)?.role === "owner";
   const username = (setting("BYD_USERNAME") ?? "").trim();
   // A password set on the page wins; otherwise BYD_PASSWORD_BASE64 (which
   // avoids Next.js mangling "$" and "#") and then BYD_PASSWORD from .env.local.
@@ -81,6 +86,7 @@ export function loadConfig(changes: Record<string, string | null> = {}): BydConf
   const baseUrl = env.BYD_BASE_URL ?? REGIONS[region]?.baseUrl;
   if (!baseUrl) throw new Error(`Região BYD desconhecida: ${region}`);
   return {
+    userId: uid,
     username,
     password,
     baseUrl: checkedBaseUrl(baseUrl),
@@ -96,12 +102,12 @@ export function loadConfig(changes: Record<string, string | null> = {}): BydConf
     identifierType: setting("BYD_IDENTIFIER_TYPE") || "0",
     device: {
       ostype: "and",
-      imei: env.BYD_IMEI ?? "BANGCLE01234",
+      imei: (ownDevice ? env.BYD_IMEI : undefined) ?? "BANGCLE01234",
       mac: "00:00:00:00:00:00",
       model: env.BYD_MOBILE_MODEL ?? "POCO F1",
       sdk: "35",
       mod: "Xiaomi",
-      imeiMd5: env.BYD_IMEI_MD5 ?? md5Hex(username),
+      imeiMd5: (ownDevice ? env.BYD_IMEI_MD5 : undefined) ?? md5Hex(username),
       mobileBrand: "XIAOMI",
       mobileModel: env.BYD_MOBILE_MODEL ?? "POCO F1",
       deviceType: "0",

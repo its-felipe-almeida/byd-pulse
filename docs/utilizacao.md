@@ -13,8 +13,23 @@ Há três formas de sair:
 | Ação | Onde | Efeito |
 |---|---|---|
 | Sair / Terminar sessão | Barra lateral ou Definições | Termina a sessão só neste browser. A recolha em segundo plano continua |
-| Terminar em todos os dispositivos | Definições | Invalida as sessões de todos os browsers |
-| Esquecer conta neste computador | Definições | Apaga o e-mail e a palavra-passe guardados pelo painel e termina todas as sessões. A recolha para, a não ser que haja credenciais no `.env.local` |
+| Terminar em todos os dispositivos | Definições | Invalida as tuas sessões em todos os browsers. As das outras pessoas continuam |
+| Esquecer conta neste computador | Definições | Apaga a tua palavra-passe guardada e termina as tuas sessões. A tua recolha para até entrares de novo. O histórico fica |
+
+## Várias pessoas
+
+A primeira conta a entrar fica **dona** do painel. Para juntar alguém:
+
+1. Em Definições → **Pessoas**, escreve o e-mail da conta BYD dessa pessoa e carrega em **Autorizar**.
+2. A pessoa abre o endereço do painel e entra com esse e-mail e a palavra-passe dela da app BYD.
+
+Quem não estiver na lista não entra, mesmo com uma conta BYD válida. Cada pessoa vê só o seu carro, histórico, eventos e definições.
+
+O dono pode ainda cancelar uma autorização, **remover** uma pessoa (apaga o histórico, as definições e a palavra-passe dela, sem recuperação) ou **tornar dono** outra pessoa.
+
+Diz a quem convidares que a palavra-passe da BYD fica guardada, cifrada, no computador do painel, e que quem o gere consegue tecnicamente abrir os ficheiros. Vê [Segurança](operacao.md#segurança-e-privacidade).
+
+Se mudares o e-mail da tua conta BYD: autoriza o novo, entra com ele e torna-o dono. É tratado como outra pessoa, por isso o histórico antigo fica na conta antiga.
 
 ## Agora (`/home`)
 
