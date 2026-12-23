@@ -8,6 +8,8 @@ export interface FieldChange {
   key: string;
   from: string | number | boolean | null;
   to: string | number | boolean | null;
+  /** For a time sent as hours and minutes: the half that did not change (see pairs.ts). */
+  other?: number;
 }
 
 /** One thing the server received about the car, as shown in the live event log. */

@@ -5,6 +5,7 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { appendPrivate, writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
+import { fillPairs, notePairs } from "./pairs";
 import type { FieldChange, LiveEvent, LiveSource } from "./types";
 
 /**
@@ -49,6 +50,7 @@ function load(uid: UserId): LiveState {
         // torn line
       }
     }
+    state.events = fillPairs(state.events);
     state.seq = state.events.reduce((m, e) => Math.max(m, e.id), 0);
   } catch {
     // history of events is best effort
@@ -134,8 +136,9 @@ function setKnown(state: LiveState, vin: string, realtime: Json | null, charging
   charging = reported(charging);
   const k = state.known.get(vin);
   const changes = k ? [...diff(k.realtime, realtime ?? {}, "realtime"), ...diff(k.charging, charging ?? {}, "charging")] : [];
-  state.known.set(vin, { realtime: { ...(k?.realtime ?? {}), ...(realtime ?? {}) }, charging: { ...(k?.charging ?? {}), ...(charging ?? {}) } });
-  return changes;
+  const known = { realtime: { ...(k?.realtime ?? {}), ...(realtime ?? {}) }, charging: { ...(k?.charging ?? {}), ...(charging ?? {}) } };
+  state.known.set(vin, known);
+  return notePairs(changes, (section, key) => known[section][key]);
 }
 
 export function record(uid: UserId, input: {
@@ -211,7 +214,7 @@ export function allEvents(uid: UserId, vin: string): LiveEvent[] {
   }
   // Events kept only in memory (demo, or a write that failed).
   for (const e of state.events) if ((!e.vin || e.vin === vin) && !seen.has(e.id)) out.push({ ...e, patch: undefined });
-  return out.sort((a, b) => a.at - b.at || a.id - b.id);
+  return fillPairs(out.sort((a, b) => a.at - b.at || a.id - b.id));
 }
 
 export function subscribe(uid: UserId, fn: (ev: LiveEvent) => void): () => void {

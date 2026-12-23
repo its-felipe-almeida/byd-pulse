@@ -6,7 +6,7 @@ import type { Json } from "@/lib/byd/types";
 import type { LiveEvent } from "@/lib/live/types";
 import { fmt } from "@/lib/format";
 import { IconBell, IconSearch } from "./icons";
-import { EVENT_TITLE, ORIGIN, STALE_NOTE, eventTitle, EventItem, OriginTag, StatusDot, originOf, type Origin, dayLabel, headline, describeChange, liveLabel, useLive } from "./live";
+import { EVENT_TITLE, ORIGIN, STALE_NOTE, eventTitle, EventItem, OriginTag, StatusDot, originOf, type Origin, dayLabel, headline, describeChanges, liveLabel, useLive } from "./live";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
 
@@ -74,7 +74,7 @@ export function EventsPage() {
       if (onlyChanges && !e.changes.length) return false;
       if (onlyErrors && e.level === "info") return false;
       if (q) {
-        const text = [headline(e), e.summary, e.event, EVENT_TITLE[e.event], eventTitle(e), ...e.changes.flatMap((c) => Object.values(describeChange(c))), ...e.changes.map((c) => c.key)]
+        const text = [headline(e), e.summary, e.event, EVENT_TITLE[e.event], eventTitle(e), ...describeChanges(e.changes).flatMap((d) => [d.label, d.from, d.to]), ...e.changes.map((c) => c.key)]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();

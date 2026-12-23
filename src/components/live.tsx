@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Json } from "@/lib/byd/types";
+import { changeRows } from "@/lib/live/pairs";
 import type { FieldChange, LiveEvent } from "@/lib/live/types";
 import { DOOR, LOCK, WINDOW, fmt, num, powerGear, seatLevel, sentry, timeAgo } from "@/lib/format";
 import { IconBell, IconChevron, IconX } from "./icons";
@@ -115,8 +116,6 @@ const FIELDS: Record<string, [string, Fmt?]> = {
   chargeState: ["Estado de carga", (v) => ({ 1: "A carregar", 0: "Parado", 15: "Parado", 9: "Agendado" } as Record<number, string>)[Number(v)] ?? String(v)],
   connectState: ["Sinal de ligação (não indica o cabo)", (v) => ({ 1: "1", 0: "0" } as Record<number, string>)[Number(v)] ?? String(v)],
   chargePower: ["Potência de carga", unit("kW")],
-  fullHour: ["Horas até carga completa", unit("h", 0)],
-  fullMinute: ["Minutos até carga completa", unit("min", 0)],
   onlineState: ["Ligação do carro", (v) => (Number(v) > 0 ? "Online" : "Em repouso")],
   powerGear: ["Ignição", (v) => powerGear(v)],
   sentryStatus: ["Modo sentinela", (v) => sentry(v)],
@@ -132,10 +131,15 @@ const FIELDS: Record<string, [string, Fmt?]> = {
   epb: ["Travão de estacionamento", (v) => (Number(v) === 1 ? "Engatado" : "Solto")],
 };
 
-export function describeChange(c: FieldChange): { label: string; from: string; to: string } {
+function describeChange(c: FieldChange): { label: string; from: string; to: string } {
   const [label, f] = FIELDS[c.key] ?? [c.key];
   const show = (v: unknown) => (f ? f(v) : null) ?? (v === null || v === undefined ? "—" : String(v));
   return { label, from: show(c.from), to: show(c.to) };
+}
+
+/** The changes of an event as listed: hours and minutes of the same time in one row. */
+export function describeChanges(changes: FieldChange[]) {
+  return changeRows(changes).map(({ change, text }) => ({ id: `${change.section}.${change.key}`, key: change.key, ...(text ?? describeChange(change)) }));
 }
 
 /** Shown wherever events are listed: BYD only reports state when asked. */
@@ -222,8 +226,8 @@ export function headline(ev: LiveEvent): string {
   if (locks.length && locks.every((c) => Number(c.to) === 2)) return "Carro trancado";
   if (locks.length && locks.every((c) => Number(c.to) === 1)) return "Carro destrancado";
   if (ev.changes.length) {
-    const d = describeChange(ev.changes[0]);
-    const more = ev.changes.length - 1;
+    const [d, ...rest] = describeChanges(ev.changes);
+    const more = rest.length;
     return `${d.label}: ${d.to}${more > 0 ? ` (+${more})` : ""}`;
   }
   return ev.summary ?? eventTitle(ev);
@@ -409,12 +413,11 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
       {ev.summary && ev.changes.length ? <p className="mt-1 text-xs text-ink-2">{ev.summary}</p> : null}
       {ev.changes.length ? (
         <ul className="mt-2 space-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
-          {ev.changes.map((c) => {
-            const d = describeChange(c);
+          {describeChanges(ev.changes).map((d) => {
             return (
-              <li key={`${c.section}.${c.key}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-ink-2">{d.label}</span>
-                <span className={`tabular ${isSensitive(c.key) ? "private-text" : ""}`}>
+                <span className={`tabular ${isSensitive(d.key) ? "private-text" : ""}`}>
                   <span className="text-ink-3 line-through decoration-ink-3/50">{d.from}</span> <span className="text-ink-3">→</span>{" "}
                   <span className="font-medium">{d.to}</span>
                 </span>
