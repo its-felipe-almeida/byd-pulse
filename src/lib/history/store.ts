@@ -90,6 +90,7 @@ function carTime(v: unknown): number | null {
 export function snapshotFrom(rt: Json | null, src: Snapshot["src"], extra: { charging?: Json | null; gps?: Json | null } = {}): Snapshot | null {
   if (!rt) return null;
   if (num(rt.onlineState) === 0 && !num(rt.elecPercent)) return null; // asleep placeholder
+  if (num(rt.elecPercent) === 0 && !num(rt.totalMileage) && !num(rt.enduranceMileage)) return null; // reply with every field at 0
   // The car's own timestamp for this reading, not when the dashboard received it.
   const t = carTime(rt.time) ?? Date.now();
   const soc = num(rt.elecPercent, { negativeIsNull: true }) ?? num(extra.charging?.soc, { negativeIsNull: true });

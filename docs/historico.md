@@ -37,6 +37,8 @@ Uma leitura não é gravada se:
 
 ## Preparação
 
+Por vezes a BYD responde com a bateria, a autonomia e o conta-quilómetros todos a 0. Essa resposta não é gravada, e as que versões anteriores gravaram ficam no ficheiro mas não entram em nenhum cálculo nem gráfico. Uma bateria realmente a 0% traz sempre o conta-quilómetros, por isso é mantida.
+
 Antes dos cálculos, leituras com menos de 30 segundos de diferença são juntas e o conta-quilómetros é impedido de andar para trás.
 
 ## Cargas

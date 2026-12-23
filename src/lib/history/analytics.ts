@@ -29,8 +29,16 @@ const DEDUPE_MS = 30_000;
 /** Poll interval used while the car is active. */
 const ACTIVE_GAP_MS = 5 * MIN;
 
+/**
+ * BYD sometimes answers with every field at 0 (battery, range and odometer) and then the real values again. A battery
+ * that is really at 0 % comes with the odometer. Older versions saved those replies: they stay in the file, unused.
+ */
+export function isEmptyReading(s: Pick<Snapshot, "soc" | "rangeKm" | "odoKm">): boolean {
+  return s.soc === 0 && !s.rangeKm && !s.odoKm;
+}
+
 export function normalize(snapshots: Snapshot[]): Snapshot[] {
-  const sorted = [...snapshots].filter((s) => s.t > 0).sort((a, b) => a.t - b.t);
+  const sorted = [...snapshots].filter((s) => s.t > 0 && !isEmptyReading(s)).sort((a, b) => a.t - b.t);
   const out: Snapshot[] = [];
   for (const s of sorted) {
     const prev = out[out.length - 1];

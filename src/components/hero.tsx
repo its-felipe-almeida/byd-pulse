@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
 import { chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
@@ -313,6 +313,8 @@ function smooth(p: { x: number; y: number }[]): string {
 function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; soc: number | null; readAt: number | null }) {
   const id = useId();
   const [box, { w, h }] = useSize();
+  /** The reading under the mouse or finger, by its time. */
+  const [picked, setPicked] = useState<number | null>(null);
   const view = useMemo(() => {
     const all = report?.socSeries ?? [];
     const last = all[all.length - 1];
@@ -328,11 +330,22 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
       const busy = <T extends { start: number; end: number }>(list: T[]) => list.some((x) => x.end > t - step && x.start <= t);
       return { t, soc: at(t), charged: busy(report?.charges ?? []), drove: busy(report?.trips ?? []) };
     });
-    // At most 60 points: the last reading of each slice of time.
+    // At most 120 points: the last reading of each slice of time.
     const slices = new Map<number, { t: number; soc: number }>();
-    for (const p of pts) if (p.t > start) slices.set(Math.floor(((p.t - start) / (end - start)) * 60), p);
+    for (const p of pts) if (p.t > start) slices.set(Math.floor(((p.t - start) / (end - start)) * 120), p);
     return { start, end, step, ticks, line: [{ t: start, soc: at(start) }, ...slices.values()] };
   }, [report, soc, readAt]);
+
+  // A finger leaves the details open when lifted; touching anywhere else closes them.
+  const wave = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (picked === null) return;
+    const close = (e: Event) => {
+      if (!wave.current?.contains(e.target as Node)) setPicked(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [picked]);
 
   if (!view)
     return (
@@ -347,12 +360,26 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
   const x = (t: number) => ((t - view.start) / (view.end - view.start)) * w;
   const y = (v: number) => h * (0.32 - ((v - mid) / span) * 0.46);
   const line = w ? smooth(view.line.map((p) => ({ x: x(p.t), y: y(p.soc) }))) : "";
+  // The "short" weekday is still the whole word in pt-PT ("segunda"), too wide for six labels on a phone.
+  const weekday = (t: number, long: boolean) => {
+    const name = new Date(t).toLocaleDateString("pt-PT", { weekday: "long" }).replace("-feira", "");
+    return long ? name : name.slice(0, 3);
+  };
   const label = (t: number, long: boolean) =>
     view.step >= DAY * 0.99
-      ? new Date(t).toLocaleDateString("pt-PT", { weekday: long ? "long" : "short" }).replace("-feira", "").replace(".", "")
+      ? weekday(t, long)
       : view.end - view.start > DAY
-        ? `${new Date(t).toLocaleDateString("pt-PT", { weekday: "short" }).replace(".", "")} ${new Date(t).getHours()}h`
+        ? `${weekday(t, long)} ${new Date(t).getHours()}h`
         : hhmm(t);
+
+  const pick = (e: PointerEvent<HTMLDivElement>) => {
+    const t = view.start + ((e.clientX - e.currentTarget.getBoundingClientRect().left) / w) * (view.end - view.start);
+    setPicked(view.line.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)).t);
+  };
+  const point = view.line.find((p) => p.t === picked) ?? null;
+  const during = <T extends { start: number; end: number }>(list: T[] | undefined) => (point ? list?.find((x) => x.start <= point.t && x.end >= point.t) : undefined);
+  const charge = during(report?.charges);
+  const trip = during(report?.trips);
 
   return (
     <section className="forecast" aria-label="Bateria ao longo do tempo">
@@ -364,32 +391,56 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
           </li>
         ))}
       </ol>
-      <div ref={box} className="wave">
-        {w ? (
-          <svg width={w} height={h} className="block overflow-visible" role="img" aria-label={`Bateria: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`}>
-            <defs>
-              <linearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1="0" x2={w} y1="0" y2="0">
-                <stop stopColor="#fff" stopOpacity="0.55" />
-                <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
-                <stop offset="1" stopColor="#fff" />
-              </linearGradient>
-              <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={h}>
-                <stop stopColor="#fff" stopOpacity="0.42" />
-                <stop offset="1" stopColor="#fff" stopOpacity="0" />
-              </linearGradient>
-              <clipPath id={`${id}c`}>
-                <rect className="wfill" y={-20} width={w} height={h + 20} />
-              </clipPath>
-            </defs>
-            <path d={`${line}V${h}H0Z`} fill={`url(#${id}f)`} clipPath={`url(#${id}c)`} />
-            {[
-              [6.2, 0.17],
-              [4.6, 0.26],
-              [3.4, 1],
-            ].map(([width, opacity]) => (
-              <path key={width} d={line} pathLength={1} className="wline" fill="none" stroke={`url(#${id}g)`} strokeWidth={width} strokeOpacity={opacity} strokeLinejoin="round" />
-            ))}
-          </svg>
+      <div
+        ref={wave}
+        className="wave"
+        onPointerDown={pick}
+        onPointerMove={pick}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setPicked(null)}
+        onPointerCancel={() => setPicked(null)}
+      >
+        <div ref={box} className="h-full">
+          {w ? (
+            <svg width={w} height={h} className="block overflow-visible" role="img" aria-label={`Bateria: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`}>
+              <defs>
+                <linearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1="0" x2={w} y1="0" y2="0">
+                  <stop stopColor="#fff" stopOpacity="0.55" />
+                  <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
+                  <stop offset="1" stopColor="#fff" />
+                </linearGradient>
+                <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={h}>
+                  <stop stopColor="#fff" stopOpacity="0.42" />
+                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
+                </linearGradient>
+                <clipPath id={`${id}c`}>
+                  <rect className="wfill" y={-20} width={w} height={h + 20} />
+                </clipPath>
+              </defs>
+              <path d={`${line}V${h}H0Z`} fill={`url(#${id}f)`} clipPath={`url(#${id}c)`} />
+              {[
+                [6.2, 0.17],
+                [4.6, 0.26],
+                [3.4, 1],
+              ].map(([width, opacity]) => (
+                <path key={width} d={line} pathLength={1} className="wline" fill="none" stroke={`url(#${id}g)`} strokeWidth={width} strokeOpacity={opacity} strokeLinejoin="round" />
+              ))}
+              {point ? (
+                <g>
+                  <line x1={x(point.t)} x2={x(point.t)} y1={0} y2={h} stroke="#fff" strokeOpacity={0.55} />
+                  <circle cx={x(point.t)} cy={y(point.soc)} r={6} fill="#fff" stroke="#04121b" strokeWidth={2} />
+                </g>
+              ) : null}
+            </svg>
+          ) : null}
+        </div>
+        {point ? (
+          <div className="wave-tip pop tabular" role="status" style={{ left: `clamp(var(--tip) / 2, ${x(point.t).toFixed(1)}px, 100% - var(--tip) / 2)` }}>
+            <span className="block text-ink-2">
+              {new Date(point.t).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "short" }).replace("-feira", "").replace(".", "")}, {hhmm(point.t)}
+            </span>
+            <span className="block text-base font-semibold">{fmt(point.soc, "", 0)}%</span>
+            {charge ? <span className="block">A carregar: de {fmt(charge.socStart, "", 0)}% a {fmt(charge.socEnd, "", 0)}%</span> : trip ? <span className="block">Em viagem: {fmt(trip.km, "km")}</span> : null}
+          </div>
         ) : null}
       </div>
       <ol className="days" aria-hidden>

@@ -519,10 +519,32 @@ option {
   height: calc(14 * var(--u));
 }
 .wave {
+  position: relative;
   height: calc(150 * var(--u));
   margin-top: calc(16 * var(--u));
+  /* Sideways follows the curve; up and down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.wave-tip {
+  --tip: 190px;
+  position: absolute;
+  bottom: calc(100% - 4px);
+  z-index: 10;
+  width: var(--tip);
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.2));
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .days {
+  pointer-events: none;
   margin-top: calc(-28 * var(--u));
   font-size: calc(13 * var(--u));
   font-weight: 500;

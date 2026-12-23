@@ -58,7 +58,7 @@ As leituras feitas em segundo plano aparecem quando voltas ao separador. No comp
 - **Avisos** junto à hora: carro destrancado, portas ou vidros abertos, alertas de pneus ou de sistemas.
 - **Frase principal**: em viagem, a carregar (com a hora estimada de fim) ou estacionado.
 - **Hora dos 80% e dos 100%** (só durante a carga): a hora estimada a que a bateria lá chega, com o dia quando já passa da meia-noite. Se o carro tiver um limite de carga abaixo de 100%, mostra a hora desse limite. Durante a carga há uma leitura a cada 5 minutos. Na Vercel, a página mostra a mais recente quando voltas ao separador. Com a última leitura a mais de 20 minutos avisa que a estimativa é antiga, e sem potência ou sem dados suficientes não mostra hora nenhuma. Em casa costuma acertar bem; em carga rápida, a hora dos 100% é a menos certa. Vê [como é calculada](historico.md#estimativa-da-carga).
-- **Curva da bateria**: últimos cinco dias, ou o que houver se for menos. O raio indica que houve carga nesse intervalo, o trajeto indica que houve viagem.
+- **Curva da bateria**: últimos cinco dias, ou o que houver se for menos. O raio indica que houve carga nesse intervalo, o trajeto indica que houve viagem. Passa o rato ou o dedo pela curva para ver o dia, a hora e a percentagem de cada leitura, e a viagem ou a carga que estava a decorrer. No telemóvel os detalhes ficam abertos até tocares fora da curva.
 - **Autonomia**: os quilómetros que restam, em grande no cartão principal, com a percentagem e a barra da bateria por baixo. A barra fica amarela com 20% ou menos, se o carro não estiver a carregar. Se o carro não enviar a autonomia, o cartão mostra a bateria.
 - **Outros cartões**: última viagem, consumo dos últimos 50 km e quilómetros.
 
