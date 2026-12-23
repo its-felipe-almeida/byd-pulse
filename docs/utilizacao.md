@@ -38,7 +38,7 @@ A página mostra logo a última leitura que o servidor tem (ou a última gravada
 
 Com o [Modo Viagem](#modo-viagem) ligado, só o botão **Atualizar** lê o carro.
 
-Passar de uma página para outra dentro da app nunca contacta o carro, por mais tempo que tenha passado. A leitura pode demorar até 30 segundos, porque o carro tem de acordar e responder. Quando a última verificação passa dos 10 minutos, o botão **Atualizar** ganha um ponto e um contorno amarelos a pedir que o carregues; o aviso desaparece depois de atualizar. A página não faz consultas periódicas.
+Passar de uma página para outra dentro da app nunca contacta o carro, por mais tempo que tenha passado. A leitura pode demorar até 30 segundos, porque o carro tem de acordar e responder. Quando a última verificação passa dos 10 minutos, o botão **Atualizar** ganha um ponto e um contorno amarelos a pedir que o carregues; o aviso desaparece depois de atualizar. A página nunca consulta o carro periodicamente.
 
 Se a BYD tiver recusado o último login, a página não contacta o carro e o botão **Atualizar** fica desativado até ao fim da pausa. Passa o rato por cima para veres a hora.
 
@@ -49,7 +49,7 @@ As leituras feitas em segundo plano aparecem quando voltas ao separador. No comp
 - **Última leitura às HH:MM:SS** é a hora da última leitura, automática ou pedida por ti. Um carro estacionado e a dormir responde muitas vezes com o último relatório que fez; nesse caso aparece **Verificado às HH:MM:SS · dados do carro das HH:MM**: a primeira hora é quando o painel perguntou, a segunda é a dos dados que o carro enviou.
 - **Modo Viagem ligado**, a amarelo: não há leituras automáticas. Carrega no aviso para abrires as Definições. Aparece no lugar da próxima leitura.
 - **Próxima leitura ≈ HH:MM** é a hora aproximada da próxima leitura automática. Na Vercel, é a primeira chamada do cron em que o carro já está na altura de ser lido. No computador, é a hora do temporizador da recolha. Quando não há hora para mostrar, diz porquê:
-  - **Leitura automática em curso**: o carro está a ser lido agora;
+  - **Leitura automática em curso**: o carro está a ser lido agora. Com a página à vista, ela vê sozinha se a leitura já acabou, no máximo cinco vezes e só na cópia do servidor, sem contactar o carro;
   - **Ver a leitura das HH:MM**: a hora já passou com a página aberta. Carrega para veres a leitura guardada, sem contactar o carro;
   - **Leitura automática em pausa**: a BYD recusou o último login. Carrega em **Atualizar**;
   - **Leitura automática parada**: só na Vercel, o cron-job.org não está a chamar o painel. Se fores o administrador, carrega para abrires a Administração;

@@ -57,6 +57,10 @@ import type { HistoryReport, NextReading } from "@/lib/history/types";
 
 type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null; travelMode?: boolean };
 
+/** The longest wait for something the server already has. */
+const ANSWER_MS = 30_000;
+/** Reading the car takes longer: up to 45 s for its turn, plus the car. After this, Atualizar can be used again. */
+const READ_MS = 180_000;
 /**
  * One request per URL at a time: React's development mode runs effects twice
  * on mount, and both runs then share the same answer.
@@ -65,7 +69,8 @@ const inflight = new Map<string, Promise<unknown>>();
 function getJson<T>(url: string): Promise<T> {
   let p = inflight.get(url) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(url).then((r) => r.json() as Promise<T>);
+    // A request cut off while the phone slept may never answer: without a limit it would hold back every later one.
+    p = fetch(url, { signal: AbortSignal.timeout(ANSWER_MS) }).then((r) => r.json() as Promise<T>);
     inflight.set(url, p);
     void p.finally(() => inflight.delete(url)).catch(() => {});
   }
@@ -78,6 +83,9 @@ type OverviewResponse = VehicleOverview & { cached?: boolean; error?: string };
 const RELOAD_READ_MS = 10 * 60_000;
 // Home decides once per page load whether to read the car; coming back to Home inside the app never does.
 let openDecided = false;
+
+/** When an open page looks at the server's copy, counted from the time of an automatic reading. */
+const LOOK_AFTER_MS = [20_000, 40_000, 70_000, 110_000, 185_000];
 
 export function Dashboard() {
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
@@ -133,11 +141,11 @@ export function Dashboard() {
       setLoading(true);
       setError(null);
       try {
-        const res = (await (await fetch(`/api/vehicles/${encodeURIComponent(vin)}${force ? `?refresh=1${manual ? "&manual=1" : ""}` : ""}`)).json()) as OverviewResponse;
+        const res = (await (await fetch(`/api/vehicles/${encodeURIComponent(vin)}${force ? `?refresh=1${manual ? "&manual=1" : ""}` : ""}`, { signal: AbortSignal.timeout(READ_MS) })).json()) as OverviewResponse;
         if (res.error) throw new Error(res.error);
         setData(res);
       } catch (e) {
-        setError((e as Error).message);
+        setError((e as Error).name === "TimeoutError" ? "O carro não respondeu a tempo." : (e as Error).message);
       } finally {
         setLoading(false);
         reading.current = false;
@@ -208,7 +216,7 @@ export function Dashboard() {
     if (!vin || peeking.current) return;
     peeking.current = true;
     try {
-      const r = await fetch(`/api/vehicles/${encodeURIComponent(vin)}?peek=1`);
+      const r = await fetch(`/api/vehicles/${encodeURIComponent(vin)}?peek=1`, { signal: AbortSignal.timeout(ANSWER_MS) });
       if (r.status !== 200) return;
       const fresh = (await r.json()) as OverviewResponse;
       if (fresh.error) return;
@@ -251,6 +259,35 @@ export function Dashboard() {
       live = false;
     };
   }, [vin, reportKey]);
+
+  /**
+   * In the cloud nothing tells an open page that an automatic reading ended. When its time passes with the page in
+   * view, the page looks at the server's copy a few times and stops as soon as the next time is known, or for good
+   * after the last look. Coming back to the page looks once. The car is never asked.
+   */
+  const nextAt = report && !report.demo ? report.collector.next.at : null;
+  useEffect(() => {
+    if (nextAt === null) return;
+    let looked = false;
+    const look = () => {
+      if (document.visibilityState !== "visible" || Date.now() < nextAt) return;
+      looked = true;
+      setReportKey((k) => k + 1);
+    };
+    const timers = LOOK_AFTER_MS.map((ms) => nextAt + ms - Date.now())
+      .filter((wait) => wait > 0 && wait < 2 ** 31)
+      .map((wait) => setTimeout(look, wait));
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", look);
+      // The time changed after a look: the reading ended, so bring what it saw.
+      if (looked) {
+        void peek();
+        announceRead();
+      }
+    };
+  }, [nextAt, peek]);
 
   // "Todos os dados" is for the administrator: the server decides; the hint only avoids a button that appears late.
   const adminHint = useAdminHint();
@@ -888,12 +925,12 @@ function readingTime(data: OverviewResponse): string {
   return `Última leitura às ${clockOf(Math.max(checked, car ?? 0))}`;
 }
 
-/** A reading takes up to about two minutes; after that, a page still showing it as next has not heard of it. */
-const READING_MS = 3 * 60_000;
+/** The server stops counting a cron call as still reading after 3 minutes; the last look comes just after that. */
+const READING_MS = 200_000;
 
 /**
- * When the car is read by itself again. The page asks nobody when that time passes: in the cloud a new reading only
- * reaches a page that is looked at again, so it then offers to show it (from the server, never from the car).
+ * When the car is read by itself again. When that time passes the page looks at the server's copy a few times
+ * (LOOK_AFTER_MS); if the reading still did not show up, it offers to look again (never at the car).
  */
 function nextReading(next: NextReading, now: number): NextChip | null {
   if (!now) return null;

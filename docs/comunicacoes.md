@@ -52,7 +52,7 @@ As páginas pedem os dados às [rotas `/api`](api.md) do próprio painel.
 | Definições | Definições da pessoa | Não |
 | Administração | Pessoas e estado da recolha | Só em **Testar o meu login na BYD**, que fala com a BYD mas não acorda o carro |
 
-**Eventos na página aberta.** `GET /api/live/[vin]` envia os eventos recentes uma vez e fecha. A página volta a pedi-los quando regressas ao separador e depois de uma leitura. Não há um pedido periódico.
+**Eventos na página aberta.** `GET /api/live/[vin]` envia os eventos recentes uma vez e fecha. A página volta a pedi-los quando regressas ao separador e depois de uma leitura. Quando chega a hora de uma leitura automática com a página à vista, Agora vê até cinco vezes, em três minutos, se ela já acabou. Só lê a cópia guardada. Não há outros pedidos periódicos.
 
 ## cron-job.org e Vercel
 
