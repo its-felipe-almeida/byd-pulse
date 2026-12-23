@@ -94,13 +94,60 @@ export function tireUnit(v: unknown): string {
 export type ChargeStatus = "charging" | "plugged" | "scheduled" | "idle" | "unknown";
 
 /**
+ * BYD's charge state code: 1 charging, 0/15 not, 9 scheduled. The car's own reading often has
+ * chargingState -1 ("nothing to report") with the real value in chargeState, so -1 is skipped.
+ */
+export function chargeCode(rt: Json | null | undefined, ch: Json | null | undefined): number | null {
+  for (const v of [ch?.chargingState, rt?.chargingState, rt?.chargeState]) {
+    const n = num(v, { negativeIsNull: true });
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+/** Power entering the battery while charging, in kW: `gl` (W) is the exact value of what chargePower rounds. */
+export function batteryPower(rt: Json | null, ch: Json | null): number | null {
+  const shown = num(rt?.chargePower ?? ch?.chargePower, { negativeIsNull: true });
+  const watts = num(rt?.gl);
+  if (watts !== null && watts > 0 && (shown === null || Math.abs(watts / 1000 - shown) <= 0.15 * shown + 0.1)) return watts / 1000;
+  if (shown !== null) return shown;
+  // Negative while charging; -1 and -999 mean nothing to report.
+  const rate = num(rt?.rate);
+  return rate !== null && rate < -1 && rate > -999 ? -rate : null;
+}
+
+/** BYD's own time to a full charge, in minutes: the car's countdown, or the charging page's. */
+export function bydMinutesLeft(rt: Json | null, ch: Json | null): number | null {
+  for (const [hour, minute] of [
+    [rt?.remainingHours, rt?.remainingMinutes],
+    [ch?.fullHour, ch?.fullMinute],
+    [rt?.fullHour, rt?.fullMinute],
+  ]) {
+    const h = num(hour, { negativeIsNull: true });
+    const m = num(minute, { negativeIsNull: true });
+    if ((h ?? 0) * 60 + (m ?? 0) > 0) return (h ?? 0) * 60 + (m ?? 0);
+  }
+  return null;
+}
+
+/** The charge limit set in the car (%), when BYD reports one. */
+export function chargeLimit(rt: Json | null, ch: Json | null): number | null {
+  const nested = Object.values(ch ?? {}).filter((v): v is Json => !!v && typeof v === "object" && !Array.isArray(v));
+  for (const o of [ch, ...nested, rt]) {
+    const n = num(o?.evSocLimit);
+    if (n !== null && n > 0 && n <= 100) return n;
+  }
+  return null;
+}
+
+/**
  * Is the charging cable in? Only the realtime reading is trusted: the
  * charging endpoint's connectState turns 1 right after the car is woken up
  * by a request and back to 0 later, cable or not (seen 2026-12-21/22).
  * true / false, or null when the reading doesn't say.
  */
 export function cablePlugged(rt: Json | null, ch: Json | null): boolean | null {
-  if (num(ch?.chargingState ?? rt?.chargingState ?? rt?.chargeState) === 1) return true;
+  if (chargeCode(rt, ch) === 1) return true;
   const c = num(rt?.connectState);
   if (c === 1) return true;
   if (c === 0 || c === -1) return false;
@@ -109,7 +156,7 @@ export function cablePlugged(rt: Json | null, ch: Json | null): boolean | null {
 
 /** Interpret BYD charge state codes (realtime chargingState / homePage chargingState). */
 export function chargeStatus(rt: Json | null, ch: Json | null): ChargeStatus {
-  const state = num(ch?.chargingState ?? rt?.chargingState ?? rt?.chargeState);
+  const state = chargeCode(rt, ch);
   const wait = num(ch?.waitStatus ?? rt?.waitStatus);
   if (state === 1) return "charging";
   if (state === 9 || wait === 1) return "scheduled";

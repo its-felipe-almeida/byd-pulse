@@ -51,7 +51,8 @@ Enquanto a página está aberta, também recebe o que o servidor for lendo em se
 - **Leitura das HH:MM:SS** é a hora da leitura. Um carro estacionado e a dormir responde muitas vezes com o último relatório que fez; nesse caso aparece **Verificado às HH:MM:SS · dados do carro das HH:MM**: a primeira hora é quando o painel perguntou, a segunda é a dos dados que o carro enviou.
 - **Olho** (no topo): desfoca só o que identifica o carro ou a ti, para partilhar o ecrã ou tirar capturas: matrícula, VIN, data de compra, localização (mapa, coordenadas, ligação ao Google Maps) e, em "Todos os dados", nos eventos e na exportação JSON, os campos sensíveis pelo nome. Tudo o resto fica visível. A escolha fica guardada neste browser.
 - **Avisos** junto à hora: carro destrancado, portas ou vidros abertos, alertas de pneus ou de sistemas.
-- **Frase principal**: em viagem, a carregar (com a hora prevista de fim) ou estacionado.
+- **Frase principal**: em viagem, a carregar (com a hora estimada de fim) ou estacionado.
+- **Hora dos 80% e dos 100%** (só durante a carga): a hora estimada a que a bateria lá chega, com o dia quando já passa da meia-noite. Se o carro tiver um limite de carga abaixo de 100%, mostra a hora desse limite. Atualiza-se com as leituras da recolha, a cada 5 minutos, sem pedidos novos ao carro. Com a última leitura a mais de 20 minutos avisa que a estimativa é antiga, e sem potência ou sem dados suficientes não mostra hora nenhuma. Em casa costuma acertar bem; em carga rápida, a hora dos 100% é a menos certa. Vê [como é calculada](historico.md#estimativa-da-carga).
 - **Curva da bateria**: últimos cinco dias, ou o que houver se for menos. O raio indica que houve carga nesse intervalo, o trajeto indica que houve viagem.
 - **Autonomia**: os quilómetros que restam, em grande no cartão principal, com a percentagem e a barra da bateria por baixo. A barra fica amarela com 20% ou menos, se o carro não estiver a carregar. Se o carro não enviar a autonomia, o cartão mostra a bateria.
 - **Outros cartões**: última viagem, consumo dos últimos 50 km e quilómetros.
@@ -67,7 +68,7 @@ Enquanto a página está aberta, também recebe o que o servidor for lendo em se
 | Pneus | Pressão por roda e alertas |
 | Climatização | Temperatura interior e definida, A/C, bancos e volante |
 | Sistemas e alertas | Propulsão, ABS, ESP, direção, airbags, revisão, arrefecimento, travão de estacionamento |
-| Carregamento | Cabo, tempo até à carga completa e carga agendada |
+| Carregamento | Cabo, tempo até à carga completa segundo a BYD e carga agendada |
 | Eventos recentes | Mensagens **por ler** da app BYD. As que já abriste no telemóvel não aparecem |
 | Manutenção | Revisões registadas na BYD |
 | Ficha do veículo | Modelo, matrícula, VIN, data de compra |

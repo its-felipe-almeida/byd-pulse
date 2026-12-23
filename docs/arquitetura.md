@@ -63,6 +63,7 @@ flowchart TD
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Grava e lê as leituras em disco |
 | [`src/lib/history/analytics.ts`](../src/lib/history/analytics.ts) | Deteta cargas e viagens e soma por dia e mês |
 | [`src/lib/history/report.ts`](../src/lib/history/report.ts) | Junta tudo no relatório que a página usa |
+| [`src/lib/charging/estimate.ts`](../src/lib/charging/estimate.ts) | Estima a hora dos 80% e dos 100% durante a carga |
 | [`src/lib/live/bus.ts`](../src/lib/live/bus.ts) | Regista eventos, calcula alterações e avisa as páginas abertas |
 
 ### Interface
@@ -73,6 +74,7 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 |---|---|
 | [`dashboard.tsx`](../src/components/dashboard.tsx) | Página Agora: carrega os dados e mostra os cartões de detalhe |
 | [`hero.tsx`](../src/components/hero.tsx) | Primeiro ecrã da página Agora |
+| [`charge-eta.tsx`](../src/components/charge-eta.tsx) | Hora estimada da carga, no primeiro ecrã |
 | [`history.tsx`](../src/components/history.tsx) | Página Histórico |
 | [`events-page.tsx`](../src/components/events-page.tsx) | Página Eventos |
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Página Definições, gerada a partir do `schema.ts` |

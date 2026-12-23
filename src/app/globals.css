@@ -388,6 +388,45 @@ option {
   color: rgba(255, 255, 255, 0.95);
   text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.55);
 }
+/* Estimated times of a charge in progress. */
+.eta,
+.eta-note {
+  margin-top: calc(16 * var(--u));
+  text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.55);
+}
+.eta dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(10 * var(--u)) calc(30 * var(--u));
+}
+.eta dt {
+  font-size: calc(13.5 * var(--u));
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+.eta dd {
+  font-size: calc(28 * var(--u));
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: calc(-0.7 * var(--u));
+  white-space: nowrap;
+}
+.eta dd small {
+  margin-left: calc(7 * var(--u));
+  font-size: calc(14 * var(--u));
+  letter-spacing: 0;
+}
+.eta p,
+.eta-note {
+  max-width: calc(480 * var(--u));
+  font-size: calc(13 * var(--u));
+  line-height: calc(19 * var(--u));
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+}
+.eta p {
+  margin-top: calc(7 * var(--u));
+}
 .rail {
   display: contents;
 }
@@ -504,6 +543,20 @@ option {
   }
   .blurb {
     width: calc(480 * var(--u));
+  }
+  /* Beside the headline: below it there is only room for the battery curve. */
+  .eta,
+  .eta-note {
+    position: absolute;
+    left: calc(500 * var(--u));
+    top: calc(66 * var(--u));
+    width: calc(400 * var(--u));
+    margin: 0;
+    padding-left: calc(26 * var(--u));
+    border-left: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .eta dd {
+    font-size: calc(34 * var(--u));
   }
   .rail {
     position: absolute;

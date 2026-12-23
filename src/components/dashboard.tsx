@@ -8,6 +8,7 @@ import {
   DOOR,
   LOCK,
   WINDOW,
+  bydMinutesLeft,
   cablePlugged,
   chargeStatus,
   fmt,
@@ -733,6 +734,7 @@ function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; err
   const startH = num(rt?.bookingChargingHour ?? rt?.chargeStartTimeHour, { negativeIsNull: true });
   const startM = num(rt?.bookingChargingMinute ?? rt?.chargeStartTimeMin, { negativeIsNull: true });
   const plugged = cablePlugged(rt, ch);
+  const left = bydMinutesLeft(rt, ch);
   return (
     <Card
       title="Carregamento"
@@ -742,8 +744,8 @@ function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; err
     >
       <Row label="Cabo">{plugged === true ? "Ligado" : plugged === false ? "Desligado" : "—"}</Row>
       <Row label="Bateria (módulo de carga)">{fmt(num(ch?.soc, { negativeIsNull: true }), "%")}</Row>
-      <Row label="Tempo até carga completa">
-        {num(ch?.fullHour, { negativeIsNull: true }) !== null ? `${num(ch?.fullHour)} h ${String(num(ch?.fullMinute) ?? 0).padStart(2, "0")} min` : "—"}
+      <Row label="Tempo até carga completa (BYD)">
+        {status === "charging" && left !== null ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")} min` : "—"}
       </Row>
       <Row label="Carga agendada">
         {bookingOn && startH !== null ? `Às ${String(startH).padStart(2, "0")}:${String(startM ?? 0).padStart(2, "0")}` : "Não"}

@@ -15,7 +15,7 @@ import { aesDecryptUtf8, aesEncryptHex, md5Hex, pwdLoginKey } from "../src/lib/b
 const require = createRequire(import.meta.url);
 const mqttPacket = createRequire(require.resolve("mqtt"))("mqtt-packet");
 
-/** accounts: { "a@x.pt": { password, cars: { VIN: { soc, lat } } } } */
+/** accounts: { "a@x.pt": { password, cars: { VIN: { soc, lat, realtime?, charging? } } } } */
 export async function fakeByd(accounts, dir) {
   const byId = new Map();
   const log = { logins: [], requests: [], foreign: [], refuse: null };
@@ -27,7 +27,7 @@ export async function fakeByd(accounts, dir) {
 
   const realtime = (car) => ({
     onlineState: 1, elecPercent: car.soc, enduranceMileage: car.soc * 4, totalMileage: 1000 + car.soc, speed: 0, chargingState: 0,
-    leftFrontTirepressure: 2.5, time: Math.floor(Date.now() / 1000), marker: car.marker,
+    leftFrontTirepressure: 2.5, time: Math.floor(Date.now() / 1000), marker: car.marker, ...car.realtime,
   });
 
   function answer(endpoint, outer) {
@@ -54,7 +54,7 @@ export async function fakeByd(accounts, dir) {
     }
     if (endpoint.includes("RealTime")) return ok(realtime(car));
     if (endpoint.includes("Gps")) return ok({ latitude: car.lat, longitude: -9.1, gpsTimeStamp: Math.floor(Date.now() / 1000) });
-    if (endpoint.includes("smartCharge")) return ok({ soc: car.soc, chargingState: 0 });
+    if (endpoint.includes("smartCharge")) return ok({ soc: car.soc, chargingState: 0, ...car.charging });
     return ok({});
   }
 

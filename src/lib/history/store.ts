@@ -1,6 +1,6 @@
 import "server-only";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { num } from "@/lib/format";
+import { chargeCode, num } from "@/lib/format";
 import { PRIVATE_FILE } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
@@ -92,8 +92,8 @@ export function snapshotFrom(rt: Json | null, src: Snapshot["src"], extra: { cha
   const t = carTime(rt.time) ?? Date.now();
   const soc = num(rt.elecPercent, { negativeIsNull: true }) ?? num(extra.charging?.soc, { negativeIsNull: true });
   const odo = num(rt.totalMileage);
-  const state = num(extra.charging?.chargingState ?? rt.chargingState ?? rt.chargeState);
-  const charging = state === null || state < 0 ? null : state === 1;
+  const state = chargeCode(rt, extra.charging);
+  const charging = state === null ? null : state === 1;
   const lat = num(extra.gps?.latitude);
   const lon = num(extra.gps?.longitude);
   const validGps = lat !== null && lon !== null && !(lat === 0 && lon === 0);

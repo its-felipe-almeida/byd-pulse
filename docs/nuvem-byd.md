@@ -90,6 +90,17 @@ Em condições normais cada pessoa acrescenta cerca de dois logins por dia (a se
 
 O `connectState` do endpoint de carga não indica o cabo: passa a 1 logo depois de um pedido acordar o carro e volta a 0 mais tarde, com ou sem cabo (visto a 21 e 22 de dezembro de 2026). O painel só considera o cabo ligado quando a leitura em tempo real o diz (`connectState` 1) ou quando o carro está a carregar. Ver `cablePlugged()` em [`format.ts`](../src/lib/format.ts).
 
+## Campos da carga
+
+Vistos numa carga real a 23 de dezembro de 2026:
+
+| Campo | Significado |
+|---|---|
+| `chargingState`, `chargeState` | 1 a carregar, 2 carga terminada, 9 agendada, 0 ou 15 sem carga. Na telemetria, `chargingState` vem a -1 (sem informação) e o valor certo está em `chargeState`; ver `chargeCode()` em [`format.ts`](../src/lib/format.ts) |
+| `gl` | Potência na bateria, em watts. `chargePower` é o mesmo valor arredondado, em kW |
+| `remainingHours`, `remainingMinutes` | Tempo até 100% na telemetria. No endpoint de carga chama-se `fullHour` e `fullMinute`. Corresponde a dividir a energia que falta pela potência, sem contar com o abrandamento final |
+| `evSocLimit` | Limite de carga, em % |
+
 ## MQTT
 
 Com a sessão ativa, o painel pede o endereço do servidor de notificações e liga-se por TLS. As mensagens vêm cifradas com a chave da sessão.

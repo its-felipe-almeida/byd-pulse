@@ -5,6 +5,7 @@ import { useCallback, useId, useMemo, useState, type CSSProperties, type ReactNo
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
 import { chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
+import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
 import { IconAlert, IconBattery, IconBolt, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
@@ -18,9 +19,6 @@ function readState(data: VehicleOverview | null) {
   const status = chargeStatus(rt, ch);
   const charging = status === "charging";
   const rate = num(rt?.rate);
-  const fullH = num(ch?.fullHour ?? rt?.fullHour, pos);
-  const fullM = num(ch?.fullMinute ?? rt?.fullMinute, pos);
-  const minsLeft = fullH !== null || fullM !== null ? (fullH ?? 0) * 60 + (fullM ?? 0) : null;
   const near = (data?.energy?.nearestEnergyConsumption ?? {}) as Json;
   const cum = (data?.energy?.cumulativeEnergyConsumption ?? {}) as Json;
   return {
@@ -32,7 +30,6 @@ function readState(data: VehicleOverview | null) {
     odometer: num(rt?.totalMileage) ?? num(data?.vehicle.totalMileage),
     power: charging ? (num(ch?.chargePower ?? rt?.chargePower) ?? (rate !== null && rate > -999 ? Math.abs(rate) : null)) : null,
     powerUnit: str(ch?.chargePowerUnit ?? rt?.chargePowerUnit) ?? "kW",
-    doneAt: data && charging && minsLeft ? data.fetchedAt + minsLeft * 60_000 : null,
     last50: num(near.avgEvConsumption) ?? num(rt?.recent50kmEnergy) ?? num(rt?.nearestEnergyConsumption),
     lifetime: num(cum.avgEvConsumption) ?? num(rt?.totalEnergy),
     inside: num(rt?.tempInCar),
@@ -44,9 +41,9 @@ type State = ReturnType<typeof readState>;
 /** What the doors, tyres and systems say, summed up by the dashboard. */
 export type Summary = { locked: boolean | null; ok: string[]; warnings: string[] };
 
-function headline(s: State, locked: boolean | null): [string, string] {
+function headline(s: State, locked: boolean | null, done: string | null): [string, string] {
   if (s.speed !== null && s.speed > 0) return ["Em viagem", `a ${fmt(s.speed, "km/h", 0)}`];
-  if (s.charging) return ["A carregar", s.doneAt ? `até às ${hhmm(s.doneAt)}` : s.power !== null ? `a ${fmt(s.power, s.powerUnit)}` : "neste momento"];
+  if (s.charging) return ["A carregar", done ? `até ${done}` : s.power !== null ? `a ${fmt(s.power, s.powerUnit)}` : "neste momento"];
   if (s.status === "plugged") return ["Estacionado", "e ligado à corrente"];
   if (s.status === "scheduled") return ["Estacionado", "com carga agendada"];
   return ["Estacionado", locked === null ? "e sem carregar" : locked ? "e trancado" : "e destrancado"];
@@ -71,7 +68,8 @@ export function Hero({
   onRetry: () => void;
 }) {
   const s = readState(data);
-  const [line1, line2] = data ? headline(s, summary.locked) : error ? ["Sem dados", "do carro"] : ["A ligar", "ao teu carro"];
+  const charge = useChargeView(data, report);
+  const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge)) : error ? ["Sem dados", "do carro"] : ["A ligar", "ao teu carro"];
   const first = data ? 0.1 : 0.56;
   const facts = [
     summary.ok.length ? `${summary.ok.join(", ")}.` : null,
@@ -128,6 +126,7 @@ export function Hero({
             {data ? facts.join(" ") : "O carro pode demorar até 30 segundos a responder."}
           </p>
         )}
+        {error ? null : <ChargeEta view={charge} delay={0.55} />}
       </div>
 
       <SocForecast report={report} soc={s.soc} readAt={data ? readAt(data) : null} />
