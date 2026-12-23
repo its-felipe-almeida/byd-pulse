@@ -98,6 +98,32 @@ test("driving, parked hours and pauses before the charge don't count", () => {
   assert.equal(e.rough, false);
 });
 
+// The real readings of 23 December 2026: a charge stopped at 13:46 at 61 %, another was seen at 16:10. The hours in
+// between counted as a very slow charge, and Agora said 100 % at 23:10 of the next day; BYD said 9 h 14 min.
+const day = (s) => Date.parse(`2026-12-23T${s}:00Z`);
+const stopped = [["12:56", 57, true], ["13:01", 58, true], ["13:16", 59, true], ["13:31", 60, true], ["13:41", 60, true], ["13:46", 61, false], ["14:16", 61, null], ["14:46", 61, false], ["15:17", 61, false], ["15:20", 61, false], ["15:22", 61, false], ["16:10", 62, true]].map(([t, soc, charging]) => ({ t: day(t), soc, charging }));
+const second = { ...base, soc: 62, readAt: day("16:16"), powerKw: 1.8644 };
+const left = (e) => (e.targets.at(-1).at - second.readAt) / MIN;
+
+test("a second charge after a stop does not count the hours stopped", () => {
+  const blind = stopped.map((p) => ({ t: p.t, soc: p.soc })); // the same levels, without knowing it was stopped
+  for (const [what, series, bydMinutes] of [["with BYD's time", stopped, 554], ["without it", stopped, null], ["state unknown", blind, null], ["state unknown, with BYD's time", blind, 554]])
+    near(left(estimateCharge({ ...second, bydMinutes, series })), 554, 15, what);
+  // Still at the level where the first charge stopped.
+  near(left(estimateCharge({ ...second, soc: 61, readAt: day("16:05"), series: blind.filter((p) => p.t < day("16:00")) })), 554, 20, "before the first new level");
+  // Two readings later nothing of the morning is in the measured speed either.
+  const later = [...stopped, { t: day("16:20"), soc: 62, charging: true }, { t: day("16:25"), soc: 63, charging: true }];
+  assert.equal(estimateCharge({ ...second, soc: 63, readAt: day("16:30"), series: later }).basis, "power");
+});
+
+test("far from BYD's own time, BYD's is used; close to it, ours", () => {
+  const far = estimateCharge({ ...base, powerKw: 0.6, bydMinutes: 583 });
+  assert.equal(far.basis, "byd");
+  near(minutes(far, 100), 583, 10, "100 %");
+  assert.equal(estimateCharge({ ...base, powerKw: 9, bydMinutes: 583 }).basis, "byd");
+  assert.equal(estimateCharge({ ...base, bydMinutes: 583 }).basis, "power");
+});
+
 test("the estimate moves little from one reading to the next", () => {
   const all = ramp(40, 15.5, 240);
   let last = null;

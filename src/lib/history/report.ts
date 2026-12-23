@@ -122,7 +122,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
       trips: trips.length,
     },
     collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0, next: { state: "off", at: null } } : collectorStatus(uid),
-    socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number })),
+    socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number, charging: s.charging })),
     period,
     periods,
     chartDays,

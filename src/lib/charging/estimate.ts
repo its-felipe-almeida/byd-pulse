@@ -14,6 +14,8 @@ export const STALE_MS = 20 * MIN;
 const WINDOW_MS = 90 * MIN;
 /** A gap between readings longer than this is not the same charge seen continuously. */
 const GAP_MS = 75 * MIN;
+/** Our speed may differ from the one in BYD's remaining time by this factor; beyond it, BYD's is used. */
+const BYD_SLACK = 1.3;
 const MEASURE_MIN_MS = 10 * MIN;
 /** A level first seen after a longer gap than this may have been reached well before: not a time to measure from. */
 const SHARP_MS = 11 * MIN;
@@ -47,6 +49,12 @@ function limitAt(soc: number): number {
   return LIMIT[LIMIT.length - 1][1];
 }
 
+export interface Level {
+  t: number;
+  soc: number;
+  charging?: boolean | null;
+}
+
 export interface ChargeInput {
   /** Battery level in the last reading (BYD gives whole numbers). */
   soc: number | null;
@@ -61,8 +69,8 @@ export interface ChargeInput {
   bydMinutes: number | null;
   /** Charge limit set in the car, when BYD reports one. */
   limitSoc: number | null;
-  /** Saved levels, oldest first. */
-  series: { t: number; soc: number }[];
+  /** Saved levels, oldest first; charging is false in a reading that saw the car not charging. */
+  series: Level[];
 }
 
 export interface ChargeTarget {
@@ -87,23 +95,31 @@ export type ChargeEstimate =
       fast: boolean;
     };
 
+/** Only what is left after the last reading that saw the car not charging: an earlier charge is another one. */
+function currentCharge(series: Level[]): Level[] {
+  return series.slice(series.findLastIndex((p) => p.charging === false) + 1);
+}
+
+/** Much longer without a new level than the power explains: the charge was stopped in between. */
+const paused = (ms: number, gain: number, expected: number | null) => expected !== null && ms > 2.5 * (gain / expected) * HOUR + 10 * MIN;
+
 /** The first reading at each new level of the charge in progress, oldest first. */
-function rises(series: { t: number; soc: number }[], expected: number | null): { t: number; soc: number }[] {
-  const out: { t: number; soc: number }[] = [];
+function rises(series: Level[], expected: number | null): Level[] {
+  const out: Level[] = [];
   for (let i = series.length - 1; i > 0; i--) {
     const [prev, cur] = [series[i - 1], series[i]];
     if (prev.soc > cur.soc || cur.t - prev.t > GAP_MS) break;
     if (prev.soc === cur.soc || cur.t - prev.t > SHARP_MS) continue;
-    const next = out[0];
-    // A pause (or a much slower stretch) in between: only what came after it counts.
-    if (next && expected && next.t - cur.t > 2.5 * ((next.soc - cur.soc) / expected) * HOUR + 10 * MIN) break;
+    // The next new level, or for the newest one the last reading, where at most 1 % more can be hidden.
+    const next = out[0] ?? { t: series[series.length - 1].t, soc: cur.soc + 1 };
+    if (paused(next.t - cur.t, next.soc - cur.soc, expected)) break;
     out.unshift(cur);
   }
   return out;
 }
 
 /** % per hour seen in the readings, or null while there are too few. */
-function measure(steps: { t: number; soc: number }[], readAt: number): { rate: number; gain: number; span: number } | null {
+function measure(steps: Level[], readAt: number): { rate: number; gain: number; span: number } | null {
   const last = steps[steps.length - 1];
   if (!last) return null;
   const first = steps.find((p) => p.t >= last.t - WINDOW_MS) ?? last;
@@ -117,7 +133,7 @@ function measure(steps: { t: number; soc: number }[], readAt: number): { rate: n
 export function estimateCharge(input: ChargeInput): ChargeEstimate {
   const { soc, readAt, capacityKwh, capacityKnown } = input;
   if (soc === null || soc < 0 || soc > 100 || !Number.isFinite(readAt)) return { kind: "none", reason: "no-data" };
-  const series = input.series.filter((p) => p.t < readAt);
+  const series = currentCharge(input.series.filter((p) => p.t < readAt));
   series.push({ t: readAt, soc });
 
   const power = input.powerKw;
@@ -152,6 +168,13 @@ export function estimateCharge(input: ChargeInput): ChargeEstimate {
     basis = "power";
     rough = true;
   } else return { kind: "none", reason: "no-data" };
+
+  // BYD's own time comes from the car. Far from it, the mistake is more likely to be here.
+  if (byByd !== null && (rate < byByd / BYD_SLACK || rate > byByd * BYD_SLACK)) {
+    rate = byByd;
+    basis = "byd";
+    rough = false;
+  }
 
   // Part of the next 1 % is already in: count it from the moment the level last changed.
   const step = steps[steps.length - 1];

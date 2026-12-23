@@ -60,9 +60,10 @@ O preço de uma carga fica guardado pela hora em que ela começou. Mantém-se se
 Durante uma carga, a página Agora mostra a hora estimada dos 80% e dos 100%. O cálculo está em [`estimate.ts`](../src/lib/charging/estimate.ts), é feito no browser com as leituras já recebidas e não fica gravado.
 
 1. **Velocidade pela potência**: potência que entra na bateria (`gl`, em watts, ou `chargePower`) ÷ capacidade. As perdas do carregador já estão descontadas.
-2. **Velocidade medida**: quanto a percentagem subiu na última hora e meia desta carga. Conta a partir de 2% ganhos em pelo menos 10 minutos, e ignora o que está antes de uma viagem ou de uma pausa.
+2. **Velocidade medida**: quanto a percentagem subiu na última hora e meia desta carga. Conta a partir de 2% ganhos em pelo menos 10 minutos, e ignora o que está antes de uma viagem, de uma pausa ou da última leitura que viu o carro sem carregar.
 3. **Junção**: a medida pesa mais à medida que a carga avança, até 80%. Se as duas discordarem muito, usa a mais lenta e avisa que a hora pode mudar. Se só houver uma, usa essa. Sem nenhuma, usa o tempo restante da BYD.
-4. **Abrandamento no fim**: a partir da velocidade atual, cada troço é limitado ao que a bateria aceita nesse nível. A curva segue a forma da [estimativa publicada para o ATTO 2 de 45,1 kWh](https://evkx.net/models/byd/atto_2/atto_2_45.12_kwh/chargingcurve/). Em casa quase não se nota; em carga rápida atrasa bastante os últimos 20%.
+4. **Travão**: se o ritmo calculado diferir mais de 30% do que está implícito no tempo restante da BYD, usa o da BYD.
+5. **Abrandamento no fim**: a partir da velocidade atual, cada troço é limitado ao que a bateria aceita nesse nível. A curva segue a forma da [estimativa publicada para o ATTO 2 de 45,1 kWh](https://evkx.net/models/byd/atto_2/atto_2_45.12_kwh/chargingcurve/). Em casa quase não se nota; em carga rápida atrasa bastante os últimos 20%.
 
 As horas são arredondadas a 5 minutos. Na única carga real registada até agora (23 de dezembro de 2026, 1,9 kW, dos 57% aos 61%), a estimativa para os 100% ficou a 4 minutos da previsão da BYD. A carga foi interrompida, por isso a hora final ainda não foi confirmada, e a carga rápida só foi testada com dados simulados.
 
