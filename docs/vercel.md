@@ -108,7 +108,7 @@ O que fazer:
 Confirmados em dezembro de 2026:
 
 - **Vercel Hobby** é só para uso pessoal. Se o repositório for privado, só publica commits feitos com a tua conta do GitHub ligada à Vercel. Se uma publicação aparecer como **Blocked**, confirma isso em [Authentication](https://vercel.com/account/settings/authentication).
-- **Supabase Free** tem 500 MB. O que está ocupado aparece em [Definições](supabase.md#espaço-usado). Um projeto sem uso durante uma semana é parado, mas o cron usa-o todos os dias. Não tem cópias de segurança: vê o ponto seguinte.
+- **Supabase Free** tem 500 MB. O que está ocupado aparece em [Administração](supabase.md#espaço-usado). Um projeto sem uso durante uma semana é parado, mas o cron usa-o todos os dias. Não tem cópias de segurança: vê o ponto seguinte.
 - **cron-job.org** desliga a tarefa depois de mais de 25 falhas seguidas. Se a recolha parar, vê primeiro aí.
 
 ## Cópias de segurança

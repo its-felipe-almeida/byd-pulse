@@ -7,6 +7,9 @@ import { AppHeader, Footer } from "./nav";
 import { PeopleCard, peopleCall, type PeopleState } from "./people-card";
 import { Card, Notice, Pill, Row, SkeletonCard, Stat } from "./ui";
 
+/** Database size included in the free plan of Supabase. */
+const SUPABASE_LIMIT = 500 * 1024 * 1024;
+
 /** "Administração": who uses the dashboard and how it is running. Never anything about somebody's car. */
 export function AdminPage() {
   const [state, setState] = useState<PeopleState | null>(null);
@@ -82,6 +85,9 @@ function SystemCard({ state }: { state: PeopleState }) {
         ) : null}
         <Row label="Recolhas com problemas">{failing === 0 ? <Pill tone="good">Nenhuma</Pill> : <Pill tone="warning">{failing === 1 ? "1 pessoa" : `${failing} pessoas`}</Pill>}</Row>
         <Row label="Leituras e eventos guardados">{measured ? bytes(people.reduce((sum, p) => sum + (p.bytes ?? 0), 0)) : "Indisponível"}</Row>
+        {state.supabaseBytes !== undefined ? (
+          <Row label="Espaço usado na Supabase">{state.supabaseBytes === null ? "Indisponível" : `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`}</Row>
+        ) : null}
       </div>
     </Card>
   );

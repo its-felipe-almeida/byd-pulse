@@ -35,6 +35,16 @@ async function storageBytes(uid: UserId): Promise<number | null> {
   }
 }
 
+/** What the whole Supabase database takes, as its 500 MB limit counts it. Null when supabase/esquema.sql was not run again. */
+async function supabaseBytes(): Promise<number | null> {
+  try {
+    return Number(await db().rpc("pulse_db_size", {}));
+  } catch (err) {
+    console.error("[administração] tamanho da base de dados:", (err as Error).message);
+    return null;
+  }
+}
+
 /**
  * How the dashboard is doing for one person. Only counts, times and sizes: no
  * car name, number, position or reading, and not the text of an error either,
@@ -59,13 +69,15 @@ async function person(u: User, me: User) {
 
 async function state(me: User) {
   const r = registry();
+  const [people, dbBytes] = await Promise.all([Promise.all(r.users.map((u) => person(u, me))), CLOUD ? supabaseBytes() : undefined]);
   return {
     max: MAX_USERS,
-    people: await Promise.all(r.users.map((u) => person(u, me))),
+    people,
     allowed: r.allowed,
     legacy: legacyState(),
     cloud: CLOUD,
     scheduler: CLOUD ? schedulerStatus() : null,
+    supabaseBytes: dbBytes,
     /** With BYD_OWNER_EMAIL set, who runs the dashboard is decided there and cannot be handed over here. */
     canTransfer: !ownerEmail(),
   };

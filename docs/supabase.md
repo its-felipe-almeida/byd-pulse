@@ -132,11 +132,11 @@ O conteúdo só abre com a `BYD_SECRET_KEY`. Se a perderes no computador e na Ve
 | Tentativas de login | Cerca de um dia |
 | Tudo de uma pessoa removida | Apagado no momento. As linhas dela em `pulse_docs` ficam sem conteúdo |
 
-**Esquecer conta** apaga a palavra-passe, a sessão, a lista de carros e a última leitura completa, mas mantém o histórico.
+Esquecer a conta, que só se faz [pela API](api.md#post-apiauthlogout), apaga a palavra-passe, a sessão, a lista de carros e a última leitura completa, mas mantém o histórico.
 
 ## Espaço usado
 
-O plano grátis tem 500 MB. Em **Definições → Estado do servidor**, a linha **Espaço usado na Supabase** mostra quanto está ocupado, por exemplo «29,9 MB de 500 MB».
+O plano grátis tem 500 MB. Em **Administração → Sistema**, a linha **Espaço usado na Supabase** mostra quanto está ocupado, por exemplo «29,9 MB de 500 MB».
 
 - Só a conta de `BYD_OWNER_EMAIL` a vê, e só no painel publicado na Vercel.
 - O valor é o de toda a base de dados, incluindo o que um projeto vazio já ocupa. Por isso é maior do que a soma das leituras e dos eventos.
@@ -151,8 +151,8 @@ O painel lê as tabelas diretamente e grava por estas funções, para cada grava
 | `pulse_save` | Grava ficheiros e linhas de uma só vez. Uma linha repetida é ignorada |
 | `pulse_lock`, `pulse_unlock` | Reservam e libertam a vez |
 | `pulse_attempt`, `pulse_attempts_clear` | Contam e limpam tentativas de login |
-| `pulse_db_size` | Tamanho de toda a base de dados, para a página Definições |
-| `pulse_usage` | Espaço ocupado por uma pessoa. Só o `npm run nuvem` a usa, para confirmar que as tabelas existem |
+| `pulse_db_size` | Tamanho de toda a base de dados, para a página Administração |
+| `pulse_usage` | Espaço ocupado por uma pessoa, para a página Administração. O `npm run nuvem` também a usa, para confirmar que as tabelas existem |
 | `pulse_prune` | Apaga os eventos antigos |
 | `pulse_drop_owner` | Apaga os dados de uma pessoa removida |
 | `pulse_count` | Conta linhas. O painel não a usa |

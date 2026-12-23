@@ -12,7 +12,7 @@ import { registry, type User } from "@/lib/users/registry";
  * Browser sessions for the dashboard. The cookie holds an expiry, the person's
  * id and a signature: the BYD e-mail and password stay on this computer. The
  * signing key lives in data/session.key (mode 600) and also signs the person's
- * own salt, so a new password or "Terminar em todos os dispositivos" ends every
+ * own salt, so a new password, or signing out everywhere, ends every
  * session of that person and nobody else's. Signing out also puts the cookie
  * on a list of ended sessions, so a copy of it stops working too.
  */
@@ -77,7 +77,7 @@ export function sessionUser(token: string | undefined): User | null {
   const want = Buffer.from(signature(exp, user));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got) || revoked().has(fingerprint(token))) return null;
-  // "Esquecer conta" deleted the BYD account: sign in again.
+  // The BYD account was forgotten (/api/auth/logout): sign in again.
   if (!(setting(user.id, "BYD_USERNAME") ?? "").trim() || !(setting(user.id, "BYD_PASSWORD") ?? "").trim()) return null;
   return user;
 }

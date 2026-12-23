@@ -8,13 +8,9 @@ Entra em `/login` com o e-mail e a palavra-passe da app BYD. A região, o país,
 
 A sessão no browser dura 30 dias. Todas as páginas exigem sessão iniciada.
 
-Há três formas de sair:
+**Sair**, no menu, termina a sessão só neste browser. A recolha em segundo plano continua.
 
-| Ação | Onde | Efeito |
-|---|---|---|
-| Sair / Terminar sessão | Barra lateral ou Definições | Termina a sessão só neste browser. A recolha em segundo plano continua |
-| Terminar em todos os dispositivos | Definições | Invalida as tuas sessões em todos os browsers. As das outras pessoas continuam |
-| Esquecer conta neste painel (no computador, «neste computador») | Definições | Apaga a tua palavra-passe guardada e termina as tuas sessões. A tua recolha para até entrares de novo. O histórico fica |
+Se mudares a palavra-passe na app da BYD, sai e entra de novo com a nova. O painel confirma-a com a BYD, guarda-a para a recolha automática e termina as tuas sessões abertas com a antiga noutros browsers. As das outras pessoas continuam.
 
 ## Várias pessoas
 
@@ -122,7 +118,7 @@ Uma só leitura gera vários eventos (o pedido, as respostas da BYD e a gravaç�
 
 As alterações aplicam-se logo, sem reiniciar o servidor. **Personalizado** indica um valor guardado pelo painel; **Repor padrão** volta ao valor do `.env.local` ou ao valor de origem.
 
-O cartão **Estado do servidor** mostra o que está a correr. Na Vercel, a conta de `BYD_OWNER_EMAIL` vê também o [espaço usado na Supabase](supabase.md#espaço-usado). O cartão tem três ações:
+O cartão **Estado do servidor** mostra o que está a correr. Tem três ações:
 
 - **Testar login na BYD** confirma que a BYD responde a esta conta. Se houver uma sessão BYD válida, usa-a em vez de fazer um login novo.
 - **Limpar cache** esquece a última leitura e a lista de carros em memória.
@@ -134,7 +130,7 @@ Só para o administrador, que tem um ícone próprio no menu, a seguir a Defini�
 
 - **Resumo**: pessoas registadas, e-mails autorizados que ainda não entraram, pessoas com a recolha a gravar e lugares livres.
 - **Pessoas**: quem tem acesso, desde quando, quantos carros tem, a última consulta e o espaço que o histórico ocupa. É aqui que [autorizas ou removes alguém](#várias-pessoas) e que apagas os ficheiros da versão anterior.
-- **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar e a hora da última chamada.
+- **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar, a hora da última chamada e o [espaço usado na Supabase](supabase.md#espaço-usado).
 
 A página não mostra nomes, posições nem leituras dos carros dos outros.
 

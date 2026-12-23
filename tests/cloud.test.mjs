@@ -203,12 +203,14 @@ test("a price set on one server is there on the other; signing out counts on bot
 });
 
 test("only BYD_OWNER_EMAIL gets the size of the database", { skip }, async () => {
-  const size = (await b.request("/api/settings", { cookie: ana })).json.supabaseBytes;
+  const size = (await b.request("/api/people", { cookie: ana })).json.supabaseBytes;
   assert.ok(Number.isInteger(size) && size > 1024 * 1024, String(size));
   assert.equal((await post(a, "/api/people", ana, { action: "allow", email: ZE })).status, 200);
   const ze = (await a.login(ZE, "pass.ze")).cookie;
   assert.ok(ze);
-  for (const r of [await a.request("/api/settings", { cookie: ze }), await post(a, "/api/settings", ze, { action: "clear-cache" })]) {
+  assert.equal((await a.request("/api/people", { cookie: ze })).status, 403);
+  for (const cookie of [ana, ze]) {
+    const r = await a.request("/api/settings", { cookie });
     assert.equal(r.status, 200, r.text);
     assert.ok(!r.text.includes("supabaseBytes"), r.text);
   }

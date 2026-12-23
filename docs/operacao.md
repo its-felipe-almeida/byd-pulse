@@ -7,7 +7,7 @@
 | Onde ver | O quê |
 |---|---|
 | Definições → **Estado do servidor** | Se a recolha está **A correr**, a hora da última leitura e o último erro |
-| Definições → **Espaço usado na Supabase** | Quanto falta para os 500 MB do plano grátis. Só para a conta de `BYD_OWNER_EMAIL` |
+| Administração → **Espaço usado na Supabase** | Quanto falta para os 500 MB do plano grátis. Só para a conta de `BYD_OWNER_EMAIL` |
 | [Administração](utilizacao.md#administração-admin) | Se o cron está a chamar, quem usa o painel e que recolhas têm problemas. Só para o administrador |
 | Página Eventos | Cada leitura, alteração e falha |
 | [cron-job.org](https://console.cron-job.org/jobs) | Se as chamadas estão a ser feitas e o que responderam |

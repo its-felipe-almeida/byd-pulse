@@ -51,7 +51,7 @@ Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` com te
 
 ### `POST /api/auth/logout`
 
-Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões dessa pessoa. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas.
+Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões dessa pessoa. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas. A página só usa a primeira forma, sem corpo.
 
 ## Carros
 
@@ -158,6 +158,7 @@ Só para o administrador: a conta de `BYD_OWNER_EMAIL` ou, num computador sem es
 | `legacy` | Se ainda há ficheiros da versão de um só utilizador |
 | `cloud` | Se corre na Vercel |
 | `scheduler` | Na Vercel, `calling` (se o cron chamou nos últimos 16 minutos) e `lastCall`. No computador é `null` |
+| `supabaseBytes` | Na Vercel, o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. No computador o campo não vem na resposta |
 | `canTransfer` | Se é possível passar o painel a outra pessoa. É `false` quando `BYD_OWNER_EMAIL` existe |
 
 Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). Não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros.
@@ -177,8 +178,6 @@ Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`
 ### `GET /api/settings`
 
 Devolve `cloud`, `role`, `settings`, `demo` e `collector`. A palavra-passe nunca é devolvida, só `isSet`.
-
-Na Vercel, a conta de `BYD_OWNER_EMAIL` recebe também `supabaseBytes`: o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. Para as outras contas, e no computador, o campo não vem na resposta. O mesmo vale para as respostas de `PUT` e `POST` que devolvem o estado.
 
 ### `PUT /api/settings`
 

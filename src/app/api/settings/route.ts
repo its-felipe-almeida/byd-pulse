@@ -1,4 +1,4 @@
-import { alone, db, stored } from "@/lib/cloud/mirror";
+import { alone, stored } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
 import { isDemoMode } from "@/lib/byd/config";
 import { currentUser } from "@/lib/auth/session";
@@ -9,22 +9,10 @@ import { record } from "@/lib/live/bus";
 import { SETTINGS } from "@/lib/settings/schema";
 import { settingsView } from "@/lib/settings/store";
 import { readJson } from "@/lib/security/request";
-import { MEMBER_MIN_POLL, normalizeEmail, type User } from "@/lib/users/registry";
+import { MEMBER_MIN_POLL, type User } from "@/lib/users/registry";
 
-/** What the whole Supabase database takes, as its 500 MB limit counts it. Only for BYD_OWNER_EMAIL: undefined leaves the field out of the answer. */
-async function supabaseBytes(user: User): Promise<number | null | undefined> {
-  if (!CLOUD || user.email !== normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "")) return undefined;
-  try {
-    return Number(await db().rpc("pulse_db_size", {}));
-  } catch (err) {
-    // Also when supabase/esquema.sql was not run again: the rest of the page does not depend on this.
-    console.error("[definições] tamanho da base de dados:", errorMessage(err));
-    return null;
-  }
-}
-
-async function state(user: User) {
-  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id), supabaseBytes: await supabaseBytes(user) };
+function state(user: User) {
+  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id) };
 }
 
 export const maxDuration = 120;
@@ -66,7 +54,7 @@ function validate(user: User, changes: Record<string, unknown>): { ok: Record<st
 export const GET = stored(async () => {
   const user = await currentUser();
   if (!user) return signedOut();
-  return Response.json(await state(user), { headers: { "Cache-Control": "no-store" } });
+  return Response.json(state(user), { headers: { "Cache-Control": "no-store" } });
 });
 
 export const PUT = stored(async (req: Request) => {
@@ -80,7 +68,7 @@ export const PUT = stored(async (req: Request) => {
   const res = await applySettings(user.id, checked.ok);
   if (!res.ok) return Response.json({ error: `${res.error}. Nada foi alterado.` }, { status: 400 });
   const { changed, relogin } = res;
-  return Response.json({ ...(await state(user)), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...state(user), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
 });
 
 export const POST = stored(async (req: Request) => {
@@ -90,7 +78,7 @@ export const POST = stored(async (req: Request) => {
   if (body?.action === "clear-cache") {
     const n = clearCache(user.id);
     record(user.id, { vin: null, source: "system", event: "settings", summary: "Cache limpa: a próxima leitura pergunta ao carro" });
-    return Response.json({ ...(await state(user)), cleared: n });
+    return Response.json({ ...state(user), cleared: n });
   }
   if (body?.action === "test-login") {
     if (isDemoMode(user.id)) return Response.json({ ok: true, demo: true, vehicles: 0 });
@@ -107,7 +95,7 @@ export const POST = stored(async (req: Request) => {
   }
   if (body?.action === "restart-collector") {
     restartCollector(user.id);
-    return Response.json(await state(user));
+    return Response.json(state(user));
   }
   return Response.json({ error: "Ação desconhecida" }, { status: 400 });
 });

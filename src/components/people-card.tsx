@@ -30,6 +30,8 @@ export interface PeopleState {
   cloud: boolean;
   /** The cron job that asks for the readings, only in the cloud. */
   scheduler: { calling: boolean; lastCall: number | null } | null;
+  /** Size of the Supabase database, only in the cloud; null when it could not be read. */
+  supabaseBytes?: number | null;
   canTransfer: boolean;
 }
 

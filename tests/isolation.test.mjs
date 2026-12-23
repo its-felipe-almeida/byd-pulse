@@ -149,6 +149,11 @@ test("signing out everywhere, or a new password, ends only that person's session
   accounts[RUI].password = "nova.rui";
   const changed = (await app.login(RUI, "nova.rui")).cookie;
   assert.ok(changed);
+  // It is saved: the next login with it does not ask BYD, and the old one no longer opens anything.
+  const asked = byd.log.logins.length;
+  assert.ok((await app.login(RUI, "nova.rui")).cookie);
+  assert.equal(byd.log.logins.length, asked);
+  assert.equal((await app.login(RUI, "pass.rui")).cookie, undefined);
   assert.equal((await app.request("/api/settings", { cookie: rui })).status, 401);
   assert.equal((await app.request("/api/settings", { cookie: eva })).status, 200);
   rui = changed;

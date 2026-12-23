@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { bytes, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { Card, Notice, Pill, Row, SkeletonCard } from "./ui";
@@ -15,8 +15,6 @@ interface State {
   /** Running on Vercel instead of on a computer. */
   cloud: boolean;
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
-  /** Size of the Supabase database. Only the account in BYD_OWNER_EMAIL receives it; null when it could not be read. */
-  supabaseBytes?: number | null;
 }
 
 const ICON: Record<string, ReactNode> = {
@@ -30,9 +28,6 @@ const INPUT =
   "h-10 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60";
 
 const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão" } as const;
-
-/** Database size included in the free plan of Supabase. */
-const SUPABASE_LIMIT = 500 * 1024 * 1024;
 
 async function call(method: "PUT" | "POST", body: unknown): Promise<State & { error?: string; changed?: string[]; ok?: boolean; vehicles?: number }> {
   const r = await fetch("/api/settings", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -119,7 +114,7 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <SessionCard state={state} busy={busy} run={run} />
+            <AccountCard state={state} />
             <StatusCard state={state} busy={busy} run={run} setState={setState} setNotice={setNotice} />
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>
@@ -314,9 +309,6 @@ function StatusCard({
         <Row label="Recolha em segundo plano">{c.running ? <Pill tone="good">A correr</Pill> : <Pill tone="neutral">Parada</Pill>}</Row>
         <Row label="Notificações da BYD (MQTT)">{mqtt}</Row>
         <Row label="Última consulta ao carro">{c.lastPoll ? timeAgo(c.lastPoll) : "—"}</Row>
-        {state.supabaseBytes !== undefined ? (
-          <Row label="Espaço usado na Supabase">{state.supabaseBytes === null ? "Indisponível" : `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`}</Row>
-        ) : null}
         {c.lastError ? <Row label="Último erro"><span className="text-critical">{c.lastError}</span></Row> : null}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -362,23 +354,12 @@ function StatusCard({
   );
 }
 
-function SessionCard({ state, busy, run }: { state: State; busy: string | null; run: (label: string, fn: () => Promise<void>) => Promise<void> }) {
+function AccountCard({ state }: { state: State }) {
   const user = state.settings.find((s) => s.key === "BYD_USERNAME");
   const val = (k: string) => state.settings.find((s) => s.key === k)?.value ?? "";
   const regionLabel = REGION_OPTIONS.find((r) => r.value === val("BYD_REGION"))?.label ?? val("BYD_REGION");
-  const logout = (label: string, body: object, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
-    void run(label, async () => {
-      const r = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) throw new Error(`Erro ${r.status}`);
-      // Full reload: drop the live stream and every cached state.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/login");
-    });
-  };
-  const btn = "h-9 rounded-lg px-3 text-sm font-medium ring-1 ring-inset ring-line transition hover:bg-surface-2 disabled:opacity-60";
   return (
-    <Card title="Conta e sessão" subtitle="Só tu vês o teu carro, o teu histórico e as tuas definições no painel." icon={<IconLock size={16} />}>
+    <Card title="Conta" subtitle="Só tu vês o teu carro, o teu histórico e as tuas definições no painel." icon={<IconLock size={16} />}>
       <div className="divide-y divide-line text-sm">
         <Row label="Conta">{user?.value ? <span className="break-all font-medium">{user.value}</span> : "—"}</Row>
         <Row label="Entrar com">{val("BYD_IDENTIFIER_TYPE") === "1" ? "Telemóvel" : "E-mail"}</Row>
@@ -388,32 +369,6 @@ function SessionCard({ state, busy, run }: { state: State; busy: string | null; 
         </Row>
         <Row label="Fuso horário">{val("BYD_TIME_ZONE")}</Row>
         <Row label="Acesso">{state.role === "owner" ? "Dono do painel" : "Convidado pelo dono do painel"}</Row>
-        <Row label="Palavra-passe da BYD">{state.cloud ? "Cifrada, na base de dados do painel" : "Cifrada, só no computador do painel"}</Row>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button className={`${btn} text-ink`} disabled={busy !== null} onClick={() => logout("logout", {})}>
-          Terminar sessão
-        </button>
-        <button
-          className={`${btn} text-ink-2`}
-          disabled={busy !== null}
-          onClick={() => logout("everywhere", { everywhere: true }, "Terminar a sessão em todos os browsers e telemóveis?")}
-        >
-          Terminar em todos os dispositivos
-        </button>
-        <button
-          className={`${btn} text-critical`}
-          disabled={busy !== null}
-          onClick={() =>
-            logout(
-              "forget",
-              { forget: true },
-              "Apagar o e-mail e a palavra-passe da BYD guardados no painel? A recolha em segundo plano pára até entrares de novo.",
-            )
-          }
-        >
-          {state.cloud ? "Esquecer conta neste painel" : "Esquecer conta neste computador"}
-        </button>
       </div>
     </Card>
   );

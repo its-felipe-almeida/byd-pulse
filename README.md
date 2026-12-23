@@ -37,8 +37,8 @@ O detalhe de cada ligação está em [Como tudo comunica](docs/comunicacoes.md),
 | **Agora** | `/home` | Estado do carro neste momento: bateria, autonomia, localização, portas, pneus, climatização, alertas |
 | **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
 | **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
-| **Definições** | `/settings` | Sessão, estado do servidor, atualizações, bateria e custos |
-| **Administração** | `/admin` | Pessoas com acesso e estado geral do painel. Só para o administrador |
+| **Definições** | `/settings` | Conta, estado do servidor, atualizações, bateria e custos |
+| **Administração** | `/admin` | Pessoas com acesso, estado geral do painel e espaço usado na Supabase. Só para o administrador |
 | **Entrar** | `/login` | Login com a conta da app BYD |
 
 O painel só lê dados. Não tranca, não climatiza nem envia qualquer outro comando ao carro.
