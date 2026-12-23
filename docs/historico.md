@@ -1,18 +1,18 @@
 # Histórico: recolha e cálculos
 
-A BYD só informa o estado atual do carro. O painel guarda leituras ao longo do tempo e deduz delas as cargas e as viagens. Nada é calculado no momento da gravação: o relatório é refeito a partir das leituras a cada pedido, por isso corrigir uma regra corrige também o passado.
+A BYD só informa o estado atual do carro. O painel guarda leituras ao longo do tempo e deduz delas as cargas e as viagens. As viagens e as cargas não são gravadas: o relatório é refeito a partir das leituras a cada pedido, por isso corrigir uma regra corrige também o passado.
 
 ## De onde vêm as leituras
 
 | Origem (`src`) | Quando |
 |---|---|
 | `poll` | Consulta em segundo plano: 30 minutos, ou 5 durante carga ou viagem |
-| `mqtt` | Notificação da BYD |
-| `manual` | Leitura completa, ao abrir a página Agora ou em Atualizar |
+| `mqtt` | Notificação da BYD. Na Vercel, só as que chegam durante uma leitura |
+| `manual` | Leitura completa, pedida pela página Agora (ao abrir, depois do login ou em Atualizar) |
 
 ## Formato
 
-Uma linha JSON por leitura, em `data/users/<id>/history/<VIN>.jsonl`. Exemplo com valores fictícios:
+Uma linha JSON por leitura. No computador fica em `data/users/<id>/history/<VIN>.jsonl`. Na Vercel, cada linha é cifrada e guardada na tabela [`pulse_lines`](supabase.md#pulse_lines). Exemplo com valores fictícios:
 
 ```json
 {"t":1767225600000,"src":"poll","soc":72,"rangeKm":298,"odoKm":18342,"speed":0,"charging":false,"chargePowerKw":null,"lat":null,"lon":null,"gpsT":null,"raw":{"realtime":{}},"insideTemp":21}
@@ -48,9 +48,12 @@ Uma carga junta leituras seguidas em que o carro diz estar a carregar, ou em que
 | Energia | % ganha × capacidade da bateria |
 | Potência | Máxima lida. Se não houver, a média: energia ÷ duração |
 | Tipo | DC acima de 22 kW, AC até esse valor |
-| Custo | Energia × preço |
+| Km adicionados | Autonomia indicada pelo carro no fim da carga menos a do início. Se faltar uma delas, ou se a diferença não for positiva, é uma estimativa marcada com ≈: % ganha × quilómetros por 1 % que o carro indicava nessa carga |
+| Custo | Energia × preço da carga: o que lhe deste no Histórico ou, sem ele, o de Definições. `0` é um preço (carregamento grátis) |
 
 A energia é a que **entrou na bateria**. O contador de casa ou do posto indica mais, porque há perdas no carregamento.
+
+O preço de uma carga fica guardado pela hora em que ela começou. Mantém-se se o início for recalculado ou se duas cargas passarem a ser uma só.
 
 ## Estimativa da carga
 
@@ -92,5 +95,5 @@ Por ordem: o valor em Definições, a estimativa pelo nome do modelo e, por fim,
 
 - Os dias e meses seguem o fuso `BYD_TIME_ZONE`. Uma viagem ou carga conta no dia em que começou.
 - O consumo médio só aparece a partir de 5 km no período.
-- O custo diário, semanal, mensal e total é a soma do custo das **viagens** (energia gasta × preço de cada viagem), para bater certo com a tabela das viagens. O custo de cada carga continua a usar o preço de Definições.
+- O custo diário, semanal, mensal e total é a soma do custo das **viagens** (energia gasta × preço de cada viagem), para bater certo com a tabela das viagens. O preço de uma carga só muda o custo dessa carga: não entra nestas somas nem altera as viagens.
 - «Custo por 100 km» é esse custo a dividir pelos quilómetros das viagens que têm preço.

@@ -26,8 +26,8 @@ O servidor da BYD rejeita relógios desacertados. Se a diferença passar de 30 s
 | `/control/getGpsInfo` e `getGpsInfoResult` | Posição | Sim |
 | `/vehicleInfo/vehicle/getEnergyConsumption` | Consumo | Não |
 | `/control/smartCharge/homePage` | Carregamento | Não |
-| `/maintenance?s=App.AppMaintenance.getInfoFromOthers` | Revisões | Não |
-| `/app/messageCenter/getUnReadMessageList` | Mensagens por ler | Não |
+| `/maintenance?s=App.AppMaintenance.getInfoFromOthers` | Revisões, no máximo de 6 em 6 horas | Não |
+| `/app/messageCenter/getUnReadMessageList` | Mensagens por ler, no máximo de 6 em 6 horas | Não |
 | `/app/emqAuth/getEmqBrokerIp` | Endereço do servidor MQTT | Não |
 
 A coluna «Acorda o carro» segue o comportamento assumido no código, não documentação da BYD.
@@ -39,6 +39,8 @@ Nas revisões, o e-mail do proprietário e os contactos e a localização da ofi
 Se o carro foi partilhado contigo por outra conta, os pedidos têm de o indicar. O cliente deduz isso da lista de carros e troca uma vez se a BYD responder que está errado.
 
 ## Sessão
+
+Os ficheiros `data/…` indicados aqui ficam, na Vercel, na [Supabase](supabase.md#pulse_docs), com o mesmo nome.
 
 Um login devolve uma sessão que o painel usa durante 12 horas no máximo. É guardada, cifrada, em `data/users/<id>/byd-session`, associada à conta e à palavra-passe (uma palavra-passe errada nunca reutiliza a sessão guardada), e reutilizada quando o servidor reinicia.
 
@@ -72,14 +74,14 @@ Depois da pausa, quem volta a tentar depende do erro:
 
 Enquanto esperam, a recolha e o MQTT só verificam o estado local, sem pedidos à BYD. Retomam sozinhos assim que houver sessão.
 
-Sem sessão, pedir a lista de carros (abrir qualquer página, ou o Histórico aberto a refazer o relatório a cada minuto) não faz login: usa a cópia guardada de cada pessoa (`vehicles.json`). Só ler o carro faz login.
+Sem sessão, pedir a lista de carros (abrir qualquer página) não faz login: usa a cópia guardada de cada pessoa (`vehicles.json`). Só ler o carro faz login.
 
 ### Com várias pessoas
 
-Todos os pedidos saem do mesmo endereço, e não se sabe se a BYD conta os logins por conta, por endereço ou por ambos. Por isso:
+No computador, todos os pedidos saem do mesmo endereço. Na Vercel, o endereço pode mudar. Não se sabe se a BYD conta os logins por conta, por endereço ou por ambos. Por isso:
 
-- os logins passam por uma fila, um de cada vez e com 5 segundos entre eles;
-- no arranque, a recolha de cada pessoa começa 20 segundos depois da anterior;
+- os logins passam por uma fila, um de cada vez e com 5 segundos entre eles (na Vercel, uma fila por servidor);
+- no arranque do computador, a recolha de cada pessoa começa 20 segundos depois da anterior. Na Vercel, o cron trata de uma pessoa de cada vez;
 - um 1033 de qualquer pessoa suspende os logins em segundo plano de todas até ao fim dessa pausa. Quem carregar em Atualizar pode tentar na mesma;
 - quem não é dono não pode pôr a consulta em segundo plano abaixo de 15 minutos;
 - há no máximo 10 pessoas.
@@ -103,17 +105,25 @@ Vistos numa carga real a 23 de dezembro de 2026:
 
 ## MQTT
 
-Com a sessão ativa, o painel pede o endereço do servidor de notificações e liga-se por TLS. As mensagens vêm cifradas com a chave da sessão.
+Com a sessão ativa, o painel pede o endereço do servidor de notificações e liga-se por TLS (porta 8883, se a BYD não indicar outra). O utilizador e a palavra-passe da ligação são calculados a partir da sessão. Subscreve um só canal, `oversea/res/<id da conta>`, e as mensagens vêm cifradas com a chave da sessão.
+
+| | Na Vercel | No computador |
+|---|---|---|
+| Quando está ligado | Abre antes de cada leitura e fecha 3 segundos depois | Sempre |
+| Se falhar | A leitura continua sem MQTT, e a próxima tenta de novo | Tenta mais tarde |
+
+O painel só recebe por MQTT. Nunca publica mensagens.
 
 | Evento | Conteúdo |
 |---|---|
 | `vehicleInfo` | Telemetria |
 | `vehicleStatusPush` | Estado por secções, juntas numa só |
 | `smartCharge` | Carregamento |
+| `remoteControl` | Resposta a um pedido de posição, com as coordenadas |
 | Outros | Registados sem interpretação |
 
 Na prática, estas mensagens chegam sobretudo em resposta a pedidos do próprio painel. A BYD não avisa quando alguém abre uma porta ou tranca o carro.
 
 Mensagens que não é possível decifrar pertencem a outra sessão da conta ou a uma chave antiga. São registadas como «Mensagem cifrada» e ignoradas.
 
-Ao terceiro erro de ligação seguido, o cliente para e tenta mais tarde, com esperas de 5, 15, 30 e 60 minutos. A sessão BYD é mantida.
+No computador, ao terceiro erro de ligação seguido, o cliente para e tenta mais tarde, com esperas de 5, 15, 30 e 60 minutos. A sessão BYD é mantida.

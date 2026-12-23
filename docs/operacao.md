@@ -1,6 +1,22 @@
 # Operação
 
-## Manter o servidor ligado
+## Na Vercel
+
+É o modo em uso. Não há nenhum servidor para manter ligado: o cron-job.org chama o painel e os dados ficam na Supabase. A publicação está em [Publicar na Vercel](vercel.md).
+
+| Onde ver | O quê |
+|---|---|
+| Definições → **Estado do servidor** | Se a recolha está **A correr**, a hora da última leitura e o último erro |
+| Definições → **Espaço usado na Supabase** | Quanto falta para os 500 MB do plano grátis. Só para a conta de `BYD_OWNER_EMAIL` |
+| [Administração](utilizacao.md#administração-admin) | Se o cron está a chamar, quem usa o painel e que recolhas têm problemas. Só para o administrador |
+| Página Eventos | Cada leitura, alteração e falha |
+| [cron-job.org](https://console.cron-job.org/jobs) | Se as chamadas estão a ser feitas e o que responderam |
+| Vercel → projeto → **Logs** | Erros do servidor, com o prefixo `[byd-pulse]` |
+| Supabase → **Table Editor** | Tamanhos e horas. O conteúdo está cifrado |
+
+De vez em quando, faz uma [cópia de segurança](vercel.md#cópias-de-segurança): o plano grátis da Supabase não as faz.
+
+## Manter o servidor ligado no computador
 
 A recolha corre dentro do processo do Next.js. Se o servidor parar, não há histórico desse período e não é possível recuperá-lo.
 
@@ -28,6 +44,8 @@ Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em d
 
 ## Ficheiros de dados
 
+Esta tabela é a do computador. Na Vercel, os mesmos ficheiros de cada pessoa ficam na Supabase: vê [Supabase: tabelas e dados](supabase.md).
+
 | Ficheiro | Conteúdo | Se for apagado |
 |---|---|---|
 | `data/users.json` | Quem usa o painel e quem está autorizado | O painel recusa-se a abrir, para ninguém entrar como dono. Repõe-no de uma cópia |
@@ -41,6 +59,7 @@ Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em d
 | `data/users/<id>/vehicles.json` | Última lista de carros | É criado de novo |
 | `data/users/<id>/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
 | `data/users/<id>/history/<VIN>.trip-prices.json` | Preços do kWh escolhidos viagem a viagem | As viagens voltam ao preço de Definições |
+| `data/users/<id>/history/<VIN>.charge-prices.json` | Preços do kWh escolhidos carga a carga | As cargas voltam ao preço de Definições |
 | `data/users/<id>/history/events.jsonl` | Registo de eventos | Perde-se o registo |
 | `data/moved-to-cloud.json` | Marca de que os dados foram enviados para a Supabase. O painel deste computador não abre enquanto existir | Dois painéis podem falar com a BYD ao mesmo tempo. Usa antes `npm run nuvem -- voltar` |
 | `.env.vercel` | Variáveis e chaves para a Vercel. **Segredo** | É criado de novo por `npm run nuvem`, mas com outro segredo do cron |
@@ -61,30 +80,30 @@ Acontece sozinho no primeiro arranque desta versão:
 
 Se for interrompido, recomeça ou termina no arranque seguinte. Se trocares o código com `npm run dev` a correr, o painel pede para reiniciares o servidor antes de mexer nos dados.
 
-Quando já não precisares de voltar atrás, usa **Apagar ficheiros antigos** em Definições → Pessoas. Apaga-os e retira a palavra-passe em texto simples também da cópia de segurança. O histórico fica nos dois sítios.
+Quando já não precisares de voltar atrás, usa **Apagar ficheiros antigos** em Administração → Pessoas. Apaga-os e retira a palavra-passe em texto simples também da cópia de segurança. O histórico fica nos dois sítios.
 
 ### Cópia de segurança
 
-Copia a pasta `data/` inteira. Guarda a cópia num sítio protegido: contém os trajetos de todas as pessoas. As palavras-passe vão cifradas e não se abrem sem `~/.byd-pulse/secret.key`. Guarda a chave noutro sítio, ou não a guardes: sem ela, cada pessoa só tem de escrever a palavra-passe de novo.
+Para os dados da Vercel, usa `npm run nuvem -- copia`. Para os do computador, copia a pasta `data/` inteira. Guarda a cópia num sítio protegido: contém os trajetos de todas as pessoas. As palavras-passe vão cifradas e não se abrem sem `~/.byd-pulse/secret.key`. Guarda a chave noutro sítio, ou não a guardes: sem ela, cada pessoa só tem de escrever a palavra-passe de novo.
 
 Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` (e a chave, para ninguém ter de entrar de novo na BYD) e só depois arranca o novo. Não deixes os dois a correr com a mesma conta.
 
 ## Segurança e privacidade
 
 - Todas as páginas e rotas exigem sessão, verificada em [`src/proxy.ts`](../src/proxy.ts). Só ficam públicos o login, o manifesto e os ícones.
-- O cookie contém uma data de validade e uma assinatura. Não contém credenciais. **Sair** invalida-o no servidor e fecha as ligações em tempo real em menos de 20 segundos.
-- A primeira conta a entrar fica dona. Depois só entram as pessoas que o dono autorizou, cada uma com a sua conta BYD. Um desconhecido com uma conta BYD válida é recusado sem a BYD ser consultada.
-- Cada pessoa só chega ao seu carro, histórico, eventos e definições. O dono vê no painel os e-mails e se a recolha está a correr, mais nada.
-- **Quem administra o computador consegue abrir os ficheiros de todos**, incluindo os trajetos, e o servidor consegue decifrar as palavras-passe. Quem entra tem de confiar em quem o gere.
+- O cookie contém uma data de validade e uma assinatura. Não contém credenciais. **Sair** invalida-o no servidor e, no computador, fecha as ligações em tempo real em menos de 20 segundos.
+- A primeira conta a entrar fica dona. Depois só entram as pessoas que o administrador autorizou, cada uma com a sua conta BYD. Um desconhecido com uma conta BYD válida é recusado sem a BYD ser consultada.
+- Cada pessoa só chega ao seu carro, histórico, eventos e definições. O administrador vê os e-mails, a data de entrada, o estado e a hora da última consulta, quantos carros cada pessoa tem e o espaço que o histórico ocupa. Não vê nomes, posições nem leituras dos carros dos outros.
+- **Quem administra o computador consegue abrir os ficheiros de todos**, incluindo os trajetos, e o servidor consegue decifrar as palavras-passe. Na Vercel acontece o mesmo com quem tiver a `BYD_SECRET_KEY`. Quem entra tem de confiar em quem gere o painel.
 - Mudar a palavra-passe termina todas as sessões abertas dessa pessoa, e só dela.
-- A palavra-passe guardada é comparada neste computador. A BYD só é consultada para uma conta nova ou uma palavra-passe diferente, no máximo 5 vezes falhadas por hora e por e-mail, e 12 no total, para ninguém provocar um bloqueio da conta.
+- A palavra-passe guardada é comparada pelo próprio painel. A BYD só é consultada para uma conta nova ou uma palavra-passe diferente, no máximo 5 vezes falhadas por hora e por e-mail, e 12 no total, para ninguém provocar um bloqueio da conta.
 - O login aceita no máximo 8 tentativas falhadas por endereço, e 40 no total, em cada 10 minutos.
-- Pedidos feitos por outros sites são recusados em todas as rotas, e o painel só responde a endereços locais. Para usar um domínio próprio, define `BYD_ALLOWED_HOSTS`.
+- Pedidos feitos por outros sites são recusados em todas as rotas, e o painel só responde a endereços locais ou ao endereço da Vercel. Para usar outro domínio, define `BYD_ALLOWED_HOSTS`.
 - Os cabeçalhos de segurança (CSP e outros) estão em [`next.config.ts`](../next.config.ts). Limitam de onde a página carrega conteúdo e para onde pode enviar dados.
 - As ligações à BYD usam sempre HTTPS e MQTT sobre TLS, com verificação do certificado.
 - `npm run secure` cifra a ligação na rede local. `npm run dev` e `npm start`, sozinhos, usam HTTP simples: junta `-- -H 127.0.0.1` para os limitar a este computador.
 - Não exponhas o painel do computador diretamente à internet. Para acesso de fora, usa uma VPN ou a versão da [Vercel](vercel.md#segurança).
-- As palavras-passe e as sessões da BYD são guardadas cifradas (AES-256-GCM), com a chave fora da pasta do projeto. Isto protege uma cópia da pasta: um zip, uma cópia de segurança, uma sincronização na nuvem. **Não protege** de quem já entrou neste utilizador do computador, porque o servidor precisa de as abrir sozinho. O histórico não é cifrado. Mantém o disco cifrado (FileVault, no Mac).
+- As palavras-passe e as sessões da BYD são guardadas cifradas (AES-256-GCM), com a chave fora da pasta do projeto. Isto protege uma cópia da pasta: um zip, uma cópia de segurança, uma sincronização na nuvem. **Não protege** de quem já entrou neste utilizador do computador, porque o servidor precisa de as abrir sozinho. No computador, o histórico não é cifrado; na Supabase é. Mantém o disco cifrado (FileVault, no Mac).
 
 **Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.
 
@@ -125,14 +144,43 @@ Tenta mais tarde ou acorda o carro com a app oficial.
 ### Faltam viagens ou cargas
 
 - Confirma em Definições que a recolha está **A correr** e vê o último erro.
-- O servidor pode ter estado parado, ou o computador suspenso.
+- Na Vercel, confirma que a tarefa do cron-job.org está ativa.
+- No computador, o servidor pode ter estado parado, ou o computador suspenso.
 - Viagens com menos de 0,5 km e cargas com menos de 1 % são ignoradas.
 - Com o carro parado, a consulta é a cada 30 minutos. Uma viagem curta entre duas consultas é detetada pelo conta-quilómetros, mas com horas aproximadas e poucos pontos GPS.
 
 ### Notificações MQTT com erro
 
-O painel volta a tentar sozinho, com esperas de 5, 15, 30 e 60 minutos. As consultas periódicas continuam a funcionar sem MQTT.
+No computador, o painel volta a tentar sozinho, com esperas de 5, 15, 30 e 60 minutos. Na Vercel, tenta de novo na leitura seguinte. As consultas periódicas continuam a funcionar sem MQTT.
+
+### «O agendador não está a chamar o painel»
+
+Só na Vercel. Passaram mais de 16 minutos sem uma chamada do cron-job.org. Abre a tarefa no cron-job.org e vê a última resposta:
+
+| Resposta | O que fazer |
+|---|---|
+| Tarefa desligada | Volta a ligá-la. O cron-job.org desliga-a depois de muitas falhas seguidas |
+| `401` | O segredo não é o da Vercel. Copia-o de novo com `npm run nuvem -- cron` |
+| `404` | O endereço está errado ou falta `/api/cron` |
+| `421` | O endereço não é o do painel publicado. Vê o ponto seguinte |
+| `503` | Falta uma variável na Vercel. A resposta diz qual |
+
+### «Endereço não permitido» (421)
+
+Aparece depois de mudar o domínio na Vercel. Publica de novo (**Redeploy**) para o painel conhecer o endereço novo, e atualiza-o no cron-job.org.
+
+### «Não foi possível chegar aos dados do painel» (503)
+
+A Supabase não respondeu ou recusou a chave. Confirma no site da Supabase que o projeto não está parado. Se a mensagem disser que a `BYD_SECRET_KEY` não é a que cifrou os dados, repõe na Vercel a de `~/.byd-pulse/secret.key`.
+
+### Espaço usado na Supabase: «Indisponível»
+
+Falta uma função na base de dados. Vê [Espaço usado](supabase.md#espaço-usado).
+
+### «O painel já está a ler o carro»
+
+Outra leitura está em curso, do cron ou de outro separador. Tenta de novo daqui a um minuto.
 
 ### Registos do servidor
 
-As mensagens da recolha aparecem na consola com o prefixo `[byd-collector]`. O detalhe está na página Eventos, com o filtro **Só erros e alertas**.
+No computador, as mensagens da recolha aparecem na consola com o prefixo `[byd-collector]`. O detalhe está na página Eventos, com o filtro **Só erros e alertas**.

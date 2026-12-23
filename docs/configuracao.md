@@ -6,13 +6,15 @@ Não é obrigatório configurar nada: basta entrar em `/login`. Este documento e
 
 Por ordem de prioridade:
 
-1. O que a própria pessoa guardou no painel (login e Definições), em `data/users/<id>/settings.json`.
-2. As variáveis de ambiente ou o `.env.local`, comuns a todos. Exceções: a conta BYD só serve a pessoa com esse e-mail, e a bateria e os custos só servem o dono.
+1. O que a própria pessoa guardou no painel (login e Definições), em `users/<id>/settings.json`: na pasta `data/` do computador ou na [Supabase](supabase.md).
+2. As variáveis de ambiente (na Vercel, em **Settings → Environment Variables**) ou o `.env.local`, comuns a todos. Exceções: a conta BYD só serve a pessoa com esse e-mail, e a bateria e os custos só servem o dono.
 3. O valor de origem.
 
 As definições estão descritas num único sítio, [`src/lib/settings/schema.ts`](../src/lib/settings/schema.ts), usado pelo servidor e pela página. A leitura e a escrita estão em [`store.ts`](../src/lib/settings/store.ts).
 
-Para usar o `.env.local`, cria-o na pasta do projeto, só com as variáveis que quiseres mudar, uma por linha. Reinicia o servidor depois de o alterar. Exemplo:
+Na Vercel, uma variável alterada só conta depois de publicares de novo (**Redeploy**).
+
+No computador, para usar o `.env.local`, cria-o na pasta do projeto, só com as variáveis que quiseres mudar, uma por linha. Reinicia o servidor depois de o alterar. Exemplo:
 
 ```bash
 BYD_POLL_MINUTES=60
@@ -42,22 +44,22 @@ Os valores de origem ainda são os do Brasil. Se preencheres a conta só no `.en
 
 | Variável | Origem | Descrição |
 |---|---|---|
-| `BYD_POLL_MINUTES` | `30` | Intervalo da consulta em segundo plano, de 0 a 1440 minutos. `0` desliga. Durante uma carga ou viagem passa a 5 minutos. Para quem não é dono, o mínimo é 15 |
+| `BYD_POLL_MINUTES` | `30` | Intervalo da consulta em segundo plano, de 0 a 1440 minutos. `0` desliga. Durante uma carga ou viagem passa a 5 minutos. Na Vercel não desce de 5, o intervalo do cron. Para quem não é dono, o mínimo é 15 |
 | `BYD_CACHE_SECONDS` | `300` | Tempo durante o qual uma leitura completa pode ser reaproveitada |
-| `BYD_MQTT` | `1` | Notificações da BYD em tempo real |
+| `BYD_MQTT` | `1` | Notificações da BYD (MQTT). Na Vercel, só durante cada leitura |
 | `BYD_COLLECTOR` | `1` | Recolha em segundo plano. Desligada, para também o MQTT e o histórico só recebe as leituras feitas pela página Agora |
 
-**Sobre `BYD_CACHE_SECONDS`:** quando a página Agora lê o carro ao abrir, pede sempre uma leitura nova, por isso ignora esta cache. O que evita leituras repetidas é um limite fixo de 10 minutos por separador (`AUTO_READ_MS`, em `dashboard.tsx`). O valor só conta para pedidos sem `refresh=1`, como o botão **Tentar de novo** depois de um erro. O texto de ajuda na página Definições ainda diz que abrir a página usa a cache, o que já não corresponde ao código.
+**Sobre `BYD_CACHE_SECONDS`:** quando a página Agora lê o carro ao abrir, pede sempre uma leitura nova, por isso ignora esta cache. O que evita leituras repetidas são as [regras da página](utilizacao.md#agora-home) e o limite fixo de 10 minutos ao recarregar (`RELOAD_READ_MS`, em `dashboard.tsx`). O valor só conta para pedidos sem `refresh=1`, como o botão **Tentar de novo** depois de um erro. O texto de ajuda na página Definições ainda diz que abrir a página usa a cache, o que já não corresponde ao código.
 
 ## Bateria e custos
 
 | Variável | Origem | Descrição |
 |---|---|---|
 | `BYD_BATTERY_KWH` | vazio | Capacidade útil, até 250 kWh. Vazio, é estimada pelo modelo |
-| `BYD_PRICE_KWH` | vazio | Preço por kWh por omissão. Cada viagem pode ter o seu no Histórico; este só se usa nas viagens sem preço próprio e nas cargas |
+| `BYD_PRICE_KWH` | vazio | Preço por kWh por omissão. Cada viagem e cada carga pode ter o seu no Histórico; este só se usa nas que não têm preço próprio |
 | `BYD_CURRENCY` | `EUR` | `EUR`, `BRL`, `USD` ou `GBP` |
 
-O preço de Definições aplica-se a todo o histórico, incluindo cargas antigas, exceto às viagens a que deste um preço próprio no Histórico.
+O preço de Definições aplica-se a todo o histórico, incluindo cargas antigas, exceto às viagens e cargas a que deste um preço próprio no Histórico.
 
 ## Outras variáveis
 
@@ -66,8 +68,8 @@ Só no ambiente ou no `.env.local`, sem campo na página.
 | Variável | Descrição |
 |---|---|
 | `DASHBOARD_PASSWORD` | Pede uma palavra-passe extra (HTTP Basic, qualquer utilizador) antes do login |
-| `BYD_ALLOWED_HOSTS` | Domínios próprios por onde o painel pode ser aberto, separados por vírgulas. IPs, `localhost` e nomes locais (`.local`, `.lan`, `.home`) não precisam |
-| `BYD_KEY_FILE` | Onde fica a chave que cifra as palavras-passe. Origem: `~/.byd-pulse/secret.key`. Não a ponhas dentro da pasta do projeto |
+| `BYD_ALLOWED_HOSTS` | Domínios próprios por onde o painel pode ser aberto, separados por vírgulas. IPs, `localhost`, nomes locais (`.local`, `.lan`, `.home`) e o endereço da Vercel não precisam |
+| `BYD_KEY_FILE` | Só no computador. Onde fica a chave que cifra as palavras-passe. Origem: `~/.byd-pulse/secret.key`. Não a ponhas dentro da pasta do projeto |
 | `PORT`, `HTTPS_PORT` | Portas de `npm run secure`. Só como variáveis de ambiente, não no `.env.local` |
 | `BYD_BASE_URL` | Endereço do servidor BYD, em vez do da região. Tem de ser `https://` |
 | `BYD_APP_VERSION`, `BYD_APP_INNER_VERSION`, `BYD_APP_NAME` | Versão e nome da app que o painel declara à BYD |
@@ -105,12 +107,12 @@ São precisas todas as linhas. Se algum valor da conta for diferente do que a p�
 
 ## Variáveis da Vercel
 
-Só para o painel [publicado na Vercel](vercel.md). `npm run nuvem` prepara-as todas. Com `SUPABASE_URL` definida, o painel passa a guardar os dados na Supabase, por isso não a ponhas no `.env.local`.
+Só para o painel [publicado na Vercel](vercel.md). `npm run nuvem` prepara-as todas no ficheiro `.env.vercel`, que é secreto e está fora do git. Sem alguma delas, o painel responde `503` e diz qual falta. Com `SUPABASE_URL` definida, o painel passa a guardar os dados na Supabase, por isso não a ponhas no `.env.local`.
 
 | Variável | Descrição |
 |---|---|
 | `SUPABASE_URL` | Endereço do projeto |
 | `SUPABASE_SECRET_KEY` | Chave secreta (`sb_secret_…`) |
-| `BYD_SECRET_KEY` | Conteúdo de `~/.byd-pulse/secret.key`. Cifra tudo o que vai para a Supabase |
-| `BYD_OWNER_EMAIL` | Única conta BYD que pode ser dona do painel |
-| `CRON_SECRET` | Segredo que o cron-job.org envia em `Authorization: Bearer …` |
+| `BYD_SECRET_KEY` | Conteúdo de `~/.byd-pulse/secret.key`. Cifra tudo o que vai para a Supabase e assina os cookies. **Se a mudares, os dados guardados deixam de abrir** |
+| `BYD_OWNER_EMAIL` | Conta BYD que fica dona de um painel vazio. É também a única que vê a página [Administração](utilizacao.md#administração-admin) e o espaço usado na Supabase. Num computador sem esta variável, a Administração é do dono, a primeira conta a entrar |
+| `CRON_SECRET` | Segredo que o cron-job.org envia em `Authorization: Bearer …`. Para o trocar, muda-o na Vercel, publica de novo e muda-o no cron-job.org |

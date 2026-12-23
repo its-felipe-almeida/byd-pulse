@@ -1,6 +1,6 @@
 # API interna
 
-Rotas usadas pelas páginas do painel. Não são uma API pública estável.
+Rotas usadas pelas páginas do painel e pelo cron-job.org. Não são uma API pública estável. Para a visão geral, vê [Como tudo comunica](comunicacoes.md).
 
 ## Regras comuns
 
@@ -8,22 +8,24 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 - Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
 - Todos os pedidos que não sejam `GET` exigem que o cabeçalho `Origin` seja o do próprio painel. Pedidos feitos por outros sites, incluindo `GET`, respondem `403`.
 - `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta de quem pede responde `404`.
-- Enquanto os dados não estiverem prontos (depois de uma atualização, ou com `data/users.json` danificado), tudo responde `503` com o motivo.
+- Enquanto os dados não estiverem prontos (depois de uma atualização, ou com `data/users.json` danificado), tudo responde `503` com o motivo. Na Vercel, também quando a Supabase falha ou faltam variáveis.
+- Um endereço que não seja o do painel responde `421`.
 - As respostas levam `Cache-Control: no-store` e os corpos aceites têm no máximo 16 KB.
 
 | Rota | Função | Contacta a BYD |
 |---|---|---|
 | `POST /api/auth/login` | Entrar | Se os dados da conta mudaram |
 | `POST /api/auth/logout` | Sair | Não |
-| `GET /api/vehicles` | Lista de carros | Se a cópia em memória tiver mais de uma hora |
+| `GET /api/vehicles` | Lista de carros | Se a cópia em memória tiver mais de uma hora. Na Vercel usa a cópia guardada |
 | `GET /api/vehicles/[vin]` | Leitura completa | Sim, salvo cache |
-| `POST /api/vehicles/[vin]/realtime` | Leitura leve, sem uso atual | Sim |
+| `POST /api/vehicles/[vin]/realtime` | Leitura leve, sem uso atual | Sim. Na Vercel, não |
 | `GET /api/live/[vin]` | Eventos em tempo real | Não |
 | `GET /api/events/[vin]` | Eventos guardados | Não |
 | `GET /api/history/[vin]` | Relatório do histórico | Só para a lista de carros |
 | `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
 | `PUT /api/history/[vin]/trip-price` | Preço do kWh de uma viagem | Não |
-| `GET`, `POST /api/people` | Pessoas com acesso, só para o dono | Não |
+| `PUT /api/history/[vin]/charge-price` | Preço do kWh de uma carga | Não |
+| `GET`, `POST /api/people` | Pessoas com acesso e estado do painel, só para o administrador | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
 | `GET /api/cron` | Consulta dos carros, só na Vercel. Pede `Authorization: Bearer <CRON_SECRET>` em vez de sessão | Só se for a altura |
 
@@ -59,7 +61,7 @@ Devolve `{"demo": false, "vehicles": […]}`. Com `?refresh=1` ignora a cópia e
 
 `loginPausedUntil` indica até quando os logins estão em pausa, em milissegundos, ou `null`.
 
-Se a BYD não responder, usa a última lista conhecida e acrescenta `"offline": true` e `"warning"` com o motivo.
+Sem sessão na BYD não faz login: usa a última lista guardada. Se a BYD não responder, usa a última lista conhecida e acrescenta `"offline": true` e `"warning"` com o motivo.
 
 ### `GET /api/vehicles/[vin]`
 
@@ -71,9 +73,11 @@ Se a BYD não responder, usa a última lista conhecida e acrescenta `"offline": 
 
 A resposta segue o tipo `VehicleOverview`, em [`types.ts`](../src/lib/byd/types.ts). As secções `realtime`, `gps`, `energy`, `charging`, `maintenance` e `notifications` trazem os campos originais da BYD, ou `null` se falharem. O motivo de cada falha está em `errors`.
 
+Na Vercel só há uma leitura de cada vez por pessoa. Se outra estiver em curso, espera até 45 segundos e, se já trouxer dados novos, usa-os. Se a vez não chegar, responde `502` a pedir para tentar daqui a um minuto.
+
 ### `POST /api/vehicles/[vin]/realtime`
 
-Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por carro. O resultado chega pelo canal em tempo real.
+Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por carro. O resultado chega pelo canal em tempo real. Na Vercel responde `{"skipped": true}`.
 
 ## Tempo real e eventos
 
@@ -85,7 +89,7 @@ Um proxy à frente do painel não pode acumular esta resposta. O cabeçalho `X-A
 
 ### `GET /api/events/[vin]?since=<ms>`
 
-Devolve `{"total", "truncated", "events"}`, do mais antigo para o mais recente, com o máximo de 5000. O formato está em `LiveEvent`, em [`live/types.ts`](../src/lib/live/types.ts).
+Devolve `{"total", "truncated", "events"}`, do mais antigo para o mais recente, com o máximo de 5000. Na Vercel pode devolver menos, para a resposta caber no limite de 4,5 MB. O formato está em `LiveEvent`, em [`live/types.ts`](../src/lib/live/types.ts).
 
 ## Histórico
 
@@ -115,13 +119,48 @@ Leituras antigas, gravadas sem a resposta, vão buscá-la ao registo de eventos 
 
 Guarda o preço por kWh de uma viagem. `key` é o `key` da viagem no relatório: o conta-quilómetros onde ela acabou, que não muda quando as horas da viagem são recalculadas. `price` aceita número ou texto com vírgula ou ponto, de 0 a 100. `0` é um preço (carregamento grátis); `null` ou `""` apaga-o e a viagem volta ao preço de Definições. Fica em `data/users/<id>/history/<VIN>.trip-prices.json`.
 
+### `PUT /api/history/[vin]/charge-price`
+
+```json
+{ "key": "at:1766500000000", "price": "0,15" }
+```
+
+Guarda o preço por kWh de uma carga, com as mesmas regras de `price`. `key` é o `key` da carga no relatório: a hora de início, em milissegundos. Fica em `data/users/<id>/history/<VIN>.charge-prices.json` e não altera viagens nem totais.
+
+No relatório, cada carga traz `priceKwh` (o preço usado), `ownPrice` (se é próprio dessa carga), `cost`, `kmAdded` (quilómetros de autonomia que a carga juntou, ou `null`) e `kmEstimated` (se `kmAdded` foi estimado pela percentagem).
+
+## Cron
+
+### `GET /api/cron`
+
+Só na Vercel. O cron-job.org chama-a de 5 em 5 minutos com `Authorization: Bearer <CRON_SECRET>`.
+
+| Resposta | Significado |
+|---|---|
+| `200` `{"ok": true}` | Chamada aceite. A leitura do carro, se estiver na altura, é feita a seguir |
+| `401` | Segredo errado ou em falta |
+| `404` | O painel não está em modo Vercel |
+| `503` | Faltam variáveis de ambiente |
+
+O `200` não diz se o carro foi lido. O resultado está em Definições e nos Eventos. O que acontece a cada chamada está em [Como tudo comunica](comunicacoes.md#cron-joborg-e-vercel).
+
 ## Pessoas
 
-Só para o dono. As outras pessoas recebem `403`.
+Só para o administrador: a conta de `BYD_OWNER_EMAIL` ou, num computador sem essa variável, o dono. As outras pessoas recebem `403`.
 
 ### `GET /api/people`
 
-Devolve `people` (id, e-mail, papel e estado da recolha), `allowed` (e-mails autorizados que ainda não entraram), `max` e `legacy` (se ainda há ficheiros da versão de um só utilizador). Não inclui nada sobre os carros.
+| Campo | Conteúdo |
+|---|---|
+| `people` | Uma entrada por pessoa, descrita abaixo |
+| `allowed` | E-mails autorizados que ainda não entraram |
+| `max` | Número máximo de pessoas |
+| `legacy` | Se ainda há ficheiros da versão de um só utilizador |
+| `cloud` | Se corre na Vercel |
+| `scheduler` | Na Vercel, `calling` (se o cron chamou nos últimos 16 minutos) e `lastCall`. No computador é `null` |
+| `canTransfer` | Se é possível passar o painel a outra pessoa. É `false` quando `BYD_OWNER_EMAIL` existe |
+
+Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). Não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros.
 
 ### `POST /api/people`
 
@@ -130,14 +169,16 @@ Devolve `people` (id, e-mail, papel e estado da recolha), `allowed` (e-mails aut
 | `{"action": "allow", "email": "…"}` | Autoriza um e-mail |
 | `{"action": "disallow", "email": "…"}` | Cancela uma autorização ainda não usada |
 | `{"action": "remove", "id": "…"}` | Tira a pessoa e **apaga os dados dela** |
-| `{"action": "transfer", "id": "…"}` | Passa o painel para outra pessoa |
+| `{"action": "transfer", "id": "…"}` | Passa o painel para outra pessoa. Responde `400` quando `BYD_OWNER_EMAIL` existe |
 | `{"action": "remove-legacy"}` | Apaga os ficheiros da versão anterior |
 
 ## Definições
 
 ### `GET /api/settings`
 
-Devolve `role`, `settings`, `demo`, `collector` e `storage`. A palavra-passe nunca é devolvida, só `isSet`.
+Devolve `cloud`, `role`, `settings`, `demo` e `collector`. A palavra-passe nunca é devolvida, só `isSet`.
+
+Na Vercel, a conta de `BYD_OWNER_EMAIL` recebe também `supabaseBytes`: o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. Para as outras contas, e no computador, o campo não vem na resposta. O mesmo vale para as respostas de `PUT` e `POST` que devolvem o estado.
 
 ### `PUT /api/settings`
 
@@ -153,4 +194,4 @@ Os valores são texto e `null` repõe o padrão. Tudo é validado antes de grava
 |---|---|
 | `clear-cache` | Esquece as leituras e a lista de carros em memória |
 | `test-login` | Pede a lista de carros à BYD para confirmar o acesso |
-| `restart-collector` | Reinicia a recolha e o MQTT |
+| `restart-collector` | Reinicia a recolha e o MQTT. Na Vercel, marca a leitura para a próxima chamada do cron |

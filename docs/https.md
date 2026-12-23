@@ -1,5 +1,7 @@
 # HTTPS e acesso pelo telemóvel
 
+Só para o painel a correr no computador. Na [Vercel](vercel.md), a ligação já é HTTPS e não é preciso certificado nenhum no telemóvel.
+
 Com `npm run secure`, o tráfego entre o telemóvel e o painel é cifrado.
 
 | Onde | Endereço |

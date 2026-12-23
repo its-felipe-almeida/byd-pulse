@@ -14,22 +14,22 @@ Há três formas de sair:
 |---|---|---|
 | Sair / Terminar sessão | Barra lateral ou Definições | Termina a sessão só neste browser. A recolha em segundo plano continua |
 | Terminar em todos os dispositivos | Definições | Invalida as tuas sessões em todos os browsers. As das outras pessoas continuam |
-| Esquecer conta neste computador | Definições | Apaga a tua palavra-passe guardada e termina as tuas sessões. A tua recolha para até entrares de novo. O histórico fica |
+| Esquecer conta neste painel (no computador, «neste computador») | Definições | Apaga a tua palavra-passe guardada e termina as tuas sessões. A tua recolha para até entrares de novo. O histórico fica |
 
 ## Várias pessoas
 
-A primeira conta a entrar fica **dona** do painel. Para juntar alguém:
+A primeira conta a entrar fica **dona** do painel. Quem o administra é a conta de `BYD_OWNER_EMAIL` ou, num computador sem essa variável, o dono. Para juntar alguém, o administrador:
 
-1. Em Definições → **Pessoas**, escreve o e-mail da conta BYD dessa pessoa e carrega em **Autorizar**.
-2. A pessoa abre o endereço do painel e entra com esse e-mail e a palavra-passe dela da app BYD.
+1. Em Administração → **Pessoas**, escreve o e-mail da conta BYD dessa pessoa e carrega em **Autorizar**.
+2. Diz-lhe para entrar: a pessoa abre o endereço do painel e entra com esse e-mail e a palavra-passe dela da app BYD.
 
 Quem não estiver na lista não entra, mesmo com uma conta BYD válida. Cada pessoa vê só o seu carro, histórico, eventos e definições.
 
-O dono pode ainda cancelar uma autorização, **remover** uma pessoa (apaga o histórico, as definições e a palavra-passe dela, sem recuperação) ou **tornar dono** outra pessoa.
+O administrador pode ainda cancelar uma autorização ou **remover** uma pessoa (apaga o histórico, as definições e a palavra-passe dela, sem recuperação). **Tornar dono** outra pessoa só aparece sem `BYD_OWNER_EMAIL`; com ela, o administrador só muda nessa variável.
 
-Diz a quem convidares que a palavra-passe da BYD fica guardada, cifrada, no computador do painel, e que quem o gere consegue tecnicamente abrir os ficheiros. Vê [Segurança](operacao.md#segurança-e-privacidade).
+Diz a quem convidares que a palavra-passe da BYD fica guardada, cifrada, nos dados do painel, e que quem o gere consegue tecnicamente abri-los. Vê [Segurança](operacao.md#segurança-e-privacidade).
 
-Se mudares o e-mail da tua conta BYD: autoriza o novo, entra com ele e torna-o dono. É tratado como outra pessoa, por isso o histórico antigo fica na conta antiga.
+Se mudares o e-mail da tua conta BYD: autoriza o novo, entra com ele e torna-o dono. Na Vercel, em vez de o tornares dono, muda `BYD_OWNER_EMAIL` e publica de novo. É tratado como outra pessoa, por isso o histórico antigo fica na conta antiga.
 
 ## Agora (`/home`)
 
@@ -40,11 +40,11 @@ A página mostra logo a última leitura que o servidor tem (ou a última gravada
 - quando recarregas Agora e a última verificação tem 10 minutos ou mais;
 - quando carregas em **Atualizar**.
 
-Passar de uma página para outra dentro da app nunca contacta o carro, por mais tempo que tenha passado. A leitura pode demorar até 30 segundos, porque o carro tem de acordar e responder. Quando a última verificação passa dos 10 minutos, o botão **Atualizar** ganha um ponto e um contorno amarelos a pedir que o carregues; o aviso desaparece depois de atualizar. A página não faz consultas periódicas; as leituras da recolha em segundo plano chegam sozinhas.
+Passar de uma página para outra dentro da app nunca contacta o carro, por mais tempo que tenha passado. A leitura pode demorar até 30 segundos, porque o carro tem de acordar e responder. Quando a última verificação passa dos 10 minutos, o botão **Atualizar** ganha um ponto e um contorno amarelos a pedir que o carregues; o aviso desaparece depois de atualizar. A página não faz consultas periódicas.
 
 Se a BYD tiver recusado o último login, a página não contacta o carro e o botão **Atualizar** fica desativado até ao fim da pausa. Passa o rato por cima para veres a hora.
 
-Enquanto a página está aberta, também recebe o que o servidor for lendo em segundo plano.
+As leituras feitas em segundo plano aparecem quando voltas ao separador. No computador, aparecem na hora, com a página aberta.
 
 ### Primeiro ecrã
 
@@ -52,7 +52,7 @@ Enquanto a página está aberta, também recebe o que o servidor for lendo em se
 - **Olho** (no topo): desfoca só o que identifica o carro ou a ti, para partilhar o ecrã ou tirar capturas: matrícula, VIN, data de compra, localização (mapa, coordenadas, ligação ao Google Maps) e, em "Todos os dados", nos eventos e na exportação JSON, os campos sensíveis pelo nome. Tudo o resto fica visível. A escolha fica guardada neste browser.
 - **Avisos** junto à hora: carro destrancado, portas ou vidros abertos, alertas de pneus ou de sistemas.
 - **Frase principal**: em viagem, a carregar (com a hora estimada de fim) ou estacionado.
-- **Hora dos 80% e dos 100%** (só durante a carga): a hora estimada a que a bateria lá chega, com o dia quando já passa da meia-noite. Se o carro tiver um limite de carga abaixo de 100%, mostra a hora desse limite. Atualiza-se com as leituras da recolha, a cada 5 minutos, sem pedidos novos ao carro. Com a última leitura a mais de 20 minutos avisa que a estimativa é antiga, e sem potência ou sem dados suficientes não mostra hora nenhuma. Em casa costuma acertar bem; em carga rápida, a hora dos 100% é a menos certa. Vê [como é calculada](historico.md#estimativa-da-carga).
+- **Hora dos 80% e dos 100%** (só durante a carga): a hora estimada a que a bateria lá chega, com o dia quando já passa da meia-noite. Se o carro tiver um limite de carga abaixo de 100%, mostra a hora desse limite. Durante a carga há uma leitura a cada 5 minutos. Na Vercel, a página mostra a mais recente quando voltas ao separador. Com a última leitura a mais de 20 minutos avisa que a estimativa é antiga, e sem potência ou sem dados suficientes não mostra hora nenhuma. Em casa costuma acertar bem; em carga rápida, a hora dos 100% é a menos certa. Vê [como é calculada](historico.md#estimativa-da-carga).
 - **Curva da bateria**: últimos cinco dias, ou o que houver se for menos. O raio indica que houve carga nesse intervalo, o trajeto indica que houve viagem.
 - **Autonomia**: os quilómetros que restam, em grande no cartão principal, com a percentagem e a barra da bateria por baixo. A barra fica amarela com 20% ou menos, se o carro não estiver a carregar. Se o carro não enviar a autonomia, o cartão mostra a bateria.
 - **Outros cartões**: última viagem, consumo dos últimos 50 km e quilómetros.
@@ -80,20 +80,20 @@ Se uma parte da leitura falhar, só o cartão correspondente mostra o erro.
 
 Pesquisar em todos os dados, abrir o painel de eventos ao vivo e atualizar. Com mais de um carro na conta aparece também um seletor.
 
-O ponto no sino mostra a ligação entre a página e o servidor: verde está ligada, amarelo está a ligar, vermelho está sem ligação.
+O ponto no sino mostra a ligação entre a página e o servidor: verde está ligada (na Vercel, «Atualizado ao abrir»), amarelo está a ligar, vermelho está sem ligação.
 
 ## Histórico (`/history`)
 
-A BYD não guarda cargas nem viagens. O painel constrói esse histórico a partir das leituras que faz, por isso só existe a partir do momento em que o servidor começou a correr.
+A BYD não guarda cargas nem viagens. O painel constrói esse histórico a partir das leituras que faz, por isso só existe a partir da primeira leitura.
 
 - **Faixa de estado**: se a recolha está a gravar, o estado das notificações da BYD e a última consulta.
 - **Período** (no topo): **Tudo**, **Mês** ou **Semana** (segunda a domingo), com setas para o período anterior e o seguinte e uma lista dos períodos que têm viagens ou cargas. Aplica-se a toda a página: totais, gráficos, tabelas e mapa. Cada mudança pede ao servidor só esse período; nunca contacta a BYD.
 - **Totais**: distância, energia gasta, consumo médio, energia carregada, custo das viagens e custo por 100 km.
 - **Por dia** (em km ou kWh): últimos 30 dias em **Tudo**, ou todos os dias do mês ou da semana escolhidos. Ao lado, o resumo **por mês** (Tudo), **por semana** (Mês) ou **por dia** (Semana).
 - **Nível da bateria**: últimos 14 dias em **Tudo**, ou o período escolhido.
-- **Cargas**: horário, percentagem, energia, potência, AC ou DC, custo e local.
+- **Cargas**: horário, percentagem, energia, km adicionados, potência, AC ou DC, custo e local. Os **km adicionados** são a autonomia que o carro ganhou nessa carga; com ≈, são uma estimativa pela percentagem.
 - **Mapa das viagens**: partida, pontos GPS pelo caminho e chegada da viagem escolhida. Uma partida ou chegada com ≈ veio de uma leitura vizinha com o mesmo conta-quilómetros (o carro não andou entre as duas). Entre dois pontos o traço é uma linha reta, não a estrada percorrida. Os detalhes de cada viagem mostram a Origem e o Destino.
-- **Preço por viagem**: na coluna Custo de cada viagem, toca no valor para pôr o preço do kWh dessa viagem (aceita vírgula; 0 para carregamento grátis). Por baixo do custo vês "desta viagem" ou "padrão". **Usar o padrão** apaga o preço próprio e volta ao de Definições.
+- **Preço por viagem e por carga**: na coluna Custo, toca no valor para pôr o preço do kWh dessa viagem ou carga (aceita vírgula; 0 para carregamento grátis). Por baixo do custo vês "desta viagem", "desta carga" ou "padrão". **Usar o padrão** apaga o preço próprio e volta ao de Definições. O preço de uma carga não altera as viagens nem os totais, que somam só o custo das viagens.
 - **Velocidade média**: "sem leituras em andamento" quando a viagem aconteceu toda entre duas consultas, porque a hora real de partida não é conhecida.
 - **Viagens**: as do período escolhido, 25 por página. Cada linha abre as leituras dessa viagem com a resposta em bruto da BYD.
 
@@ -122,11 +122,21 @@ Uma só leitura gera vários eventos (o pedido, as respostas da BYD e a gravaç�
 
 As alterações aplicam-se logo, sem reiniciar o servidor. **Personalizado** indica um valor guardado pelo painel; **Repor padrão** volta ao valor do `.env.local` ou ao valor de origem.
 
-O cartão **Estado do servidor** mostra o que está a correr e tem três ações:
+O cartão **Estado do servidor** mostra o que está a correr. Na Vercel, a conta de `BYD_OWNER_EMAIL` vê também o [espaço usado na Supabase](supabase.md#espaço-usado). O cartão tem três ações:
 
 - **Testar login na BYD** confirma que a BYD responde a esta conta. Se houver uma sessão BYD válida, usa-a em vez de fazer um login novo.
 - **Limpar cache** esquece a última leitura e a lista de carros em memória.
-- **Reiniciar recolha** recomeça a recolha em segundo plano e a ligação MQTT.
+- **Reiniciar recolha** recomeça a recolha em segundo plano e a ligação MQTT. Na Vercel, o carro é lido na próxima chamada do cron, dentro de 5 minutos.
+
+## Administração (`/admin`)
+
+Só para o administrador, que tem um ícone próprio no menu, a seguir a Definições. As outras pessoas não veem o ícone e, se abrirem o endereço, vão para Agora.
+
+- **Resumo**: pessoas registadas, e-mails autorizados que ainda não entraram, pessoas com a recolha a gravar e lugares livres.
+- **Pessoas**: quem tem acesso, desde quando, quantos carros tem, a última consulta e o espaço que o histórico ocupa. É aqui que [autorizas ou removes alguém](#várias-pessoas) e que apagas os ficheiros da versão anterior.
+- **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar e a hora da última chamada.
+
+A página não mostra nomes, posições nem leituras dos carros dos outros.
 
 ## No telemóvel
 
