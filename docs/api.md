@@ -95,7 +95,7 @@ Devolve `{"total", "truncated", "events"}`, do mais antigo para o mais recente, 
 
 ### `GET /api/history/[vin]`
 
-Relatório de um período: totais, cargas, viagens, dias, resumo, série da bateria e estado da recolha.
+Relatório de um período: totais, cargas, viagens, dias, resumo, série da bateria e estado da recolha. Em `collector.next` vem a próxima leitura automática: `state` (`on`, `off`, `paused` ou `stopped`) e `at`, a hora em milissegundos, só com `on`.
 
 | Parâmetro | Efeito |
 |---|---|

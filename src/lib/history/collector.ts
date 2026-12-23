@@ -12,7 +12,7 @@ import { cloudStatus, requestPoll, savedParkFix } from "@/lib/cloud/status";
 import { appendSnapshot as storeSnapshot, lastSnapshot, readSnapshots, snapshotFrom } from "./store";
 import { fixFromGps, type GpsFix } from "./analytics";
 import { MEMBER_MIN_POLL, getUser, registry, userState, type UserId } from "@/lib/users/registry";
-import type { Snapshot } from "./types";
+import type { NextReading, Snapshot } from "./types";
 
 /** Store a reading and tell open pages when the history changed. */
 function appendSnapshot(uid: UserId, vin: string, snap: Snapshot): void {
@@ -41,6 +41,8 @@ export interface CollectorState {
   lastPoll: number | null;
   lastError: string | null;
   pollMinutes: number;
+  /** When the timer reads the car again. */
+  nextAt: number | null;
   timer?: NodeJS.Timeout;
   client?: MqttClient;
   /** One pending MQTT reconnect at most, so retries never pile up. */
@@ -63,11 +65,18 @@ function scheduleMqtt(state: CollectorState, minMs = 0): void {
 /** Holds the running collector; replaced as a whole, so an old one notices it is no longer current. */
 const slot = (uid: UserId) => userState<{ current?: CollectorState }>(uid, "collector", () => ({}));
 
-export function collectorStatus(uid: UserId): Omit<CollectorState, "uid" | "timer" | "client"> {
-  if (CLOUD) return cloudStatus(uid, pollMinutes(uid), shouldCollect(uid));
+/** No BYD session, and BYD refused the last login: nothing is read until a person signs in again or the pause ends. */
+export function collectionPaused(uid: UserId): boolean {
+  const c = getClient(uid);
+  return !c.hasSession() && !autoLoginAllowed(c.config);
+}
+
+export function collectorStatus(uid: UserId): Pick<CollectorState, "running" | "mqtt" | "lastPoll" | "lastError" | "pollMinutes"> & { next: NextReading } {
+  if (CLOUD) return cloudStatus(uid, pollMinutes(uid), shouldCollect(uid), collectionPaused(uid));
   const s = slot(uid).current;
-  if (!s) return { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid) };
-  return { running: s.running, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError: s.lastError, pollMinutes: s.pollMinutes };
+  if (!s) return { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), next: { state: "off", at: null } };
+  const next: NextReading = !s.running || s.nextAt === null ? { state: "off", at: null } : collectionPaused(uid) ? { state: "paused", at: null } : { state: "on", at: s.nextAt };
+  return { running: s.running, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError: s.lastError, pollMinutes: s.pollMinutes, next };
 }
 
 export function pollMinutes(uid: UserId): number {
@@ -118,7 +127,7 @@ export function startCollectors(): void {
 
 function startCollector(uid: UserId, delayMs = 0): void {
   if (slot(uid).current?.running) return;
-  const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid) };
+  const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), nextAt: null };
   slot(uid).current = state;
   log(`iniciado (consulta a cada ${state.pollMinutes} min, 5 min durante carga/viagem)`);
   state.mqttTimer = setTimeout(() => {
@@ -126,14 +135,17 @@ function startCollector(uid: UserId, delayMs = 0): void {
     void connectMqtt(state);
   }, delayMs);
   if (state.pollMinutes > 0) {
+    const wait = (ms: number) => {
+      state.nextAt = Date.now() + ms;
+      state.timer = setTimeout(tick, ms);
+    };
     const tick = async () => {
       if (!alive(state)) return;
       let active = false;
       // No session and BYD refused the last login: don't ask BYD at all.
-      const c = getClient(uid);
-      if (!c.hasSession() && !autoLoginAllowed(c.config)) {
+      if (collectionPaused(uid)) {
         state.lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
-        state.timer = setTimeout(tick, 60_000);
+        wait(60_000);
         return;
       }
       try {
@@ -144,10 +156,9 @@ function startCollector(uid: UserId, delayMs = 0): void {
         record(uid, { vin: null, source: "poll", event: "poll-error", summary: `Falha na consulta ao carro: ${state.lastError}`, level: "error" });
       }
       if (!alive(state)) return;
-      const next = active ? ACTIVE_POLL_MS : state.pollMinutes * 60_000;
-      state.timer = setTimeout(tick, next);
+      wait(active ? ACTIVE_POLL_MS : state.pollMinutes * 60_000);
     };
-    state.timer = setTimeout(tick, 5_000 + delayMs);
+    wait(5_000 + delayMs);
   }
 }
 
@@ -201,7 +212,7 @@ export function parkFix(uid: UserId, vin: string) {
 
 /** In the cloud: one check of the car, by whoever holds the turn (cloud/car.ts). */
 export async function pollOnce(uid: UserId): Promise<{ active: boolean }> {
-  const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid) };
+  const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), nextAt: null };
   slot(uid).current = state;
   try {
     return { active: await pollAll(state) };

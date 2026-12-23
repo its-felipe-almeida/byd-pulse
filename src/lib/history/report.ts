@@ -121,7 +121,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
       charges: charges.length,
       trips: trips.length,
     },
-    collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0 } : collectorStatus(uid),
+    collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0, next: { state: "off", at: null } } : collectorStatus(uid),
     socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number })),
     period,
     periods,

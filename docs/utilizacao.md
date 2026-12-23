@@ -44,7 +44,13 @@ As leituras feitas em segundo plano aparecem quando voltas ao separador. No comp
 
 ### Primeiro ecrã
 
-- **Leitura das HH:MM:SS** é a hora da leitura. Um carro estacionado e a dormir responde muitas vezes com o último relatório que fez; nesse caso aparece **Verificado às HH:MM:SS · dados do carro das HH:MM**: a primeira hora é quando o painel perguntou, a segunda é a dos dados que o carro enviou.
+- **Última leitura às HH:MM:SS** é a hora da última leitura, automática ou pedida por ti. Um carro estacionado e a dormir responde muitas vezes com o último relatório que fez; nesse caso aparece **Verificado às HH:MM:SS · dados do carro das HH:MM**: a primeira hora é quando o painel perguntou, a segunda é a dos dados que o carro enviou.
+- **Próxima leitura ≈ HH:MM** é a hora aproximada da próxima leitura automática. Na Vercel, é a primeira chamada do cron em que o carro já está na altura de ser lido. No computador, é a hora do temporizador da recolha. Quando não há hora para mostrar, diz porquê:
+  - **Leitura automática em curso**: o carro está a ser lido agora;
+  - **Ver a leitura das HH:MM**: a hora já passou com a página aberta. Carrega para veres a leitura guardada, sem contactar o carro;
+  - **Leitura automática em pausa**: a BYD recusou o último login. Carrega em **Atualizar**;
+  - **Leitura automática parada**: só na Vercel, o cron-job.org não está a chamar o painel. Se fores o administrador, carrega para abrires a Administração;
+  - **Leitura automática desligada**: a recolha ou a consulta periódica está desligada nas Definições.
 - **Olho** (no topo): desfoca só o que identifica o carro ou a ti, para partilhar o ecrã ou tirar capturas: matrícula, VIN, data de compra, localização (mapa, coordenadas, ligação ao Google Maps) e, em "Todos os dados", nos eventos e na exportação JSON, os campos sensíveis pelo nome. Tudo o resto fica visível. A escolha fica guardada neste browser.
 - **Avisos** junto à hora: carro destrancado, portas ou vidros abertos, alertas de pneus ou de sistemas.
 - **Frase principal**: em viagem, a carregar (com a hora estimada de fim) ou estacionado.

@@ -88,7 +88,7 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente de cada pessoa, cache, leitura completa e lista de carros |
 | [`src/lib/byd/mock.ts`](../src/lib/byd/mock.ts) | Carro de demonstração |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Consultas periódicas e MQTT |
-| [`src/lib/cloud/`](../src/lib/cloud) | Modo Vercel: `format.mjs` cifra, `queue.ts` anota o que é escrito, `mirror.ts` sincroniza com a Supabase, `car.ts` lê o carro por cron e por pedido, `status.ts` guarda o estado da recolha |
+| [`src/lib/cloud/`](../src/lib/cloud) | Modo Vercel: `format.mjs` cifra, `queue.ts` anota o que é escrito, `mirror.ts` sincroniza com a Supabase, `car.ts` lê o carro por cron e por pedido, `status.ts` guarda o estado da recolha, `pace.ts` decide que chamada do cron lê o carro e dá a hora da próxima leitura |
 | [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Envia os dados para a Supabase, confere-os e trá-los de volta |
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Grava e lê as leituras |
 | [`src/lib/history/analytics.ts`](../src/lib/history/analytics.ts) | Deteta cargas e viagens e soma por dia e mês |

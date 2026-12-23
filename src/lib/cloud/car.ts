@@ -1,14 +1,15 @@
 import "server-only";
-import { autoLoginAllowed, loginBlockedUntil } from "@/lib/byd/client";
+import { loginBlockedUntil } from "@/lib/byd/client";
 import { isDemoMode } from "@/lib/byd/config";
 import { errorMessage, getClient, getOverview, savedVehicles } from "@/lib/byd/service";
 import type { VehicleOverview } from "@/lib/byd/types";
-import { ACTIVE_POLL_MS, parkFixes, pollMinutes, pollOnce, shouldCollect, withPushes } from "@/lib/history/collector";
+import { ACTIVE_POLL_MS, collectionPaused, parkFixes, pollMinutes, pollOnce, shouldCollect, withPushes } from "@/lib/history/collector";
 import { historyFile } from "@/lib/history/store";
 import { eventsFile, record } from "@/lib/live/bus";
 import { registry, type UserId } from "@/lib/users/registry";
 import { rowKey } from "./format.mjs";
 import { alone, cloudKeys, db, flush, pullDocs, pullLines } from "./mirror";
+import { isDue } from "./pace";
 import { cronState, saveCronState, saveStatus, savedStatus } from "./status";
 
 /** The newest readings, to compare the next one with. */
@@ -38,8 +39,6 @@ async function getOverviewIfNewer(uid: UserId, vin: string, since: number) {
   return since ? (at >= since ? hit : null) : Date.now() - at < numSetting(uid, "BYD_CACHE_SECONDS", 300) * 1000 ? hit : null;
 }
 
-/** The cron job is never exactly on time: a reading due within this long is made now. */
-const EARLY_MS = 90_000;
 /** Vercel stops a request at 300 s and one car can take 100. */
 const LAST_START_MS = 170_000;
 const PRUNE_MS = 24 * 3600_000;
@@ -56,7 +55,7 @@ export async function runDue(): Promise<void> {
   await flush();
   // Read every saved login pause first: a 1033 of one person holds the logins of all.
   for (const u of people) loginBlockedUntil(getClient(u.id).config);
-  const due = () => people.filter((u) => savedStatus(u.id).nextAt - EARLY_MS <= Date.now());
+  const due = () => people.filter((u) => isDue(savedStatus(u.id).nextAt, Date.now()));
   for (const u of due()) {
     if (Date.now() - started > LAST_START_MS) break; // the next call goes on
     try {
@@ -74,9 +73,8 @@ const relative = (file: string) => file.slice(file.indexOf("/users/") + 1);
 /** The same rules as the collector on a computer: every pollMinutes, or 5 min while charging or driving. */
 async function check(uid: UserId): Promise<void> {
   const before = savedStatus(uid);
-  if (before.nextAt - EARLY_MS > Date.now()) return; // somebody else just did it
-  const client = getClient(uid);
-  if (!client.hasSession() && !autoLoginAllowed(client.config)) {
+  if (!isDue(before.nextAt, Date.now())) return; // somebody else just did it
+  if (collectionPaused(uid)) {
     const lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
     if (before.lastError !== lastError) saveStatus(uid, { lastError });
     return;

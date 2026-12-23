@@ -2,6 +2,8 @@ import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DATA_DIR, writePrivate } from "@/lib/security/files";
+import type { NextReading } from "@/lib/history/types";
+import { nextCronReading } from "./pace";
 import { prepareUserDir, userFile, type UserId } from "@/lib/users/registry";
 
 /** What the background reading of the car leaves for the next cron call, which can run on another server. */
@@ -50,9 +52,17 @@ export function schedulerStatus(): { calling: boolean; lastCall: number | null }
 }
 
 /** Same shape as the status of the collector that runs on a computer. */
-export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean) {
+export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean, paused: boolean) {
   const s = savedStatus(uid);
-  const { calling } = schedulerStatus();
+  const { calling, lastCall } = schedulerStatus();
+  const next: NextReading =
+    !wanted || pollMinutes <= 0
+      ? { state: "off", at: null }
+      : !calling || lastCall === null
+        ? { state: "stopped", at: null }
+        : paused
+          ? { state: "paused", at: null }
+          : { state: "on", at: nextCronReading(s.nextAt, lastCall, Date.now()) };
   const lastError = wanted && !calling ? "O agendador não está a chamar o painel. Confirma a tarefa no cron-job.org." : s.lastError;
-  return { running: wanted && calling && pollMinutes > 0, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError, pollMinutes };
+  return { running: wanted && calling && pollMinutes > 0, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError, pollMinutes, next };
 }

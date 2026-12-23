@@ -50,9 +50,9 @@ import { AppHeader, Footer, VehicleSelect, appOpenInfo } from "./nav";
 import { LiveEvents, LiveToast, announceRead, applyPatch, useLive } from "./live";
 import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
-import { Hero, type Summary } from "./hero";
+import { Hero, type NextChip, type Summary } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
-import type { HistoryReport } from "@/lib/history/types";
+import type { HistoryReport, NextReading } from "@/lib/history/types";
 
 type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null };
 
@@ -222,7 +222,8 @@ export function Dashboard() {
       return;
     }
     if (!ev.patch && (ev.source === "refresh" || ev.source === "mqtt" || ev.source === "poll")) void peek();
-    if (ev.event === "history" || ev.source === "refresh") setReportKey((k) => k + 1);
+    // Every automatic check, even with nothing new to save, sets the time of the next one.
+    if (ev.event === "history" || ev.source === "refresh" || ev.source === "poll") setReportKey((k) => k + 1);
     if (ev.changes.length) setToast(ev);
   });
   // No timer: readings made by the background collector or by another tab
@@ -306,6 +307,11 @@ export function Dashboard() {
           loading={loading}
           reading={data ? readingTime(data) : null}
           report={report}
+          next={report && !report.demo ? nextReading(report.collector.next, now) : null}
+          onCheck={() => {
+            void peek();
+            setReportKey((k) => k + 1);
+          }}
           error={error}
           onRetry={() => (vin ? load(false) : loadVehicles())}
         />
@@ -863,5 +869,22 @@ function readingTime(data: OverviewResponse): string {
   const checked = data.saved ? null : (data.readAt ?? data.fetchedAt);
   if (!checked) return `Dados do carro das ${clockOf(car ?? data.fetchedAt)}`;
   if (car && checked - car > 90_000) return `Verificado às ${clockOf(checked)} · dados do carro das ${clockOf(car, false)}`;
-  return `Leitura das ${clockOf(Math.max(checked, car ?? 0))}`;
+  return `Última leitura às ${clockOf(Math.max(checked, car ?? 0))}`;
+}
+
+/** A reading takes up to about two minutes; after that, a page still showing it as next has not heard of it. */
+const READING_MS = 3 * 60_000;
+
+/**
+ * When the car is read by itself again. The page asks nobody when that time passes: in the cloud a new reading only
+ * reaches a page that is looked at again, so it then offers to show it (from the server, never from the car).
+ */
+function nextReading(next: NextReading, now: number): NextChip | null {
+  if (!now) return null;
+  if (next.state === "off") return { text: "Leitura automática desligada" };
+  if (next.state === "paused") return { text: "Leitura automática em pausa", warning: true };
+  if (next.state === "stopped" || next.at === null) return { text: "Leitura automática parada", warning: true };
+  if (next.at > now) return { text: `Próxima leitura ≈ ${clockOf(next.at, false)}` };
+  if (now - next.at < READING_MS) return { text: "Leitura automática em curso" };
+  return { text: `Ver a leitura das ${clockOf(next.at, false)}`, check: true };
 }

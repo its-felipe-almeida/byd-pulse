@@ -6,6 +6,7 @@ import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
 import { chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
+import { useAdminHint } from "./nav";
 import { IconAlert, IconBattery, IconBolt, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
@@ -38,6 +39,9 @@ function readState(data: VehicleOverview | null) {
 }
 type State = ReturnType<typeof readState>;
 
+/** The next automatic reading: a time, or why there is none. `check` offers to show one that should be done. */
+export type NextChip = { text: string; warning?: boolean; check?: boolean };
+
 /** What the doors, tyres and systems say, summed up by the dashboard. */
 export type Summary = { locked: boolean | null; ok: string[]; warnings: string[] };
 
@@ -56,6 +60,8 @@ export function Hero({
   loading,
   reading,
   report,
+  next,
+  onCheck,
   error,
   onRetry,
 }: {
@@ -64,10 +70,13 @@ export function Hero({
   loading: boolean;
   reading: string | null;
   report: HistoryReport | null;
+  next: NextChip | null;
+  onCheck: () => void;
   error: string | null;
   onRetry: () => void;
 }) {
   const s = readState(data);
+  const admin = useAdminHint();
   const charge = useChargeView(data, report);
   const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge)) : error ? ["Sem dados", "do carro"] : ["A ligar", "ao teu carro"];
   const first = data ? 0.1 : 0.56;
@@ -92,6 +101,21 @@ export function Hero({
           <span className="chip sheen a-wipe-right tabular" style={d(0.44)}>
             {loading ? "A contactar o carro…" : reading ? reading : "Estado do carro"}
           </span>
+          {!next || loading ? null : next.check ? (
+            <button onClick={onCheck} className="chip a-rise tabular" style={d(0.47)} title="Mostra a leitura automática que já deve ter sido feita. Não contacta o carro.">
+              {next.text}
+            </button>
+          ) : next.warning && admin ? (
+            <Link href="/admin" className="chip a-rise" style={d(0.47)} title="Ver o motivo na Administração">
+              <IconAlert size={15} className="text-warning" />
+              {next.text}
+            </Link>
+          ) : (
+            <span className="chip a-rise tabular" style={d(0.47)}>
+              {next.warning ? <IconAlert size={15} className="text-warning" /> : null}
+              {next.text}
+            </span>
+          )}
           {summary.warnings.map((w) => (
             <a key={w} href="#details" className="chip a-rise" style={d(0.5)}>
               <IconAlert size={15} className="text-warning" />

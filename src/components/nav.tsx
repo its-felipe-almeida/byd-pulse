@@ -19,7 +19,7 @@ const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", 
 
 const never = () => () => {};
 /** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
-const useAdminHint = () => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=1`), () => false);
+export const useAdminHint = () => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=1`), () => false);
 
 /** Glass sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {

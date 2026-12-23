@@ -148,6 +148,10 @@ test("one cron call reads the car, with the position that only comes by MQTT", {
   assert.equal(s.collector.running, true);
   assert.equal(s.collector.mqtt, "connected");
   assert.equal(s.collector.lastError, null);
+  // The car had moved, so the next one is 5 minutes later, at the pace of the cron calls. Agora reads it from the history report, on any server.
+  const next = (await b.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.next;
+  assert.equal(next.state, "on");
+  assert.ok(Math.abs(next.at - t - 5 * 60_000) < 10_000, `${(next.at - t) / 60_000} min`);
 });
 
 test("it is not read again before its time, nor twice at once", { skip }, async () => {
@@ -163,6 +167,8 @@ test("it is not read again before its time, nor twice at once", { skip }, async 
   await until(() => byd.log.mqtt.open === 0, "fim");
   await sleep(1500);
   assert.equal(byd.log.mqtt.total, 1);
+  // Parked, it goes back to every 30 minutes, once the reading is saved.
+  await until(async () => Math.abs((await a.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.next.at - Date.now() - 30 * 60_000) < 30_000, "próxima leitura daqui a 30 min");
 });
 
 test("Atualizar during a cron reading waits for its turn, and a new BYD login reaches the other server", { skip }, async () => {
@@ -264,6 +270,7 @@ test("after a 1033 the cron job stops signing in", { skip }, async () => {
   const me = (await a.request("/api/people", { cookie: ana })).json.people.find((p) => p.me);
   assert.equal(me.status, "paused");
   assert.match(me.lastError, /pausa/, "Administração says why");
+  assert.deepEqual((await a.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.next, { state: "paused", at: null });
   byd.log.refuse = null;
 });
 
