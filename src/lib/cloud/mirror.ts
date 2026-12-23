@@ -66,6 +66,7 @@ function forget(rel: string): void {
   } else if (name === "collector.json") mine.delete("parkFix");
   else if (name === "known.json") (mine.get("live") as { known: Map<string, unknown> } | undefined)?.known.clear();
   else if (name.endsWith(".trip-prices.json")) mine.delete("tripPrices");
+  else if (name.endsWith(".charge-prices.json")) mine.delete("chargePrices");
   else if (name === "history/events.jsonl") {
     const live = mine.get("live") as { loaded: boolean; events: unknown[] } | undefined;
     if (live) {

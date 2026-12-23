@@ -15,7 +15,7 @@ import {
   type ParkedCheck,
 } from "./analytics";
 import { allEvents } from "@/lib/live/bus";
-import { readTripPrices, tripKey } from "./trip-prices";
+import { matchChargePrices, readPrices, tripKey } from "./trip-prices";
 import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
@@ -44,14 +44,23 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
     .filter((f): f is GpsFix => f !== null);
   const snaps = normalize(demo ? demoSnapshots(capacityKwh) : attachFixes(readSnapshots(uid, vin), fixes));
   // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
-  const allCharges = detectCharges(snaps, capacityKwh, price);
+  const detected = detectCharges(snaps, capacityKwh, price);
+  // Same rule as the trips below. A charge's price and a trip's price don't touch each other.
+  const chargePrices = readPrices("charge", uid, vin);
+  const priceKeys = matchChargePrices(detected, chargePrices);
+  const allCharges = detected.map((c) => {
+    const key = priceKeys.get(c.start);
+    if (key === undefined) return c;
+    const p = chargePrices[key];
+    return { ...c, key, priceKwh: p, ownPrice: true, cost: Math.round(c.kwh * p * 100) / 100 };
+  });
   // Checks that saw the car parked but were not saved (nothing had changed) narrow when a trip can have started.
   const checks: ParkedCheck[] = events
     .filter((e) => e.event !== "remoteControl")
     .map((e) => parkedCheckFrom(e.raw, e.at))
     .filter((c): c is ParkedCheck => c !== null);
   // A price set on a trip wins over the one in Definições, which is only the fallback. 0 (free charging) is a price.
-  const own = readTripPrices(uid, vin);
+  const own = readPrices("trip", uid, vin);
   const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price), snaps, checks).map((t) => {
     const key = tripKey(t.endOdoKm);
     const mine = key !== null && key in own ? own[key] : null;

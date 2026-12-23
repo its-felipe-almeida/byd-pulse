@@ -36,6 +36,15 @@ export interface ChargeSession {
   lon: number | null;
   /** Start/end are bounded by sparse readings rather than seen directly. */
   approximate: boolean;
+  /** Range the charge added (km): the car's own range at the end minus at the start. */
+  kmAdded: number | null;
+  /** true when the range was missing at one end and kmAdded comes from the battery % gained instead. */
+  kmEstimated: boolean;
+  /** What a price set on this charge is saved under. */
+  key: string;
+  /** Price per kWh used for `cost`: the charge's own when ownPrice, otherwise the one in Definições. */
+  priceKwh: number | null;
+  ownPrice: boolean;
   cost: number | null;
 }
 

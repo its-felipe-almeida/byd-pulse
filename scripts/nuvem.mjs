@@ -24,6 +24,7 @@ const ENV = path.join(ROOT, ".env.vercel");
 const MARKER = path.join(DATA, "moved-to-cloud.json");
 const KEY_FILE = process.env.BYD_KEY_FILE?.trim() || path.join(os.homedir(), ".byd-pulse", "secret.key");
 const DOCS = ["settings.json", "byd-session", "byd-login-block.json", "vehicles.json"];
+const PRICES = /\.(trip|charge)-prices\.json$/;
 
 const say = (...a) => console.log(...a);
 class Stop extends Error {}
@@ -160,7 +161,7 @@ async function send() {
     const history = path.join(dir, "history");
     for (const f of existsSync(history) ? readdirSync(history) : []) {
       const rel = `users/${u.id}/history/${f}`;
-      if (f.endsWith(".trip-prices.json")) docs.push([rel, read(path.join(history, f))]);
+      if (PRICES.test(f)) docs.push([rel, read(path.join(history, f))]);
       else if (f.endsWith(".jsonl")) {
         const raw = fileLines(path.join(history, f));
         files.push([rel, named(rel, raw)]);
@@ -198,11 +199,11 @@ async function send() {
   await db.rpc("pulse_save", { p_docs: [docRow(k, "users.json", JSON.stringify(list, null, 2))], p_lines: [] });
   writeSecret(MARKER, JSON.stringify({ at: new Date().toISOString() }) + "\n");
   const sum = (events) => files.filter(([rel]) => rel.endsWith("/events.jsonl") === events).reduce((n, [, l]) => n + l.length, 0);
-  const prices = docs.filter(([rel]) => rel.endsWith(".trip-prices.json")).reduce((n, [, c]) => n + Object.keys(JSON.parse(c)).length, 0);
+  const prices = docs.filter(([rel]) => PRICES.test(rel)).reduce((n, [, c]) => n + Object.keys(JSON.parse(c)).length, 0);
   say("\nEnviado, cifrado e conferido. O que está na Supabase é igual ao que está neste computador:");
   say(`  ${sum(false)} leituras do carro (é delas que saem as viagens e as cargas)`);
   say(`  ${sum(true)} eventos`);
-  say(`  ${prices} preços por viagem`);
+  say(`  ${prices} preços do kWh dados a viagens e cargas`);
   say(`  ${docs.length + 1} ficheiros de definições, pessoas, carros e sessão da BYD`);
   if (torn) say(`  ${torn} linhas estragadas, que o painel já ignorava, ficaram só aqui.`);
   if (other.length) say(`  Não enviei estes ficheiros, que o painel não usa: ${other.join(", ")}`);

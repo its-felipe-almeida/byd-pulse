@@ -58,6 +58,22 @@ function mergeSnap(a: Snapshot, b: Snapshot): Snapshot {
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
+/**
+ * Km a charge added: the car's own range at the reading with the final battery level minus the range at the one with
+ * the initial level. Without both, the battery % gained times the km per 1 % the car showed in this charge.
+ */
+function rangeAdded(readings: Snapshot[], socStart: number, socEnd: number): { km: number | null; estimated: boolean } {
+  const known = readings.filter((s) => s.rangeKm !== null && s.rangeKm > 0 && s.soc !== null && s.soc > 0);
+  const from = known.find((s) => s.soc === socStart);
+  const to = known.findLast((s) => s.soc === socEnd);
+  if (from && to) {
+    const km = (to.rangeKm as number) - (from.rangeKm as number);
+    if (km > 0) return { km: Math.round(km), estimated: false };
+  }
+  const ref = known[known.length - 1];
+  return { km: ref ? Math.round(((socEnd - socStart) * (ref.rangeKm as number)) / (ref.soc as number)) : null, estimated: true };
+}
+
 export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: number | null): ChargeSession[] {
   const sessions: ChargeSession[] = [];
   let cur: { first: number; last: number; before: Snapshot | null; powers: number[]; explicit: boolean } | null = null;
@@ -77,6 +93,7 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
       const maxPower = cur.powers.length ? Math.max(...cur.powers) : null;
       const avgPower = hours > 0.05 ? round(kwh / hours, 1) : null;
       const ref = maxPower ?? avgPower;
+      const added = rangeAdded([...(cur.before ? [cur.before] : []), ...snaps.slice(cur.first, cur.last + 1)], socStart, socEnd);
       const loc = [cur.before, first, last].find((s) => s?.lat != null && s?.lon != null) ?? null;
       sessions.push({
         start,
@@ -90,6 +107,11 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
         lat: loc?.lat ?? null,
         lon: loc?.lon ?? null,
         approximate: !cur.explicit || end - start > 0 && snaps.slice(cur.first, cur.last + 1).length < 2,
+        kmAdded: added.km,
+        kmEstimated: added.estimated,
+        key: `at:${start}`,
+        priceKwh: price,
+        ownPrice: false,
         cost: price === null ? null : round(kwh * price, 2),
       });
     }

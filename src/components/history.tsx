@@ -295,7 +295,7 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
         subtitle={`kWh estimados pela variação da bateria (capacidade ${fmt(r.capacityKwh, "kWh")}${r.capacitySource === "default" ? ", valor padrão: defina BYD_BATTERY_KWH" : ""})`}
         padded={false}
       >
-        <ChargeTable charges={r.charges} currency={cur} />
+        <ChargeTable charges={r.charges} currency={cur} vin={r.vin} onPriceChange={onReload} />
       </Card>
 
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
@@ -418,7 +418,23 @@ function KindPill({ kind }: { kind: "AC" | "DC" | null }) {
   );
 }
 
-function ChargeTable({ charges: all, currency }: { charges: ChargeSession[]; currency: string }) {
+/** Range the charge added, as the car showed it. ≈ marks the ones worked out from the battery %. */
+function KmAdded({ c }: { c: ChargeSession }) {
+  if (c.kmAdded === null) return <span className="text-ink-3">—</span>;
+  return (
+    <span
+      title={
+        c.kmEstimated
+          ? "Estimativa pela percentagem carregada: o carro não indicou a autonomia no início e no fim desta carga"
+          : "Autonomia indicada pelo carro no fim da carga menos a do início"
+      }
+    >
+      {c.kmEstimated ? <span className="text-ink-3">≈ </span> : null}+{fmt(c.kmAdded, "km", 0)}
+    </span>
+  );
+}
+
+function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
   const [showAll, setShowAll] = useState(false);
   if (!all.length)
     return (
@@ -435,14 +451,17 @@ function ChargeTable({ charges: all, currency }: { charges: ChargeSession[]; cur
           <li key={c.start} className="px-5 py-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium first-letter:uppercase">{day(c.start)}</span>
-              <span className="tabular text-sm font-semibold">{fmt(c.kwh, "kWh")}</span>
-            </div>
-            <div className="tabular mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
-              <span>
-                {c.approximate ? "≈ " : ""}
-                {time(c.start)}–{time(c.end)} · {duration(c.end - c.start)} · {c.socStart}% → {c.socEnd}%
+              <span className="tabular text-sm font-semibold">
+                {fmt(c.kwh, "kWh")} · <KmAdded c={c} />
               </span>
-              <span>{money(c.cost, currency)}</span>
+            </div>
+            <div className="tabular mt-1 text-xs text-ink-2">
+              {c.approximate ? "≈ " : ""}
+              {time(c.start)}–{time(c.end)} · {duration(c.end - c.start)} · {c.socStart}% → {c.socEnd}%
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-2">
+              <span>Custo</span>
+              <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
             </div>
             <div className="mt-2 flex items-center gap-2">
               <KindPill kind={c.kind} />
@@ -461,6 +480,7 @@ function ChargeTable({ charges: all, currency }: { charges: ChargeSession[]; cur
               <th className={`${TH} text-right`}>Duração</th>
               <th className={`${TH} text-left`}>Bateria</th>
               <th className={`${TH} text-right`}>Energia</th>
+              <th className={`${TH} text-right`}>Km adicionados</th>
               <th className={`${TH} text-right`}>Potência</th>
               <th className={`${TH} text-left`}>Tipo</th>
               <th className={`${TH} text-right`}>Custo</th>
@@ -480,11 +500,16 @@ function ChargeTable({ charges: all, currency }: { charges: ChargeSession[]; cur
                   <SocRange from={c.socStart} to={c.socEnd} />
                 </td>
                 <td className={`${TD} text-right font-semibold`}>{fmt(c.kwh, "kWh")}</td>
+                <td className={`${TD} whitespace-nowrap text-right`}>
+                  <KmAdded c={c} />
+                </td>
                 <td className={`${TD} text-right`}>{fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}</td>
                 <td className={TD}>
                   <KindPill kind={c.kind} />
                 </td>
-                <td className={`${TD} text-right`}>{money(c.cost, currency)}</td>
+                <td className={`${TD} text-right`}>
+                  <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
+                </td>
                 <td className={`${TD} text-right`}>{mapLink(c.lat !== null && c.lon !== null ? { lat: c.lat, lon: c.lon } : null, "Mapa")}</td>
               </tr>
             ))}
@@ -652,7 +677,7 @@ function TripTable({
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-2">
               <span>Custo</span>
-              <TripCost trip={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+              <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
             </div>
             <div className="mt-2 flex items-center gap-4">
               {t.path.length ? (
@@ -710,7 +735,7 @@ function TripTable({
                   </td>
                   <td className={`${TD} text-right`}>{speed(t)}</td>
                   <td className={`${TD} text-right`}>
-                    <TripCost trip={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+                    <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
                   </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
                     {t.path.length ? (
@@ -906,24 +931,25 @@ function priceText(v: number): string {
 }
 
 /**
- * A trip's cost, with the price it used: the trip's own (set here) or the default from Definições. A click opens
- * a small editor to set, change or clear the trip's price. 0 is a real price (free charging); empty means default.
+ * The cost of a trip or charge, with the price it used: its own (set here) or the default from Definições. A click
+ * opens a small editor to set, change or clear its price. 0 is a real price (free charging); empty means default.
  */
-function TripCost({ trip, currency, vin, onSaved }: { trip: Trip; currency: string; vin: string; onSaved: () => void }) {
+function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "charge"; item: Trip | ChargeSession; currency: string; vin: string; onSaved: () => void }) {
+  const noun = kind === "trip" ? "viagem" : "carga";
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const unit = `${money(trip.priceKwh, currency)}/kWh`;
-  if (!trip.key) return <span>{money(trip.cost, currency)}</span>;
+  const unit = `${money(item.priceKwh, currency)}/kWh`;
+  if (!item.key) return <span>{money(item.cost, currency)}</span>;
 
   const save = (price: string | null) => {
     setBusy(true);
     setError(null);
-    fetch(`/api/history/${encodeURIComponent(vin)}/trip-price`, {
+    fetch(`/api/history/${encodeURIComponent(vin)}/${kind}-price`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: trip.key, price }),
+      body: JSON.stringify({ key: item.key, price }),
     })
       .then((r) => r.json())
       .then((j: { error?: string }) => {
@@ -940,16 +966,16 @@ function TripCost({ trip, currency, vin, onSaved }: { trip: Trip; currency: stri
       <button
         type="button"
         onClick={() => {
-          setValue(trip.ownPrice && trip.priceKwh !== null ? priceText(trip.priceKwh) : "");
+          setValue(item.ownPrice && item.priceKwh !== null ? priceText(item.priceKwh) : "");
           setError(null);
           setEditing(true);
         }}
         className="inline-flex flex-col items-end text-right hover:underline pointer-coarse:py-1"
-        title="Mudar o preço do kWh desta viagem"
+        title={`Mudar o preço do kWh desta ${noun}`}
       >
-        <span className="font-medium text-ink">{money(trip.cost, currency)}</span>
+        <span className="font-medium text-ink">{money(item.cost, currency)}</span>
         <span className="text-[11px] text-ink-3">
-          {trip.priceKwh === null ? "sem preço · definir" : trip.ownPrice ? `${unit} · desta viagem` : `${unit} · padrão`}
+          {item.priceKwh === null ? "sem preço · definir" : item.ownPrice ? `${unit} · desta ${noun}` : `${unit} · padrão`}
         </span>
       </button>
     );
@@ -963,14 +989,14 @@ function TripCost({ trip, currency, vin, onSaved }: { trip: Trip; currency: stri
       }}
     >
       <label className="flex items-center gap-1 text-xs text-ink-2">
-        <span className="sr-only">Preço do kWh desta viagem</span>
+        <span className="sr-only">Preço do kWh desta {noun}</span>
         <input
           autoFocus
           inputMode="decimal"
           autoComplete="off"
           value={value}
           onChange={(e) => setValue(cleanNumber(e.target.value, 4))}
-          placeholder={trip.priceKwh !== null && !trip.ownPrice ? priceText(trip.priceKwh) : "0,15"}
+          placeholder={item.priceKwh !== null && !item.ownPrice ? priceText(item.priceKwh) : "0,15"}
           className="w-20 rounded-md border border-line bg-surface-1 px-2 py-1 text-right text-sm text-ink pointer-coarse:py-2"
           aria-invalid={error ? true : undefined}
         />
@@ -980,7 +1006,7 @@ function TripCost({ trip, currency, vin, onSaved }: { trip: Trip; currency: stri
         <button type="submit" disabled={busy} className="font-semibold text-accent hover:underline disabled:opacity-50 pointer-coarse:py-2">
           Guardar
         </button>
-        {trip.ownPrice ? (
+        {item.ownPrice ? (
           <button type="button" disabled={busy} onClick={() => save(null)} className="text-ink-2 hover:underline disabled:opacity-50 pointer-coarse:py-2">
             Usar o padrão
           </button>

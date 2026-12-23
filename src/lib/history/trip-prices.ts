@@ -4,35 +4,62 @@ import { writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 
 /**
- * Prices per kWh that a person set on single trips, per car. Trips are recomputed from the readings on every
- * request, so a price is keyed by the odometer where the trip ended: it never changes when the start or end time
- * of a trip is re-estimated, and two trips can't end on the same km.
+ * Prices per kWh that a person set on single trips and on single charges, per car, in one file for each. Both are
+ * recomputed from the readings on every request, so a trip's price is keyed by the odometer where the trip ended: it
+ * never changes when the start or end time of a trip is re-estimated, and two trips can't end on the same km.
+ * The car doesn't move between charges, so a charge's price is keyed by when it started: see matchChargePrices().
  */
-export type TripPrices = Record<string, number>;
+export type Prices = Record<string, number>;
+export type PriceKind = "trip" | "charge";
+
+const KINDS = {
+  trip: { state: "tripPrices", file: "trip-prices", key: /^odo:\d{1,7}(\.\d)?$/ },
+  charge: { state: "chargePrices", file: "charge-prices", key: /^at:\d{13}$/ },
+} as const;
+
+export const isPriceKey = (kind: PriceKind, key: unknown): key is string => typeof key === "string" && KINDS[kind].key.test(key);
 
 const MAX_PRICES = 20_000;
 export const MAX_PRICE = 100;
 
-function pricesFile(uid: UserId, vin: string): string {
-  return userFile(uid, "history", `${vin.replace(/[^A-Za-z0-9]/g, "")}.trip-prices.json`);
+function pricesFile(kind: PriceKind, uid: UserId, vin: string): string {
+  return userFile(uid, "history", `${vin.replace(/[^A-Za-z0-9]/g, "")}.${KINDS[kind].file}.json`);
 }
 
 export function tripKey(endOdoKm: number | null): string | null {
   return endOdoKm === null || !Number.isFinite(endOdoKm) ? null : `odo:${Math.round(endOdoKm * 10) / 10}`;
 }
 
-export function readTripPrices(uid: UserId, vin: string): TripPrices {
-  const memory = userState(uid, "tripPrices", () => new Map<string, TripPrices>());
+/** A start re-estimated by the next reading moves less than this. */
+const START_SLACK_MS = 60_000;
+
+/**
+ * The saved price key of each charge, by the charge's start. A price belongs to the charge that was going on at its
+ * time, so it is kept when a charge's start is re-estimated or two charges turn out to be one. When one charge ends
+ * on the reading where the next starts, the price is of the one that starts there. `charges` in order of time.
+ */
+export function matchChargePrices(charges: { start: number; end: number; key: string }[], prices: Prices): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const key of Object.keys(prices).sort()) {
+    const t = Number(key.slice(3));
+    const c = charges.findLast((x) => t >= x.start - START_SLACK_MS && t <= x.end);
+    if (c && (!out.has(c.start) || key === c.key)) out.set(c.start, key);
+  }
+  return out;
+}
+
+export function readPrices(kind: PriceKind, uid: UserId, vin: string): Prices {
+  const memory = userState(uid, KINDS[kind].state, () => new Map<string, Prices>());
   const hit = memory.get(vin);
   if (hit) return hit;
-  const file = pricesFile(uid, vin);
-  let prices: TripPrices = {};
+  const file = pricesFile(kind, uid, vin);
+  let prices: Prices = {};
   if (existsSync(/*turbopackIgnore: true*/ file)) {
     try {
       const raw = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as unknown;
       if (raw && typeof raw === "object") {
         for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-          if (/^odo:\d+(\.\d)?$/.test(k) && typeof v === "number" && v >= 0 && v <= MAX_PRICE) prices[k] = v;
+          if (isPriceKey(kind, k) && typeof v === "number" && v >= 0 && v <= MAX_PRICE) prices[k] = v;
         }
       }
     } catch {
@@ -43,17 +70,17 @@ export function readTripPrices(uid: UserId, vin: string): TripPrices {
   return prices;
 }
 
-/** Sets (a number, 0 included) or clears (null) the price of one trip. */
-export function setTripPrice(uid: UserId, vin: string, key: string, price: number | null): TripPrices {
-  const prices = { ...readTripPrices(uid, vin) };
+/** Sets (a number, 0 included) or clears (null) the price of one trip or charge. */
+export function setPrice(kind: PriceKind, uid: UserId, vin: string, key: string, price: number | null): Prices {
+  const prices = { ...readPrices(kind, uid, vin) };
   if (price === null) delete prices[key];
   else {
     if (!(key in prices) && Object.keys(prices).length >= MAX_PRICES) throw new Error("Demasiados preços guardados");
     prices[key] = price;
   }
   prepareUserDir(uid, "history");
-  writePrivate(pricesFile(uid, vin), JSON.stringify(prices, null, 2));
-  userState(uid, "tripPrices", () => new Map<string, TripPrices>()).set(vin, prices);
+  writePrivate(pricesFile(kind, uid, vin), JSON.stringify(prices, null, 2));
+  userState(uid, KINDS[kind].state, () => new Map<string, Prices>()).set(vin, prices);
   return prices;
 }
 
