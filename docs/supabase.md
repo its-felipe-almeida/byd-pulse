@@ -59,6 +59,7 @@ Os ficheiros guardados são estes:
 | `users/<id>/overview-<VIN>.json` | Última leitura completa: telemetria, posição, consumo, carga, revisões e mensagens | A cada leitura |
 | `users/<id>/known.json` | Último valor conhecido de cada campo, para saber o que mudou | A cada leitura |
 | `users/<id>/collector.json` | Próxima leitura, última leitura e último erro | A cada leitura automática |
+| `users/<id>/travel.json` | Quando o Modo Viagem esteve ligado e a primeira leitura depois | Ao ligar ou desligar o Modo Viagem e na leitura seguinte |
 | `users/<id>/history/<VIN>.trip-prices.json` | Preço do kWh que deste a cada viagem | Ao mudar um preço |
 | `users/<id>/history/<VIN>.charge-prices.json` | Preço do kWh que deste a cada carga | Ao mudar um preço |
 

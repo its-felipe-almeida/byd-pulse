@@ -60,7 +60,7 @@ Na Vercel não há nenhum processo sempre ligado. É o cron-job.org que acorda o
 
 1. De 5 em 5 minutos, chama `GET /api/cron` com o segredo. Sem o segredo certo, a resposta é `401`.
 2. O painel responde logo `200` e continua o trabalho a seguir, porque o cron-job.org só espera 30 segundos.
-3. Para cada pessoa, vê se já está na altura de ler o carro. **Se não estiver, não contacta a BYD.**
+3. Passa à frente quem tem o [Modo Viagem](utilizacao.md#modo-viagem) ligado. Para cada uma das outras pessoas, vê se já está na altura de ler o carro. **Se não estiver, não contacta a BYD.**
 4. Se estiver, lê o carro, grava e marca a próxima leitura: daqui a 30 minutos (o intervalo das Definições), ou 5 minutos durante uma carga ou viagem.
 
 Por isso o cron-job.org mostra 288 chamadas por dia, mas, com o carro parado e o intervalo de origem, o carro é lido cerca de 48 vezes.

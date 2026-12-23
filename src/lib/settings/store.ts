@@ -61,6 +61,8 @@ const ACCOUNT = new Set(["BYD_USERNAME", "BYD_PASSWORD"]);
 const OWNER_ONLY = new Set(SETTINGS.filter((s) => s.section === "battery").map((s) => s.key));
 
 function fromEnv(uid: UserId | null, key: string): string | undefined {
+  // Each person turns it on for their own car, and travel.json has to know when.
+  if (key === "BYD_TRAVEL_MODE") return undefined;
   if (uid && (ACCOUNT.has(key) || OWNER_ONLY.has(key))) {
     const user = getUser(uid);
     // The account in .env.local belongs to whoever has its e-mail, and to nobody else.
@@ -86,6 +88,9 @@ export function flag(uid: UserId | null, key: string): boolean {
   const v = raw === "" ? (def?.fallback ?? "0") : raw;
   return ["1", "true", "yes", "on"].includes(v);
 }
+
+/** Modo Viagem: only the Atualizar button may contact the car, nothing may do it by itself. */
+export const travelMode = (uid: UserId) => flag(uid, "BYD_TRAVEL_MODE");
 
 /** A number setting, or the fallback when it is empty or invalid. */
 export function numSetting(uid: UserId, key: string, fallback: number): number {

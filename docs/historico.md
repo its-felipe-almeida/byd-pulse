@@ -6,7 +6,7 @@ A BYD só informa o estado atual do carro. O painel guarda leituras ao longo do 
 
 | Origem (`src`) | Quando |
 |---|---|
-| `poll` | Consulta em segundo plano: 30 minutos, ou 5 durante carga ou viagem |
+| `poll` | Consulta em segundo plano: 30 minutos, ou 5 durante carga ou viagem. Nenhuma com o [Modo Viagem](#modo-viagem) ligado |
 | `mqtt` | Notificação da BYD. Na Vercel, só as que chegam durante uma leitura |
 | `manual` | Leitura completa, pedida pela página Agora (ao abrir, depois do login ou em Atualizar) |
 
@@ -60,7 +60,7 @@ O preço de uma carga fica guardado pela hora em que ela começou. Mantém-se se
 Durante uma carga, a página Agora mostra a hora estimada dos 80% e dos 100%. O cálculo está em [`estimate.ts`](../src/lib/charging/estimate.ts), é feito no browser com as leituras já recebidas e não fica gravado.
 
 1. **Velocidade pela potência**: potência que entra na bateria (`gl`, em watts, ou `chargePower`) ÷ capacidade. As perdas do carregador já estão descontadas.
-2. **Velocidade medida**: quanto a percentagem subiu na última hora e meia desta carga. Conta a partir de 2% ganhos em pelo menos 10 minutos, e ignora o que está antes de uma viagem, de uma pausa ou da última leitura que viu o carro sem carregar.
+2. **Velocidade medida**: quanto a percentagem subiu na última hora e meia desta carga. Conta a partir de 2% ganhos em pelo menos 10 minutos, e ignora o que está antes de uma viagem, de uma pausa, do Modo Viagem ou da última leitura que viu o carro sem carregar.
 3. **Junção**: a medida pesa mais à medida que a carga avança, até 80%. Se as duas discordarem muito, usa a mais lenta e avisa que a hora pode mudar. Se só houver uma, usa essa. Sem nenhuma, usa o tempo restante da BYD.
 4. **Travão**: se o ritmo calculado diferir mais de 30% do que está implícito no tempo restante da BYD, usa o da BYD.
 5. **Abrandamento no fim**: a partir da velocidade atual, cada troço é limitado ao que a bateria aceita nesse nível. A curva segue a forma da [estimativa publicada para o ATTO 2 de 45,1 kWh](https://evkx.net/models/byd/atto_2/atto_2_45.12_kwh/chargingcurve/). Em casa quase não se nota; em carga rápida atrasa bastante os últimos 20%.
@@ -87,6 +87,18 @@ O preço de uma viagem fica guardado pelo conta-quilómetros onde ela acabou, po
 As posições que a BYD envia por MQTT em resposta a um pedido de GPS (evento `remoteControl`) também contam: quando uma leitura não tem posição, usa a do registo de eventos com menos de 60 segundos de diferença. Nenhum ponto é inventado e as leituras guardadas não são alteradas.
 
 O consumo é marcado com ≈ quando a viagem tem menos de 10 km ou gastou menos de 3 % de bateria. A BYD dá a percentagem em passos de 1 %, e num carro de 60 kWh cada passo vale 0,6 kWh.
+
+## Modo Viagem
+
+Com o [Modo Viagem](utilizacao.md#modo-viagem) ligado só há leituras quando carregas em **Atualizar**. Entre duas leituras muito afastadas pode ter havido várias viagens e cargas, e deduzir uma só dava horas, consumos e potências errados. Por isso, quando o modo tapa mais de 30 minutos entre duas leituras:
+
+- nenhuma viagem nem carga passa de uma para a outra. A que estava a decorrer acaba na última leitura antes, e uma nova só conta a partir da primeira leitura depois;
+- os quilómetros e a energia dessa diferença não entram em nenhum total;
+- a estimativa da hora dos 80% e dos 100% ignora o que está antes.
+
+Até 30 minutos, o intervalo habitual com o carro parado, as regras são as de sempre. Por isso, várias leituras seguidas com **Atualizar** ainda mostram uma viagem ou uma carga.
+
+Se a primeira leitura depois de desligar o modo mostrar a mesma bateria e os mesmos quilómetros, o carro não fez nada entretanto e nada é ignorado. As horas em que o modo esteve ligado ficam em `travel.json`. O cálculo está em [`gaps.ts`](../src/lib/history/gaps.ts).
 
 ## Capacidade da bateria
 

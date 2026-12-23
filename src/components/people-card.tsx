@@ -11,7 +11,7 @@ export interface Person {
   role: "owner" | "member";
   me: boolean;
   createdAt: number;
-  status: "recording" | "paused" | "stopped" | "forgotten";
+  status: "recording" | "paused" | "stopped" | "forgotten" | "travel";
   /** The last background reading failed. */
   failing: boolean;
   /** Why, only for the administrator's own readings. */
@@ -40,6 +40,7 @@ export interface PeopleState {
 const STATUS: Record<Person["status"], { tone: Tone; label: string }> = {
   recording: { tone: "good", label: "A gravar" },
   paused: { tone: "warning", label: "Login em pausa" },
+  travel: { tone: "neutral", label: "Modo Viagem" },
   stopped: { tone: "neutral", label: "Parada" },
   forgotten: { tone: "neutral", label: "Tem de entrar de novo" },
 };

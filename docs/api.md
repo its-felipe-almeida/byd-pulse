@@ -59,7 +59,7 @@ Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywher
 
 Devolve `{"demo": false, "vehicles": […]}`. Com `?refresh=1` ignora a cópia em memória.
 
-`loginPausedUntil` indica até quando os logins estão em pausa, em milissegundos, ou `null`.
+`loginPausedUntil` indica até quando os logins estão em pausa, em milissegundos, ou `null`. `travelMode` diz se o Modo Viagem está ligado.
 
 Sem sessão na BYD não faz login: usa a última lista guardada. Se a BYD não responder, usa a última lista conhecida e acrescenta `"offline": true` e `"warning"` com o motivo.
 
@@ -69,7 +69,10 @@ Sem sessão na BYD não faz login: usa a última lista guardada. Se a BYD não r
 |---|---|
 | nenhum | Usa a cache se tiver menos de `BYD_CACHE_SECONDS` |
 | `refresh=1` | Pede sempre dados novos e acorda o carro |
+| `refresh=1&manual=1` | O mesmo, pedido pelo botão **Atualizar**. É o único que lê o carro com o Modo Viagem ligado |
 | `peek=1` | Devolve só o que o servidor já tem. `204` se não houver nada |
+
+Com o Modo Viagem ligado, qualquer pedido sem `manual=1` devolve o que o servidor já tem, sem contactar o carro, ou `409` se não houver nada.
 
 A resposta segue o tipo `VehicleOverview`, em [`types.ts`](../src/lib/byd/types.ts). As secções `realtime`, `gps`, `energy`, `charging`, `maintenance` e `notifications` trazem os campos originais da BYD, ou `null` se falharem. O motivo de cada falha está em `errors`.
 
@@ -79,7 +82,7 @@ Na Vercel só há uma leitura de cada vez por pessoa. Se outra estiver em curso,
 
 ### `POST /api/vehicles/[vin]/realtime`
 
-Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por carro. O resultado chega pelo canal em tempo real. Na Vercel responde `{"skipped": true}`.
+Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por carro, e nunca com o Modo Viagem ligado. O resultado chega pelo canal em tempo real. Na Vercel responde `{"skipped": true}`.
 
 ## Tempo real e eventos
 
@@ -97,7 +100,7 @@ Devolve `{"total", "truncated", "events"}`, do mais antigo para o mais recente, 
 
 ### `GET /api/history/[vin]`
 
-Relatório de um período: totais, cargas, viagens, dias, resumo, série da bateria e estado da recolha. Em `collector.next` vem a próxima leitura automática: `state` (`on`, `off`, `paused` ou `stopped`) e `at`, a hora em milissegundos, só com `on`.
+Relatório de um período: totais, cargas, viagens, dias, resumo, série da bateria e estado da recolha. Em `collector.next` vem a próxima leitura automática: `state` (`on`, `off`, `travel`, `paused` ou `stopped`) e `at`, a hora em milissegundos, só com `on`.
 
 | Parâmetro | Efeito |
 |---|---|
@@ -163,7 +166,7 @@ Só para o administrador: a conta de `BYD_OWNER_EMAIL` ou, num computador sem es
 | `supabaseBytes` | Na Vercel, o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. No computador o campo não vem na resposta |
 | `canTransfer` | Se é possível passar o painel a outra pessoa. É `false` quando `BYD_OWNER_EMAIL` existe |
 
-Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). A entrada do próprio administrador traz também `lastError`, o texto do último erro. A resposta não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros das outras pessoas.
+Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `travel`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). A entrada do próprio administrador traz também `lastError`, o texto do último erro. A resposta não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros das outras pessoas.
 
 ### `POST /api/people`
 

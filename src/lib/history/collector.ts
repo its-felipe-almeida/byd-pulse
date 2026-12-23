@@ -5,7 +5,7 @@ import { getClient, listVehicles, errorMessage, mergeLive } from "@/lib/byd/serv
 import { autoLoginAllowed, loginBlockedUntil, type BydClient } from "@/lib/byd/client";
 import { record } from "@/lib/live/bus";
 import { isDemoMode } from "@/lib/byd/config";
-import { flag, numSetting } from "@/lib/settings/store";
+import { flag, numSetting, travelMode } from "@/lib/settings/store";
 import type { Json } from "@/lib/byd/types";
 import { CLOUD } from "@/lib/cloud/queue";
 import { cloudStatus, requestPoll, savedParkFix } from "@/lib/cloud/status";
@@ -72,8 +72,9 @@ export function collectionPaused(uid: UserId): boolean {
 }
 
 export function collectorStatus(uid: UserId): Pick<CollectorState, "running" | "mqtt" | "lastPoll" | "lastError" | "pollMinutes"> & { next: NextReading } {
-  if (CLOUD) return cloudStatus(uid, pollMinutes(uid), shouldCollect(uid), collectionPaused(uid));
+  if (CLOUD) return cloudStatus(uid, pollMinutes(uid), shouldCollect(uid), collectionPaused(uid), travelMode(uid));
   const s = slot(uid).current;
+  if (travelMode(uid)) return { running: false, mqtt: s?.mqtt ?? "off", lastPoll: s?.lastPoll ?? null, lastError: s?.lastError ?? null, pollMinutes: pollMinutes(uid), next: { state: "travel", at: null } };
   if (!s) return { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), next: { state: "off", at: null } };
   const next: NextReading = !s.running || s.nextAt === null ? { state: "off", at: null } : collectionPaused(uid) ? { state: "paused", at: null } : { state: "on", at: s.nextAt };
   return { running: s.running, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError: s.lastError, pollMinutes: s.pollMinutes, next };
@@ -107,7 +108,7 @@ export function restartCollector(uid: UserId): void {
   slot(uid).current = undefined;
   if (CLOUD) requestPoll(uid); // the next cron call reads the car
   else if (shouldCollect(uid)) startCollector(uid);
-  record(uid, { vin: null, source: "system", event: "settings", summary: "Definições aplicadas: recolha em segundo plano reiniciada" });
+  record(uid, { vin: null, source: "system", event: "settings", summary: travelMode(uid) ? "Definições aplicadas: sem leituras automáticas (Modo Viagem)" : "Definições aplicadas: recolha em segundo plano reiniciada" });
 }
 
 const alive = (state: CollectorState) => state.running && slot(state.uid).current === state;
@@ -129,12 +130,14 @@ function startCollector(uid: UserId, delayMs = 0): void {
   if (slot(uid).current?.running) return;
   const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), nextAt: null };
   slot(uid).current = state;
-  log(`iniciado (consulta a cada ${state.pollMinutes} min, 5 min durante carga/viagem)`);
+  const travelling = travelMode(uid);
+  log(travelling ? "iniciado em Modo Viagem (sem consultas ao carro)" : `iniciado (consulta a cada ${state.pollMinutes} min, 5 min durante carga/viagem)`);
   state.mqttTimer = setTimeout(() => {
     state.mqttTimer = undefined;
     void connectMqtt(state);
   }, delayMs);
-  if (state.pollMinutes > 0) {
+  // MQTT stays on in Modo Viagem: listening never contacts the car, and Atualizar often gets the position that way.
+  if (state.pollMinutes > 0 && !travelling) {
     const wait = (ms: number) => {
       state.nextAt = Date.now() + ms;
       state.timer = setTimeout(tick, ms);
@@ -230,6 +233,7 @@ async function pollAll(state: CollectorState): Promise<boolean> {
   for (const v of vehicles) {
     const vin = String(v.vin ?? "");
     if (!vin) continue;
+    if (travelMode(uid)) return false; // turned on while the previous car was being read
     const energyType = Math.max(0, Number(v.energyType ?? 0));
     const before = lastSnapshot(uid, vin);
     const rt = await c.getRealtime(vin, energyType);
@@ -269,6 +273,7 @@ async function pollAll(state: CollectorState): Promise<boolean> {
 const QUICK_MIN_MS = 25_000;
 
 export async function quickPoll(uid: UserId, vin: string): Promise<{ skipped: boolean }> {
+  if (travelMode(uid)) return { skipped: true };
   const quick = userState(uid, "quick", () => new Map<string, { at: number; pending?: Promise<void> }>());
   const q = quick.get(vin) ?? { at: 0 };
   if (q.pending) return q.pending.then(() => ({ skipped: true }));

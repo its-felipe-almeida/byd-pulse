@@ -7,7 +7,7 @@ import type { HistoryReport } from "@/lib/history/types";
 import { chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
 import { useAdminHint } from "./nav";
-import { IconAlert, IconBattery, IconBolt, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
+import { IconAlert, IconBattery, IconBolt, IconCar, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
 const hhmm = (t: number) => new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
@@ -62,6 +62,7 @@ export function Hero({
   report,
   next,
   onCheck,
+  travelling,
   error,
   onRetry,
 }: {
@@ -72,6 +73,8 @@ export function Hero({
   report: HistoryReport | null;
   next: NextChip | null;
   onCheck: () => void;
+  /** Modo Viagem is on: said here so that nobody forgets it. */
+  travelling: boolean;
   error: string | null;
   onRetry: () => void;
 }) {
@@ -98,6 +101,12 @@ export function Hero({
     <section aria-label="Estado atual do carro" className="stage">
       <div className="hero">
         <div className="flex flex-wrap gap-2">
+          {travelling ? (
+            <Link href="/settings" className="chip chip-travel a-rise" style={d(0.4)} data-testid="travel-note" title="Não há leituras automáticas. Carrega para abrires as Definições e desligares o Modo Viagem.">
+              <IconCar size={17} />
+              Modo Viagem ligado: só Atualizar lê o carro
+            </Link>
+          ) : null}
           <span className="chip sheen a-wipe-right tabular" style={d(0.44)}>
             {loading ? "A contactar o carro…" : reading ? reading : "Estado do carro"}
           </span>

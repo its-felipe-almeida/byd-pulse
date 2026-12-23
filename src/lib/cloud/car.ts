@@ -6,6 +6,7 @@ import type { VehicleOverview } from "@/lib/byd/types";
 import { ACTIVE_POLL_MS, collectionPaused, parkFixes, pollMinutes, pollOnce, shouldCollect, withPushes } from "@/lib/history/collector";
 import { historyFile } from "@/lib/history/store";
 import { eventsFile, record } from "@/lib/live/bus";
+import { travelMode } from "@/lib/settings/store";
 import { registry, type UserId } from "@/lib/users/registry";
 import { rowKey } from "./format.mjs";
 import { alone, cloudKeys, db, flush, pullDocs, pullLines } from "./mirror";
@@ -49,7 +50,7 @@ export async function runDue(): Promise<void> {
   const started = Date.now();
   await pullDocs();
   const cron = cronState();
-  const people = registry().users.filter((u) => shouldCollect(u.id) && pollMinutes(u.id) > 0);
+  const people = registry().users.filter((u) => shouldCollect(u.id) && !travelMode(u.id) && pollMinutes(u.id) > 0);
   const prune = started - (cron.prunedAt ?? 0) > PRUNE_MS;
   saveCronState({ at: started, prunedAt: prune ? started : (cron.prunedAt ?? 0) });
   await flush();
@@ -74,6 +75,7 @@ const relative = (file: string) => file.slice(file.indexOf("/users/") + 1);
 async function check(uid: UserId): Promise<void> {
   const before = savedStatus(uid);
   if (!isDue(before.nextAt, Date.now())) return; // somebody else just did it
+  if (travelMode(uid)) return; // turned on since this call started
   if (collectionPaused(uid)) {
     const lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
     if (before.lastError !== lastError) saveStatus(uid, { lastError });

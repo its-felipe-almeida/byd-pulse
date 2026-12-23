@@ -23,7 +23,7 @@ const DATA = path.join(ROOT, "data");
 const ENV = path.join(ROOT, ".env.vercel");
 const MARKER = path.join(DATA, "moved-to-cloud.json");
 const KEY_FILE = process.env.BYD_KEY_FILE?.trim() || path.join(os.homedir(), ".byd-pulse", "secret.key");
-const DOCS = ["settings.json", "byd-session", "byd-login-block.json", "vehicles.json"];
+const DOCS = ["settings.json", "byd-session", "byd-login-block.json", "vehicles.json", "travel.json"];
 const PRICES = /\.(trip|charge)-prices\.json$/;
 
 const say = (...a) => console.log(...a);

@@ -92,10 +92,10 @@ export interface PeriodStats {
 
 /**
  * When the car is read by itself again. `at` is only known while it is "on"; a time already past is a reading being
- * made. "paused": BYD refused the last login. "stopped": in the cloud, the cron job is not calling.
+ * made. "travel": Modo Viagem is on. "paused": BYD refused the last login. "stopped": in the cloud, the cron job is not calling.
  */
 export interface NextReading {
-  state: "on" | "off" | "paused" | "stopped";
+  state: "on" | "off" | "travel" | "paused" | "stopped";
   at: number | null;
 }
 
@@ -125,7 +125,7 @@ export interface HistoryReport {
   };
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number; next: NextReading };
   /** SoC readings for the chart: the chosen period, or the last 14 days for "all". */
-  socSeries: { t: number; soc: number; charging: boolean | null }[];
+  socSeries: { t: number; soc: number; charging: boolean | null; afterGap?: boolean }[];
   /** The slice shown: trips, charges, totals, days and socSeries are limited to it. */
   period: { id: string; kind: "all" | "month" | "week"; from: string | null; to: string | null };
   /** Months (YYYY-MM) and weeks (Monday YYYY-MM-DD) that have trips or charges, newest first. */

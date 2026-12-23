@@ -2,6 +2,7 @@ import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import { chargeCode, num } from "@/lib/format";
 import { appendPrivate } from "@/lib/security/files";
+import { noteSeen } from "./travel";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
 import type { Snapshot } from "./types";
@@ -42,6 +43,7 @@ const KEEPALIVE_MS = 60 * 60_000;
 
 export function appendSnapshot(uid: UserId, vin: string, snap: Snapshot): boolean {
   if (!snap.t || (snap.soc === null && snap.odoKm === null)) return false;
+  noteSeen(uid, vin, snap.soc, snap.odoKm);
   const list = readSnapshots(uid, vin);
   const last = list[list.length - 1];
   if (last) {

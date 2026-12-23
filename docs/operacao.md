@@ -56,6 +56,7 @@ Esta tabela é a do computador. Na Vercel, os mesmos ficheiros de cada pessoa fi
 | `data/users/<id>/byd-session` | Sessão BYD, cifrada, válida até 12 horas | O próximo acesso faz um login novo |
 | `data/users/<id>/byd-login-block.json` | Pausa ativa depois de um login recusado | Perde-se a pausa: risco de agravar o erro 1033 |
 | `data/users/<id>/vehicles.json` | Última lista de carros | É criado de novo |
+| `data/users/<id>/travel.json` | Quando o Modo Viagem esteve ligado | O Histórico pode mostrar viagens ou cargas erradas, que juntam tudo o que aconteceu nesses dias |
 | `data/users/<id>/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
 | `data/users/<id>/history/<VIN>.trip-prices.json` | Preços do kWh escolhidos viagem a viagem | As viagens voltam ao preço de Definições |
 | `data/users/<id>/history/<VIN>.charge-prices.json` | Preços do kWh escolhidos carga a carga | As cargas voltam ao preço de Definições |
@@ -143,6 +144,7 @@ Tenta mais tarde ou acorda o carro com a app oficial.
 ### Faltam viagens ou cargas
 
 - Confirma em Administração que a recolha está **A gravar** e vê o último erro. Quem não é administrador vê as falhas na página Eventos.
+- Confirma que o [Modo Viagem](utilizacao.md#modo-viagem) não está, nem esteve, ligado nessa altura.
 - Na Vercel, confirma que a tarefa do cron-job.org está ativa.
 - No computador, o servidor pode ter estado parado, ou o computador suspenso.
 - Viagens com menos de 0,5 km e cargas com menos de 1 % são ignoradas.

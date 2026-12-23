@@ -56,13 +56,14 @@ export function AdminPage() {
 function SummaryCard({ state }: { state: PeopleState }) {
   const { people, allowed, max } = state;
   const recording = people.filter((p) => p.status === "recording").length;
+  const travelling = people.filter((p) => p.status === "travel").length;
   const free = Math.max(0, max - people.length - allowed.length);
   return (
     <Card title="Resumo" icon={<IconChart size={16} />}>
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
         <Stat label="Pessoas registadas" value={people.length} size="lg" hint={`de ${max} no máximo`} />
         <Stat label="Por entrar" value={allowed.length} size="lg" hint={allowed.length === 1 ? "e-mail autorizado" : "e-mails autorizados"} />
-        <Stat label="A gravar agora" value={recording} size="lg" hint={`de ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`} />
+        <Stat label="A gravar agora" value={recording} size="lg" hint={travelling ? `${travelling} em Modo Viagem` : `de ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`} />
         <Stat label="Lugares livres" value={free} size="lg" hint="para novos convites" />
       </div>
     </Card>
@@ -140,6 +141,7 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
           onClick={() =>
             void run("restart", async () => {
               await act("restart-collector");
+              if (state.people.find((p) => p.me)?.status === "travel") return { tone: "good", text: "O Modo Viagem está ligado: as leituras automáticas só recomeçam quando o desligares nas Definições." };
               return { tone: "good", text: state.cloud ? "O teu carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos." : "A tua recolha em segundo plano foi reiniciada." };
             })
           }

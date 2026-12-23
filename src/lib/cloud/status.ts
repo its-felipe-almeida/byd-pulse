@@ -52,8 +52,10 @@ export function schedulerStatus(): { calling: boolean; lastCall: number | null }
 }
 
 /** Same shape as the status of the collector that runs on a computer. */
-export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean, paused: boolean) {
+export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean, paused: boolean, travelling: boolean) {
   const s = savedStatus(uid);
+  // What the last automatic reading said is no longer a problem: there are none.
+  if (travelling) return { running: false, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError: null, pollMinutes, next: { state: "travel", at: null } as NextReading };
   const { calling, lastCall } = schedulerStatus();
   const next: NextReading =
     !wanted || pollMinutes <= 0

@@ -37,7 +37,7 @@ O detalhe de cada ligação está em [Como tudo comunica](docs/comunicacoes.md),
 | **Agora** | `/home` | Estado do carro neste momento: bateria, autonomia, localização, portas, pneus, climatização, alertas |
 | **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
 | **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
-| **Definições** | `/settings` | Conta, atualizações, bateria e custos |
+| **Definições** | `/settings` | Conta, Modo Viagem, atualizações, bateria e custos |
 | **Administração** | `/admin` | Pessoas com acesso, estado geral do painel e espaço usado na Supabase. Só para o administrador |
 | **Entrar** | `/login` | Login com a conta da app BYD |
 
@@ -88,7 +88,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 
 ## Três coisas a saber
 
-- **Cada leitura completa acorda o carro.** Acontece ao abrir a página Agora (no máximo uma vez a cada 10 minutos por separador), ao carregar em Atualizar e na recolha em segundo plano. Leituras muito frequentes gastam bateria.
+- **Cada leitura completa acorda o carro.** Acontece ao abrir a página Agora (no máximo uma vez a cada 10 minutos por separador), ao carregar em Atualizar e na recolha em segundo plano. Leituras muito frequentes gastam bateria. O [Modo Viagem](docs/utilizacao.md#modo-viagem) desliga-as todas, exceto o botão.
 - **A BYD pode recusar logins** com o erro 1033, «Rede ocupada». O painel guarda a sessão e faz pausas para não insistir. Vê [Limite de logins](docs/nuvem-byd.md#limite-de-logins-e-erro-1033).
 - **Os dados são pessoais.** Na Supabase está tudo cifrado. No computador, a pasta `data/` contém as contas, as sessões e as posições GPS dos carros de todas as pessoas: as palavras-passe estão cifradas, o histórico não. Os ficheiros pessoais e o `.env.vercel` estão fora do git e assim devem ficar.
 

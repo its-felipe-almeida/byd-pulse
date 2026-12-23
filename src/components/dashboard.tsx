@@ -52,9 +52,10 @@ import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
 import { Hero, type NextChip, type Summary } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
+import { TRAVEL_NOTE } from "@/lib/settings/schema";
 import type { HistoryReport, NextReading } from "@/lib/history/types";
 
-type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null };
+type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null; travelMode?: boolean };
 
 /**
  * One request per URL at a time: React's development mode runs effects twice
@@ -88,11 +89,13 @@ export function Dashboard() {
   const [report, setReport] = useState<HistoryReport | null>(null);
   const [reportKey, setReportKey] = useState(0);
   const [pausedUntil, setPausedUntil] = useState<number | null>(null);
+  /** Modo Viagem: only the Atualizar button reads the car. The server refuses anything else. */
+  const [travelling, setTravelling] = useState(false);
   const now = useTick();
   const paused = pausedUntil !== null && pausedUntil > now;
   // Measured from the dashboard's last check, not the car's own time (a sleeping car keeps an old one).
   const lastCheck = data ? Math.max(data.readAt ?? data.fetchedAt, data.liveAt ?? 0) : null;
-  const stale = now > 0 && !loading && !paused && lastCheck !== null && now - lastCheck >= RELOAD_READ_MS;
+  const stale = now > 0 && !loading && !paused && !travelling && lastCheck !== null && now - lastCheck >= RELOAD_READ_MS;
 
   const loadVehicles = useCallback(() => {
     setError(null);
@@ -102,6 +105,7 @@ export function Dashboard() {
         setVehicles(res.vehicles);
         setDemo(res.demo);
         setPausedUntil(res.loginPausedUntil ?? null);
+        setTravelling(res.travelMode ?? false);
         const preferred = res.vehicles.find((v) => v.defaultCar) ?? res.vehicles[0];
         setVin(preferred ? String(preferred.vin) : null);
       })
@@ -122,14 +126,14 @@ export function Dashboard() {
   const ownRead = useRef(false);
   const reading = useRef(false);
   const load = useCallback(
-    async (force: boolean) => {
+    async (force: boolean, manual = false) => {
       if (!vin) return;
       ownRead.current = true;
       reading.current = true;
       setLoading(true);
       setError(null);
       try {
-        const res = (await (await fetch(`/api/vehicles/${encodeURIComponent(vin)}${force ? "?refresh=1" : ""}`)).json()) as OverviewResponse;
+        const res = (await (await fetch(`/api/vehicles/${encodeURIComponent(vin)}${force ? `?refresh=1${manual ? "&manual=1" : ""}` : ""}`)).json()) as OverviewResponse;
         if (res.error) throw new Error(res.error);
         setData(res);
       } catch (e) {
@@ -177,6 +181,10 @@ export function Dashboard() {
             setError(
               `A BYD recusou o último login. O painel não contacta a BYD até às ${new Date(pausedUntil ?? 0).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}; depois carrega em Atualizar.`,
             );
+          return;
+        }
+        if (travelling) {
+          if (!have) setError(TRAVEL_NOTE);
           return;
         }
         // Felipe's rules: read after a login, on a fresh app open on Home, on a reload of Home when the
@@ -289,7 +297,7 @@ export function Dashboard() {
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />
         <PrivacyToggle />
         <button
-          onClick={() => load(true)}
+          onClick={() => load(true, true)}
           disabled={loading || !vin || paused}
           title={
             paused
@@ -317,6 +325,7 @@ export function Dashboard() {
             void peek();
             setReportKey((k) => k + 1);
           }}
+          travelling={travelling || report?.collector.next.state === "travel"}
           error={error}
           onRetry={() => (vin ? load(false) : loadVehicles())}
         />
@@ -888,6 +897,7 @@ const READING_MS = 3 * 60_000;
  */
 function nextReading(next: NextReading, now: number): NextChip | null {
   if (!now) return null;
+  if (next.state === "travel") return null; // the hero has its own notice
   if (next.state === "off") return { text: "Leitura automática desligada" };
   if (next.state === "paused") return { text: "Leitura automática em pausa", warning: true };
   if (next.state === "stopped" || next.at === null) return { text: "Leitura automática parada", warning: true };

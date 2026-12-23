@@ -53,6 +53,8 @@ export interface Level {
   t: number;
   soc: number;
   charging?: boolean | null;
+  /** The first reading after Modo Viagem: what came before says nothing about this charge. */
+  afterGap?: boolean;
 }
 
 export interface ChargeInput {
@@ -133,7 +135,8 @@ function measure(steps: Level[], readAt: number): { rate: number; gain: number; 
 export function estimateCharge(input: ChargeInput): ChargeEstimate {
   const { soc, readAt, capacityKwh, capacityKnown } = input;
   if (soc === null || soc < 0 || soc > 100 || !Number.isFinite(readAt)) return { kind: "none", reason: "no-data" };
-  const series = currentCharge(input.series.filter((p) => p.t < readAt));
+  const known = input.series.filter((p) => p.t <= readAt);
+  const series = currentCharge(known.slice(Math.max(0, known.findLastIndex((p) => p.afterGap))).filter((p) => p.t < readAt));
   series.push({ t: readAt, soc });
 
   const power = input.powerKw;

@@ -11,7 +11,7 @@ export interface SettingDef {
   helpOff?: string;
   kind: SettingKind;
   /** "account" settings are set on the login page, not on Definições. */
-  section: "account" | "updates" | "battery" | "security";
+  section: "account" | "travel" | "updates" | "battery" | "security";
   /** Value used when neither the page nor .env.local sets one. */
   fallback: string;
   options?: { value: string; label: string }[];
@@ -58,6 +58,9 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: "0", label: "E-mail" }, { value: "1", label: "Telemóvel" }],
   },
 
+  // Modo Viagem
+  { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: "Modo Viagem", helpOn: "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Agora.", helpOff: "Desligado: o painel lê o carro sozinho, como está definido em Atualizações e cache.", fallback: "0", restart: true },
+
   // Atualizações
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: "Consulta em segundo plano", help: "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga.", fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },
   { key: "BYD_CACHE_SECONDS", section: "updates", kind: "number", label: "Reaproveitar a última leitura completa durante", help: "Abrir a página dentro deste tempo não volta a perguntar ao carro.", fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
@@ -77,10 +80,14 @@ export const SETTINGS: SettingDef[] = [
 ];
 
 export const SECTIONS: { id: SettingDef["section"]; title: string; description: string }[] = [
+  { id: "travel", title: "Modo Viagem", description: "Para poupar a bateria de 12 V quando o carro vai ficar parado muito tempo. Enquanto está ligado, as viagens e as cargas ficam sem detalhe ou não aparecem no Histórico, e não são recuperadas depois. Ao desligar, as leituras automáticas recomeçam sozinhas." },
   { id: "updates", title: "Atualizações e cache", description: "Com a página aberta, o painel lê o carro ao abrir e quando carregas em Atualizar. Aqui defines o que corre em segundo plano." },
   { id: "battery", title: "Bateria e custos", description: "Usados no Histórico para calcular energia e custos." },
   { id: "security", title: "Modo", description: "Dados de demonstração." },
 ];
+
+/** Said instead of a reading when Modo Viagem is on and there is nothing saved to show. */
+export const TRAVEL_NOTE = "O Modo Viagem está ligado, por isso o painel não lê o carro sozinho. Carrega em Atualizar para o ler agora.";
 
 export type SettingSource = "page" | "env" | "default";
 

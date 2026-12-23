@@ -163,20 +163,21 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
     );
   }
   const c = r.collector;
+  const travelling = c.next.state === "travel";
   const mqtt = c.mqtt === "connected" ? "ligadas" : c.mqtt === "connecting" ? "a ligar…" : c.mqtt === "error" ? "indisponíveis" : "desligadas";
   return (
     <div className="glass animate-in relative flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-4 py-3 text-sm">
       <span className="flex items-center gap-2 font-medium">
         <span className="relative flex h-2.5 w-2.5">
           {c.running ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" /> : null}
-          <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${c.running ? "bg-good" : "bg-critical"}`} />
+          <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${c.running ? "bg-good" : travelling ? "bg-warning" : "bg-critical"}`} />
         </span>
-        {c.running ? "A gravar" : "Coletor parado"}
+        {c.running ? "A gravar" : travelling ? "Modo Viagem ligado" : "Coletor parado"}
       </span>
       <Meta label="Notificações em tempo real" value={mqtt} />
       <Meta
         label="Consulta ao carro"
-        value={`${c.pollMinutes > 0 ? `a cada ${c.pollMinutes} min` : "desligada"}${c.lastPoll ? `, última às ${time(c.lastPoll)}` : ""}`}
+        value={`${travelling ? "só com Atualizar" : c.pollMinutes > 0 ? `a cada ${c.pollMinutes} min` : "desligada"}${c.lastPoll ? `, última às ${time(c.lastPoll)}` : ""}`}
       />
       <Meta label="Leituras" value={`${fmt(r.snapshots, "", 0)}${r.since ? ` desde ${fmtDate(r.since)}` : ""}`} />
       {c.lastError ? <span className="text-serious">{c.lastError}</span> : null}

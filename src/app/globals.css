@@ -389,6 +389,13 @@ option {
   color: rgba(255, 255, 255, 0.95);
   text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.55);
 }
+/* Modo Viagem: solid, so that it is not forgotten. */
+.chip-travel {
+  background: #f6b73c;
+  color: #1d1300;
+  font-weight: 650;
+  text-shadow: none;
+}
 /* Estimated times of a charge in progress. */
 .eta,
 .eta-note {

@@ -1,3 +1,4 @@
+import type { Hidden } from "./gaps";
 import type { ChargeSession, PeriodStats, Snapshot, Trip } from "./types";
 
 /** Usable battery capacity (kWh) of BYD models, used to turn SoC % into kWh. */
@@ -74,7 +75,8 @@ function rangeAdded(readings: Snapshot[], socStart: number, socEnd: number): { k
   return { km: ref ? Math.round(((socEnd - socStart) * (ref.rangeKm as number)) / (ref.soc as number)) : null, estimated: true };
 }
 
-export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: number | null): ChargeSession[] {
+/** Between two readings that `hidden` rejects nothing is concluded: no charge or trip crosses them. */
+export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: number | null, hidden: Hidden = () => false): ChargeSession[] {
   const sessions: ChargeSession[] = [];
   let cur: { first: number; last: number; before: Snapshot | null; powers: number[]; explicit: boolean } | null = null;
 
@@ -120,7 +122,9 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
 
   for (let i = 0; i < snaps.length; i++) {
     const s = snaps[i];
-    const prev = i > 0 ? snaps[i - 1] : null;
+    const cut = i > 0 && hidden(snaps[i - 1], s);
+    if (cut) close();
+    const prev = i > 0 && !cut ? snaps[i - 1] : null;
     const moved = prev && s.odoKm !== null && prev.odoKm !== null && s.odoKm > prev.odoKm + 0.5;
     const socRose = prev && s.soc !== null && prev.soc !== null && s.soc > prev.soc && !moved;
     const isCharging = s.charging === true || Boolean(socRose);
@@ -215,7 +219,7 @@ function destinationOf(snaps: Snapshot[], endIdx: number): { pos: Snapshot & { l
   return hasPos(b) ? { pos: b, approx: true } : null;
 }
 
-export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: number | null): Trip[] {
+export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: number | null, hidden: Hidden = () => false): Trip[] {
   const trips: Trip[] = [];
   let startIdx: number | null = null;
   let endIdx = 0;
@@ -283,6 +287,10 @@ export function detectTrips(snaps: Snapshot[], capacityKwh: number, price: numbe
   for (let i = 1; i < snaps.length; i++) {
     const prev = snaps[i - 1];
     const s = snaps[i];
+    if (hidden(prev, s)) {
+      close();
+      continue;
+    }
     const moved = s.odoKm !== null && prev.odoKm !== null && s.odoKm > prev.odoKm;
     if (moved) {
       if (startIdx === null) startIdx = i - 1;

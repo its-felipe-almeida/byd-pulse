@@ -9,14 +9,15 @@ import { isDemoMode } from "@/lib/byd/config";
 import { getClient, savedVehicles, signedOut } from "@/lib/byd/service";
 import { collectorStatus, stopCollector } from "@/lib/history/collector";
 import { readJson } from "@/lib/security/request";
-import { setting } from "@/lib/settings/store";
+import { setting, travelMode } from "@/lib/settings/store";
 import { MAX_USERS, allowEmail, deleteUser, disallowEmail, isAdmin, normalizeEmail, ownerEmail, registry, transferOwnership, userFile, type User, type UserId } from "@/lib/users/registry";
 import { legacyState, removeLegacy } from "@/lib/users/upgrade";
 
 /** How somebody's background recording is going. Nothing about their car leaves their own account. */
-function status(uid: UserId): "forgotten" | "paused" | "recording" | "stopped" {
+function status(uid: UserId): "forgotten" | "paused" | "recording" | "stopped" | "travel" {
   if (!setting(uid, "BYD_PASSWORD")) return "forgotten";
   if (isDemoMode(uid)) return "stopped";
+  if (travelMode(uid)) return "travel";
   const c = getClient(uid);
   if (!c.hasSession() && loginBlockedUntil(c.config)) return "paused";
   return collectorStatus(uid).running ? "recording" : "stopped";

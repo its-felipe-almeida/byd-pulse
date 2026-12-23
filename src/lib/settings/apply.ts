@@ -4,11 +4,12 @@ import { isDemoMode, loadConfig } from "@/lib/byd/config";
 import { errorMessage, keepVehicles, listVehicles, resetByd } from "@/lib/byd/service";
 import type { Json } from "@/lib/byd/types";
 import { restartCollector } from "@/lib/history/collector";
+import { noteTravel } from "@/lib/history/travel";
 import { record } from "@/lib/live/bus";
 import { addUser, endSessions, getUser, type User, type UserId } from "@/lib/users/registry";
 import { adoptLegacyHistory } from "@/lib/users/upgrade";
 import { SETTINGS } from "./schema";
-import { flag, pageValues, replacePageValues, saveSettings, setting } from "./store";
+import { flag, pageValues, replacePageValues, saveSettings, setting, travelMode } from "./store";
 
 type Result = { ok: true; user: User } | { ok: false; error: string };
 
@@ -73,6 +74,7 @@ export async function applySettings(
   changes: Record<string, string | null>,
 ): Promise<{ ok: true; changed: string[]; relogin: boolean; vehicles?: number } | { ok: false; error: string }> {
   const before = pageValues(uid);
+  const wasTravelling = travelMode(uid);
   const changed = saveSettings(uid, changes);
   const defs = SETTINGS.filter((s) => changed.includes(s.key));
   const relogin = defs.some((d) => d.relogin);
@@ -90,9 +92,11 @@ export async function applySettings(
       }
     }
   }
+  const travelling = travelMode(uid);
+  if (travelling !== wasTravelling) noteTravel(uid, travelling);
   if (restart) restartCollector(uid);
   if (changed.length) {
-    const names = defs.filter((d) => d.kind !== "secret").map((d) => d.label);
+    const names = defs.filter((d) => d.kind !== "secret").map((d) => (d.key === "BYD_TRAVEL_MODE" ? `Modo Viagem ${travelling ? "ligado" : "desligado"}` : d.label));
     if (defs.some((d) => d.kind === "secret")) names.push("palavra-passe");
     record(uid, { vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names.join(", ")}` });
   }

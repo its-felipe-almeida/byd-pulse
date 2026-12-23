@@ -19,7 +19,9 @@ import { matchChargePrices, readPrices, tripKey } from "./trip-prices";
 import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
 import { demoSnapshots } from "./demo";
+import { hiddenBy } from "./gaps";
 import { readSnapshots } from "./store";
+import { travelIntervals } from "./travel";
 import type { UserId } from "@/lib/users/registry";
 import type { HistoryReport } from "./types";
 
@@ -43,8 +45,9 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
     .map((e) => fixFromGps(e.raw, e.at))
     .filter((f): f is GpsFix => f !== null);
   const snaps = normalize(demo ? demoSnapshots(capacityKwh) : attachFixes(readSnapshots(uid, vin), fixes));
+  const hidden = hiddenBy(demo ? [] : travelIntervals(uid), vin);
   // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
-  const detected = detectCharges(snaps, capacityKwh, price);
+  const detected = detectCharges(snaps, capacityKwh, price, hidden);
   // Same rule as the trips below. A charge's price and a trip's price don't touch each other.
   const chargePrices = readPrices("charge", uid, vin);
   const priceKeys = matchChargePrices(detected, chargePrices);
@@ -61,7 +64,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
     .filter((c): c is ParkedCheck => c !== null);
   // A price set on a trip wins over the one in Definições, which is only the fallback. 0 (free charging) is a price.
   const own = readPrices("trip", uid, vin);
-  const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price), snaps, checks).map((t) => {
+  const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price, hidden), snaps, checks).map((t) => {
     const key = tripKey(t.endOdoKm);
     const mine = key !== null && key in own ? own[key] : null;
     const p = mine ?? price;
@@ -122,7 +125,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
       trips: trips.length,
     },
     collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0, next: { state: "off", at: null } } : collectorStatus(uid),
-    socSeries: snaps.filter((s) => s.soc !== null && socIn(s.t)).map((s) => ({ t: s.t, soc: s.soc as number, charging: s.charging })),
+    socSeries: snaps.flatMap((s, i) => (s.soc !== null && socIn(s.t) ? [{ t: s.t, soc: s.soc, charging: s.charging, ...(i > 0 && hidden(snaps[i - 1], s) ? { afterGap: true } : {}) }] : [])),
     period,
     periods,
     chartDays,

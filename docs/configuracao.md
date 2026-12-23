@@ -49,6 +49,8 @@ Os valores de origem ainda são os do Brasil. Se preencheres a conta só no `.en
 | `BYD_MQTT` | `1` | Notificações da BYD (MQTT). Na Vercel, só durante cada leitura |
 | `BYD_COLLECTOR` | `1` | Recolha em segundo plano. Desligada, para também o MQTT e o histórico só recebe as leituras feitas pela página Agora |
 
+**Modo Viagem** (`BYD_TRAVEL_MODE`): desliga todas as leituras que não venham do botão **Atualizar**. Só se muda em Definições, por cada pessoa: no ambiente ou no `.env.local` é ignorado, porque o Histórico precisa de saber quando foi ligado. Vê [Modo Viagem](utilizacao.md#modo-viagem).
+
 **Sobre `BYD_CACHE_SECONDS`:** quando a página Agora lê o carro ao abrir, pede sempre uma leitura nova, por isso ignora esta cache. O que evita leituras repetidas são as [regras da página](utilizacao.md#agora-home) e o limite fixo de 10 minutos ao recarregar (`RELOAD_READ_MS`, em `dashboard.tsx`). O valor só conta para pedidos sem `refresh=1`, como o botão **Tentar de novo** depois de um erro. O texto de ajuda na página Definições ainda diz que abrir a página usa a cache, o que já não corresponde ao código.
 
 ## Bateria e custos

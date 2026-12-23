@@ -255,6 +255,31 @@ test("only BYD_OWNER_EMAIL opens Administração, also on a server that has just
   assert.equal((await post(a, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === ZE).id })).status, 200);
 });
 
+test("Modo Viagem: the cron job leaves the car alone, on every server, until it is turned off", { skip }, async () => {
+  const contacts = () => byd.log.requests.filter((r) => /RealTime|Gps|smartCharge/.test(r.endpoint)).length;
+  const set = (app, v) => app.request("/api/settings", { method: "PUT", cookie: ana, body: { changes: { BYD_TRAVEL_MODE: v } } });
+  assert.equal((await set(a, "1")).status, 200);
+  const n = contacts();
+  await Promise.all([cron(a), cron(b)]);
+  assert.equal((await b.request(`/api/vehicles/${CAR}?refresh=1`, { cookie: ana })).status, 200);
+  await sleep(5000);
+  assert.equal(contacts(), n);
+  assert.deepEqual((await b.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.next, { state: "travel", at: null });
+  const me = (await b.request("/api/people", { cookie: ana })).json.people.find((p) => p.me);
+  assert.deepEqual([me.status, me.failing, me.lastError], ["travel", false, null]);
+  car.soc = 57;
+  assert.equal((await b.request(`/api/vehicles/${CAR}?refresh=1&manual=1`, { cookie: ana })).json.realtime.elecPercent, 57);
+  const after = contacts();
+  await cron(a);
+  await sleep(4000);
+  assert.equal(contacts(), after);
+  assert.equal((await set(b, "0")).status, 200);
+  const off = Date.now();
+  await cron(a);
+  await until(async () => (await b.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.lastPoll > off, "leitura do cron depois de desligar");
+  assert.ok(contacts() > after);
+});
+
 test("after a 1033 the cron job stops signing in", { skip }, async () => {
   byd.log.refuse = () => true;
   accounts[ANA].tokens.encryToken = "1111111111111111";

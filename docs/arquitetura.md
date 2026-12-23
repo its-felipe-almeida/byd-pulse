@@ -93,6 +93,7 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Envia os dados para a Supabase, confere-os e trá-los de volta |
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Grava e lê as leituras |
 | [`src/lib/history/analytics.ts`](../src/lib/history/analytics.ts) | Deteta cargas e viagens e soma por dia e mês |
+| [`src/lib/history/travel.ts`](../src/lib/history/travel.ts), [`gaps.ts`](../src/lib/history/gaps.ts) | Quando o Modo Viagem esteve ligado, e o que o histórico pode concluir desse intervalo |
 | [`src/lib/history/period.ts`](../src/lib/history/period.ts) | Períodos do Histórico: tudo, mês ou semana |
 | [`src/lib/history/trip-prices.ts`](../src/lib/history/trip-prices.ts) | Preço do kWh de cada viagem e de cada carga |
 | [`src/lib/history/report.ts`](../src/lib/history/report.ts) | Junta tudo no relatório que a página usa |
@@ -163,6 +164,7 @@ Foram tomadas por razões concretas. Convém não as desfazer sem querer.
 | Decisão | Razão |
 |---|---|
 | A página aberta não consulta o carro periodicamente | Cada consulta acorda o carro. Lê depois do login, ao abrir a app na Agora, ao recarregá-la com dados de 10 minutos ou mais, e com o botão |
+| Com o Modo Viagem ligado, é o servidor que recusa as leituras | Uma página antiga ou outro separador não o pode contornar. Só passa o pedido com `manual=1`, do botão |
 | Na Vercel, só quem tem a vez fala com a BYD | A BYD aceita uma ligação MQTT por conta, e um login novo pode terminar a sessão anterior |
 | O cron responde antes de ler o carro | O cron-job.org só espera 30 segundos e desliga a tarefa depois de muitas falhas |
 | O que não foi gravado na Supabase nunca é dado como gravado | A resposta é `503` |
