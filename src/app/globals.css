@@ -231,7 +231,8 @@ option {
   }
   .sidebar nav {
     display: flex;
-    flex: 4;
+    /* One share per icon, so "Sair" is as wide as the others. */
+    flex: var(--icons, 4);
   }
   .sidebar nav a,
   .sidebar button {

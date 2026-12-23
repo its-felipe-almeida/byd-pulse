@@ -103,6 +103,14 @@ export const IconShield = (p: P) => (
     <path d="m9 12 2 2 4-4" />
   </Svg>
 );
+/** A person on a shield: the administration page. */
+export const IconAdmin = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z" />
+    <circle cx="12" cy="10" r="2.3" />
+    <path d="M8.2 16.4c.5-1.9 1.9-2.9 3.8-2.9s3.3 1 3.8 2.9" />
+  </Svg>
+);
 export const IconPlug = (p: P) => (
   <Svg {...p}>
     <path d="M9 3v5M15 3v5" />

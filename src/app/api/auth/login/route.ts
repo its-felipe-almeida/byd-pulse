@@ -8,13 +8,13 @@ import { SESSION_COOKIE, createSession, sameSecret, sessionCookie } from "@/lib/
 import { startAttempt, startBydAttempt } from "@/lib/auth/limiter";
 import { isHttps, readJson } from "@/lib/security/request";
 
-const REFUSED = "Este e-mail não tem acesso a este painel. Confirma o e-mail ou pede ao dono do painel para o autorizar em Definições.";
+const REFUSED = "Este e-mail não tem acesso a este painel. Confirma o e-mail ou pede ao dono do painel para o autorizar.";
 
 export const maxDuration = 120;
 
 /**
  * Sign in. The first account becomes the owner. After that, only people who
- * already joined and the e-mails the owner authorised in Definições get in, so
+ * already joined and the e-mails the owner authorised in Administração get in, so
  * somebody else's BYD login never opens this dashboard. A saved password is
  * compared here; BYD is only asked about somebody new or a new password.
  */

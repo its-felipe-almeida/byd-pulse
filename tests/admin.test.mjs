@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { fakeByd } from "./fake-byd.mjs";
+import { startApp, until, users, workspace } from "./helpers.mjs";
+
+// Ana owns the dashboard; Rui is a guest with another car.
+const ANA = "ana@exemplo.pt", RUI = "rui@exemplo.pt";
+const CAR_A = "LGXAAAAAAAAAAAAA1", CAR_B = "LGXBBBBBBBBBBBBB2";
+const accounts = {
+  [ANA]: { password: "pass.ana", cars: { [CAR_A]: { soc: 41, lat: 38.11111, marker: "MARCA-ANA" } } },
+  [RUI]: { password: "pass.rui", cars: { [CAR_B]: { soc: 62, lat: 41.22222, marker: "MARCA-RUI" } } },
+};
+let dir, byd, app, ana, rui;
+const post = (route, cookie, body) => app.request(route, { method: "POST", cookie, body });
+const open = (cookie, extra = "") => fetch(`${app.url}/admin`, { redirect: "manual", headers: { cookie: `byd_session=${cookie}${extra}` } });
+
+before(async () => {
+  dir = workspace();
+  byd = await fakeByd(accounts, dir);
+  app = await startApp(dir, byd);
+  ana = (await app.login(ANA, "pass.ana")).cookie;
+  assert.equal((await post("/api/people", ana, { action: "allow", email: RUI })).status, 200);
+  rui = (await app.login(RUI, "pass.rui")).cookie;
+  assert.ok(ana && rui);
+});
+after(async () => {
+  await app?.stop();
+  byd?.close();
+});
+
+test("without BYD_OWNER_EMAIL, the owner opens Administração and nobody else does", async () => {
+  const page = await open(ana);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("set-cookie") ?? "", /byd_admin=1/);
+  assert.match(await page.text(), /Administração/);
+  // Changing the cookie that shows the icon opens nothing.
+  for (const extra of ["", "; byd_admin=1"]) {
+    const r = await open(rui, extra);
+    assert.equal(r.status, 307);
+    assert.equal(new URL(r.headers.get("location"), app.url).pathname, "/home");
+    assert.match(r.headers.get("set-cookie") ?? "", /byd_admin=0/);
+  }
+  assert.equal(new URL((await fetch(`${app.url}/admin`, { redirect: "manual" })).headers.get("location"), app.url).pathname, "/login");
+  assert.equal((await app.request("/api/people", { cookie: rui, headers: { cookie: `byd_session=${rui}; byd_admin=1` } })).status, 403);
+});
+
+test("the statistics count people and say nothing about their cars", async () => {
+  assert.equal((await app.request(`/api/vehicles/${CAR_B}?refresh=1`, { cookie: rui })).status, 200);
+  await until(async () => (await app.request("/api/people", { cookie: ana })).json.people.every((p) => p.lastPoll), "consulta de todos", 60_000);
+  const r = await app.request("/api/people", { cookie: ana });
+  assert.equal(r.json.people.length, 2);
+  assert.equal(r.json.scheduler, null);
+  assert.equal(r.json.canTransfer, true);
+  const p = r.json.people.find((x) => x.email === RUI);
+  assert.deepEqual(Object.keys(p).sort(), ["bytes", "cars", "createdAt", "email", "failing", "id", "lastPoll", "me", "pollMinutes", "role", "status"]);
+  assert.equal(p.cars, 1);
+  assert.equal(p.status, "recording");
+  assert.ok(p.bytes > 0);
+  assert.doesNotMatch(r.text, /MARCA|LGX|41\.22|38\.11|"soc"|salt/);
+});
+
+test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () => {
+  await app.stop();
+  app = await startApp(dir, byd, { BYD_OWNER_EMAIL: " Rui@exemplo.pt " });
+  assert.equal(users(dir).users.find((u) => u.email === ANA).role, "owner");
+  assert.equal((await open(ana)).status, 307);
+  assert.equal((await app.request("/api/people", { cookie: ana })).status, 403);
+  assert.equal((await post("/api/people", ana, { action: "allow", email: "x@exemplo.pt" })).status, 403);
+  assert.equal((await open(rui)).status, 200);
+  const r = await app.request("/api/people", { cookie: rui });
+  assert.equal(r.json.canTransfer, false);
+  const id = (email) => users(dir).users.find((u) => u.email === email).id;
+  assert.equal((await post("/api/people", rui, { action: "transfer", id: id(ANA) })).status, 400);
+  assert.equal((await post("/api/people", rui, { action: "remove", id: id(RUI) })).status, 400);
+  assert.equal(users(dir).users.length, 2);
+});

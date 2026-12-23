@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { timeAgo } from "@/lib/format";
+import { bytes, timeAgo } from "@/lib/format";
 import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
 import { AppHeader, Footer } from "./nav";
-import { PeopleCard } from "./people-card";
 import { Card, Notice, Pill, Row, SkeletonCard } from "./ui";
 
 interface State {
@@ -34,12 +33,6 @@ const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão"
 
 /** Database size included in the free plan of Supabase. */
 const SUPABASE_LIMIT = 500 * 1024 * 1024;
-
-function bytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 0 })} KB`;
-  return `${(n / 1024 / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} MB`;
-}
 
 async function call(method: "PUT" | "POST", body: unknown): Promise<State & { error?: string; changed?: string[]; ok?: boolean; vehicles?: number }> {
   const r = await fetch("/api/settings", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -127,7 +120,6 @@ export function SettingsPage() {
         ) : (
           <div className="space-y-4">
             <SessionCard state={state} busy={busy} run={run} />
-            {state.role === "owner" ? <PeopleCard /> : null}
             <StatusCard state={state} busy={busy} run={run} setState={setState} setNotice={setNotice} />
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>

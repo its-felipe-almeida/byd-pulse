@@ -43,10 +43,16 @@ export const saveCronState = (s: { at: number; prunedAt: number }) => writePriva
 /** The cron job calls every 5 minutes; after this long without a call it is not running. */
 const CRON_SILENT_MS = 16 * 60_000;
 
+/** Whether the cron job is calling, and when it last did. */
+export function schedulerStatus(): { calling: boolean; lastCall: number | null } {
+  const at = cronState().at ?? null;
+  return { calling: at !== null && Date.now() - at < CRON_SILENT_MS, lastCall: at };
+}
+
 /** Same shape as the status of the collector that runs on a computer. */
 export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean) {
   const s = savedStatus(uid);
-  const calling = Date.now() - (cronState().at ?? 0) < CRON_SILENT_MS;
+  const { calling } = schedulerStatus();
   const lastError = wanted && !calling ? "O agendador não está a chamar o painel. Confirma a tarefa no cron-job.org." : s.lastError;
   return { running: wanted && calling && pollMinutes > 0, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError, pollMinutes };
 }

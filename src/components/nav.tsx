@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { ADMIN_HINT } from "@/lib/auth/admin-hint";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
-import { IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
+import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
 
-export type Section = "live" | "history" | "events" | "settings";
+export type Section = "live" | "history" | "events" | "settings" | "admin";
 
 const SECTIONS: { id: Section; href: string; label: string; icon: ReactNode }[] = [
   { id: "live", href: "/home", label: "Agora", icon: <IconLive size={23} /> },
@@ -14,16 +15,23 @@ const SECTIONS: { id: Section; href: string; label: string; icon: ReactNode }[] 
   { id: "events", href: "/events", label: "Eventos", icon: <IconBell size={23} /> },
   { id: "settings", href: "/settings", label: "Definições", icon: <IconGear size={23} /> },
 ];
+const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: "Administração", icon: <IconAdmin size={23} /> };
+
+const never = () => () => {};
+/** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
+const useAdminHint = () => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=1`), () => false);
 
 /** Glass sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
+  const admin = useAdminHint() || current === "admin";
+  const sections = admin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
   return (
     <div className="sidebar a-side" style={{ "--d": ".05s" } as CSSProperties}>
       <Link href="/home" className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} aria-label="BYD Pulse, início">
         <AppMark />
       </Link>
-      <nav aria-label="Secções">
-        {SECTIONS.map((s, i) => (
+      <nav aria-label="Secções" style={{ "--icons": sections.length } as CSSProperties}>
+        {sections.map((s, i) => (
           <Link key={s.id} href={s.href} title={s.label} aria-current={current === s.id ? "page" : undefined} className="a-rise" style={{ "--d": `${0.36 + i * 0.05}s` } as CSSProperties}>
             {current === s.id ? <span className="pip" /> : null}
             {s.icon}

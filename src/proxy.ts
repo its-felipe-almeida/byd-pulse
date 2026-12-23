@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { pullDocs } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
-import { SESSION_COOKIE, sameSecret, sessionUser } from "@/lib/auth/session";
-import { server } from "@/lib/users/registry";
+import { SESSION_COOKIE, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
+import { ADMIN_HINT } from "@/lib/auth/admin-hint";
+import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
 /** Pages and files anyone may open: the login page and what it needs. /api/cron asks for its own secret. */
@@ -55,12 +56,19 @@ export async function proxy(request: NextRequest) {
   }
   const login = /^\/login\/?$/.test(pathname);
   if (open && !login) return NextResponse.next();
-  const signedIn = sessionUser(request.cookies.get(SESSION_COOKIE)?.value) !== null;
+  const user = sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (login) {
-    return signedIn ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
+    return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
   }
-  if (signedIn) return NextResponse.next();
+  if (user) {
+    const admin = isAdmin(user);
+    const res = !admin && /^\/admin(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
+    // Only tells the menu whether to draw the icon; /admin and /api/people check the account themselves.
+    const hint = admin ? "1" : "0";
+    if (!isApi && request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
+    return res;
+  }
 
   if (isApi) {
     return NextResponse.json({ error: "Sessão terminada. Entra de novo.", login: true }, { status: 401 });

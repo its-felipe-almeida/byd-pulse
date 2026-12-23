@@ -86,6 +86,15 @@ export function newUser(email: string, role: User["role"]): User {
   return { id: randomBytes(8).toString("hex") as UserId, email: normalizeEmail(email), role, salt: randomBytes(16).toString("hex"), createdAt: Date.now() };
 }
 
+/** BYD_OWNER_EMAIL, normalised, or null when it is not set. In the cloud it always is (cloudProblem()). */
+export const ownerEmail = () => normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "") || null;
+
+/** Who may open Administração and manage people: the account in BYD_OWNER_EMAIL or, on a computer without it, the owner. */
+export function isAdmin(user: User): boolean {
+  const fixed = ownerEmail();
+  return fixed ? user.email === fixed : user.role === "owner";
+}
+
 /** What an e-mail that is not a user yet may become: the owner when there is nobody, a member when authorised. */
 export function seatFor(email: string): User["role"] | null {
   const r = registry();

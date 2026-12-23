@@ -63,6 +63,10 @@ before(async () => {
   await until(() => byd.connected(ANA), "MQTT no Mac");
   await sleep(6000); // the first background reading
   await local.stop();
+  // A charge from 30 to 35 %, earlier than the readings above.
+  const history = path.join(mac, "data/users", users(mac).users[0].id, "history", `${CAR}.jsonl`);
+  const r = (min, soc) => JSON.stringify({ t: Date.now() - min * 60_000, src: "poll", soc, rangeKm: soc * 3, odoKm: 1, speed: 0, charging: true, chargePowerKw: 2, lat: null, lon: null, gpsT: null });
+  writeFileSync(history, `${r(50, 30)}\n${r(40, 35)}\n${readFileSync(history, "utf8")}`);
 });
 after(async () => {
   await Promise.all([a?.stop(), b?.stop()]);
@@ -212,6 +216,37 @@ test("only BYD_OWNER_EMAIL gets the size of the database", { skip }, async () =>
   assert.equal((await post(a, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === ZE).id })).status, 200);
 });
 
+test("the price of a charge set on one server is used and cleared on the other", { skip }, async () => {
+  const charge = async (app) => (await app.request(`/api/history/${CAR}`, { cookie: ana })).json.charges.at(-1);
+  const put = (app, price) => app.request(`/api/history/${CAR}/charge-price`, { method: "PUT", cookie: ana, body: { key, price } });
+  const { key, ownPrice } = await charge(b);
+  assert.equal(ownPrice, false);
+  assert.equal((await put(a, "0,1")).status, 200);
+  assert.equal((await charge(b)).priceKwh, 0.1);
+  assert.equal((await put(b, null)).status, 200);
+  assert.equal((await charge(a)).ownPrice, false);
+  assert.equal((await put(a, 0.05)).status, 200);
+});
+
+test("only BYD_OWNER_EMAIL opens Administração, also on a server that has just started", { skip }, async () => {
+  const c = await start(workspace());
+  const page = await c.request("/admin", { cookie: ana });
+  assert.equal(page.status, 200, page.text.slice(0, 300));
+  const r = await c.request("/api/people", { cookie: ana });
+  await c.stop();
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.scheduler.calling, true);
+  assert.ok(r.json.people[0].bytes > 0 && r.json.people[0].lastPoll > 0, r.text);
+  assert.doesNotMatch(r.text, /MARCA|LGX/);
+  assert.equal((await post(a, "/api/people", ana, { action: "allow", email: ZE })).status, 200);
+  const ze = (await a.login(ZE, "pass.ze")).cookie;
+  assert.ok(ze);
+  assert.equal((await b.request("/admin", { cookie: ze })).status, 307);
+  assert.equal((await b.request("/api/people", { cookie: ze })).status, 403);
+  const { people } = (await a.request("/api/people", { cookie: ana })).json;
+  assert.equal((await post(a, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === ZE).id })).status, 200);
+});
+
 test("after a 1033 the cron job stops signing in", { skip }, async () => {
   byd.log.refuse = () => true;
   accounts[ANA].tokens.encryToken = "1111111111111111";
@@ -270,5 +305,7 @@ test("going back to the computer brings what the cloud recorded", { skip }, asyn
   assert.ok(c.cookie, c.text);
   const back = await local.request(`/api/history/${CAR}/readings?from=${Date.now() - 3600_000}&to=${Date.now() + 1000}`, { cookie: c.cookie });
   assert.equal(back.json.readings.length, h);
+  const report = await local.request(`/api/history/${CAR}`, { cookie: c.cookie });
+  assert.equal(report.json.charges.at(-1).priceKwh, 0.05, "with the prices given to charges");
   await local.stop();
 });

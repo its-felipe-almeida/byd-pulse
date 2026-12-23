@@ -49,6 +49,13 @@ export function timeAgo(value: unknown): string {
   return `há ${Math.round(s / 86400)} d`;
 }
 
+/** A size in bytes, readable: "320 KB". */
+export function bytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 0 })} KB`;
+  return `${(n / 1024 / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} MB`;
+}
+
 export function str(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const s = String(value).trim();

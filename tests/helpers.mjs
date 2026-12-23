@@ -24,7 +24,7 @@ export async function until(fn, what, ms = 40_000) {
 const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => r(port)); }); });
 
 // Values that Next.js would otherwise take from the project's own .env.local.
-const NO_ENV = Object.fromEntries("BYD_USERNAME BYD_PASSWORD BYD_PASSWORD_BASE64 BYD_REGION BYD_COUNTRY_CODE BYD_LANGUAGE BYD_TIME_ZONE BYD_IDENTIFIER_TYPE BYD_POLL_MINUTES BYD_CACHE_SECONDS BYD_MQTT BYD_COLLECTOR BYD_BATTERY_KWH BYD_PRICE_KWH BYD_CURRENCY BYD_DEMO DASHBOARD_PASSWORD BYD_ALLOWED_HOSTS".split(" ").map((k) => [k, ""]));
+const NO_ENV = Object.fromEntries("BYD_USERNAME BYD_PASSWORD BYD_PASSWORD_BASE64 BYD_REGION BYD_COUNTRY_CODE BYD_LANGUAGE BYD_TIME_ZONE BYD_IDENTIFIER_TYPE BYD_POLL_MINUTES BYD_CACHE_SECONDS BYD_MQTT BYD_COLLECTOR BYD_BATTERY_KWH BYD_PRICE_KWH BYD_CURRENCY BYD_DEMO DASHBOARD_PASSWORD BYD_ALLOWED_HOSTS BYD_OWNER_EMAIL".split(" ").map((k) => [k, ""]));
 
 export async function startApp(dir, byd, env = {}) {
   const port = await freePort();

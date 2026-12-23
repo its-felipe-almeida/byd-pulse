@@ -17,7 +17,7 @@ import { REGISTRY_FILE, USERS_DIR, newUser, normalizeEmail, registry, server, up
  *
  * The old files are only read, never changed, so the previous version still
  * works. While they exist, readings it saved since then are added at each
- * start. The owner deletes them in Definições when going back is not needed.
+ * start. The owner deletes them in Administração when going back is not needed.
  */
 const FILES = ["settings.json", "byd-session.json", "byd-login-block.json", "vehicles.json"];
 const old = (...p: string[]) => path.join(/*turbopackIgnore: true*/ DATA_DIR, ...p);
@@ -214,7 +214,7 @@ export function prepareData(): void {
   }
 }
 
-/** What is left of the single-user version, for the owner's Definições page. */
+/** What is left of the single-user version, for the Administração page. */
 export function legacyState(): { present: boolean; backup: string | null } {
   return { present: legacyFiles().length > 0, backup: registry().legacy?.backup ?? null };
 }
