@@ -118,19 +118,18 @@ Uma só leitura gera vários eventos (o pedido, as respostas da BYD e a gravaç�
 
 As alterações aplicam-se logo, sem reiniciar o servidor. **Personalizado** indica um valor guardado pelo painel; **Repor padrão** volta ao valor do `.env.local` ou ao valor de origem.
 
-O cartão **Estado do servidor** mostra o que está a correr. Tem três ações:
-
-- **Testar login na BYD** confirma que a BYD responde a esta conta. Se houver uma sessão BYD válida, usa-a em vez de fazer um login novo.
-- **Limpar cache** esquece a última leitura e a lista de carros em memória.
-- **Reiniciar recolha** recomeça a recolha em segundo plano e a ligação MQTT. Na Vercel, o carro é lido na próxima chamada do cron, dentro de 5 minutos.
-
 ## Administração (`/admin`)
 
 Só para o administrador, que tem um ícone próprio no menu, a seguir a Definições. As outras pessoas não veem o ícone e, se abrirem o endereço, vão para Agora.
 
 - **Resumo**: pessoas registadas, e-mails autorizados que ainda não entraram, pessoas com a recolha a gravar e lugares livres.
 - **Pessoas**: quem tem acesso, desde quando, quantos carros tem, a última consulta e o espaço que o histórico ocupa. É aqui que [autorizas ou removes alguém](#várias-pessoas) e que apagas os ficheiros da versão anterior.
-- **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar, a hora da última chamada e o [espaço usado na Supabase](supabase.md#espaço-usado).
+- **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar, a hora da última chamada e o [espaço usado na Supabase](supabase.md#espaço-usado). Se a recolha do teu carro falhar, aparece aqui o último erro.
+
+O cartão **Sistema** tem ainda duas ações, só sobre a conta do administrador:
+
+- **Testar o meu login na BYD** confirma que a BYD responde a esta conta. Se houver uma sessão BYD válida, usa-a em vez de fazer um login novo.
+- **Reiniciar a minha recolha** recomeça a recolha em segundo plano e a ligação MQTT. Na Vercel, o carro é lido na próxima chamada do cron, dentro de 5 minutos.
 
 A página não mostra nomes, posições nem leituras dos carros dos outros.
 

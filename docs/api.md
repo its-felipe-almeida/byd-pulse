@@ -142,7 +142,7 @@ Só na Vercel. O cron-job.org chama-a de 5 em 5 minutos com `Authorization: Bear
 | `404` | O painel não está em modo Vercel |
 | `503` | Faltam variáveis de ambiente |
 
-O `200` não diz se o carro foi lido. O resultado está em Definições e nos Eventos. O que acontece a cada chamada está em [Como tudo comunica](comunicacoes.md#cron-joborg-e-vercel).
+O `200` não diz se o carro foi lido. O resultado está em Administração e nos Eventos. O que acontece a cada chamada está em [Como tudo comunica](comunicacoes.md#cron-joborg-e-vercel).
 
 ## Pessoas
 
@@ -161,7 +161,7 @@ Só para o administrador: a conta de `BYD_OWNER_EMAIL` ou, num computador sem es
 | `supabaseBytes` | Na Vercel, o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. No computador o campo não vem na resposta |
 | `canTransfer` | Se é possível passar o painel a outra pessoa. É `false` quando `BYD_OWNER_EMAIL` existe |
 
-Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). Não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros.
+Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). A entrada do próprio administrador traz também `lastError`, o texto do último erro. A resposta não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros das outras pessoas.
 
 ### `POST /api/people`
 

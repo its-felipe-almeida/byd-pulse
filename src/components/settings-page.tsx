@@ -3,18 +3,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { timeAgo } from "@/lib/format";
-import { IconBattery, IconBolt, IconLock, IconRefresh, IconShield } from "./icons";
+import { IconBattery, IconLock, IconRefresh, IconShield } from "./icons";
 import { AppHeader, Footer } from "./nav";
-import { Card, Notice, Pill, Row, SkeletonCard } from "./ui";
+import { Card, Notice, Row, SkeletonCard } from "./ui";
 
 interface State {
   role: "owner" | "member";
   settings: SettingView[];
-  demo: boolean;
   /** Running on Vercel instead of on a computer. */
   cloud: boolean;
-  collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
 }
 
 const ICON: Record<string, ReactNode> = {
@@ -29,10 +26,10 @@ const INPUT =
 
 const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão" } as const;
 
-async function call(method: "PUT" | "POST", body: unknown): Promise<State & { error?: string; changed?: string[]; ok?: boolean; vehicles?: number }> {
-  const r = await fetch("/api/settings", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function saveSettings(body: { changes: Record<string, string | null> }): Promise<State & { error?: string; changed?: string[] }> {
+  const r = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: `Erro ${r.status}` }));
-  if (!r.ok && !("ok" in j)) throw new Error(j.error ?? `Erro ${r.status}`);
+  if (!r.ok) throw new Error(j.error ?? `Erro ${r.status}`);
   return j;
 }
 
@@ -75,7 +72,7 @@ export function SettingsPage() {
 
   const save = (changes: Record<string, string | null>, done: string) =>
     run("save", async () => {
-      const j = await call("PUT", { changes });
+      const j = await saveSettings({ changes });
       setState(j);
       setDraft({});
       setNotice({ tone: "good", text: j.changed?.length ? done : "Nada mudou." });
@@ -115,7 +112,6 @@ export function SettingsPage() {
         ) : (
           <div className="space-y-4">
             <AccountCard state={state} />
-            <StatusCard state={state} busy={busy} run={run} setState={setState} setNotice={setNotice} />
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>
                 <div className="divide-y divide-line">
@@ -278,79 +274,6 @@ function Field({
       </div>
       <div className={def.kind === "toggle" ? "self-start sm:pt-0.5" : "w-full sm:w-auto"}>{control}</div>
     </div>
-  );
-}
-
-function StatusCard({
-  state,
-  busy,
-  run,
-  setState,
-  setNotice,
-}: {
-  state: State;
-  busy: string | null;
-  run: (label: string, fn: () => Promise<void>) => Promise<void>;
-  setState: (s: State) => void;
-  setNotice: (n: { tone: "good" | "critical" | "neutral"; text: string }) => void;
-}) {
-  const c = state.collector;
-  const mqtt =
-    c.mqtt === "connected" ? <Pill tone="good">{state.cloud ? "Ligado durante as leituras" : "Ligado"}</Pill> : c.mqtt === "connecting" ? <Pill tone="accent">A ligar…</Pill> : c.mqtt === "error" ? <Pill tone="critical">Com erro</Pill> : <Pill tone="neutral">Desligado</Pill>;
-  const btn = "h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-60";
-  return (
-    <Card title="Estado do servidor" subtitle={state.cloud ? "O painel corre na nuvem e lê o carro quando o agendador o chama." : "O que está a correr agora neste computador."} icon={<IconBolt size={16} />}>
-      {state.demo ? (
-        <div className="mb-3">
-          <Notice tone="warning">Modo de demonstração: os dados são fictícios. Desliga-o em «Modo», mais abaixo, para ver o teu carro.</Notice>
-        </div>
-      ) : null}
-      <div className="divide-y divide-line text-sm">
-        <Row label="Recolha em segundo plano">{c.running ? <Pill tone="good">A correr</Pill> : <Pill tone="neutral">Parada</Pill>}</Row>
-        <Row label="Notificações da BYD (MQTT)">{mqtt}</Row>
-        <Row label="Última consulta ao carro">{c.lastPoll ? timeAgo(c.lastPoll) : "—"}</Row>
-        {c.lastError ? <Row label="Último erro"><span className="text-critical">{c.lastError}</span></Row> : null}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          className={btn}
-          disabled={busy !== null}
-          onClick={() =>
-            void run("test", async () => {
-              const j = await call("POST", { action: "test-login" });
-              if (j.ok) setNotice({ tone: "good", text: j.vehicles !== undefined && !("demo" in j && j.demo) ? `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na conta.` : "Modo de demonstração: não há login para testar." });
-              else setNotice({ tone: "critical", text: `A BYD recusou o login: ${j.error}` });
-            })
-          }
-        >
-          {busy === "test" ? "A testar…" : "Testar login na BYD"}
-        </button>
-        <button
-          className={btn}
-          disabled={busy !== null}
-          onClick={() =>
-            void run("cache", async () => {
-              setState(await call("POST", { action: "clear-cache" }));
-              setNotice({ tone: "good", text: "Cache limpa. A próxima leitura pergunta ao carro." });
-            })
-          }
-        >
-          {busy === "cache" ? "A limpar…" : "Limpar cache"}
-        </button>
-        <button
-          className={btn}
-          disabled={busy !== null}
-          onClick={() =>
-            void run("restart", async () => {
-              setState(await call("POST", { action: "restart-collector" }));
-              setNotice({ tone: "good", text: state.cloud ? "O carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos." : "Recolha em segundo plano reiniciada." });
-            })
-          }
-        >
-          {busy === "restart" ? "A reiniciar…" : "Reiniciar recolha"}
-        </button>
-      </div>
-    </Card>
   );
 }
 

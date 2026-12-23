@@ -47,8 +47,8 @@ async function supabaseBytes(): Promise<number | null> {
 
 /**
  * How the dashboard is doing for one person. Only counts, times and sizes: no
- * car name, number, position or reading, and not the text of an error either,
- * because it can name the car.
+ * car name, number, position or reading. The text of an error can name the car,
+ * so it is only given for the administrator's own readings.
  */
 async function person(u: User, me: User) {
   const c = collectorStatus(u.id);
@@ -60,6 +60,7 @@ async function person(u: User, me: User) {
     createdAt: u.createdAt,
     status: status(u.id),
     failing: !!c.lastError,
+    ...(u.id === me.id ? { lastError: c.lastError } : {}),
     lastPoll: c.lastPoll,
     pollMinutes: c.pollMinutes,
     cars: savedVehicles(u.id)?.length ?? 0,

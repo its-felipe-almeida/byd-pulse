@@ -261,7 +261,9 @@ test("after a 1033 the cron job stops signing in", { skip }, async () => {
   await cron(b);
   await sleep(4000);
   assert.equal(byd.log.logins.length, n + 1);
-  assert.match((await a.request("/api/settings", { cookie: ana })).json.collector.lastError, /pausa/);
+  const me = (await a.request("/api/people", { cookie: ana })).json.people.find((p) => p.me);
+  assert.equal(me.status, "paused");
+  assert.match(me.lastError, /pausa/, "Administração says why");
   byd.log.refuse = null;
 });
 

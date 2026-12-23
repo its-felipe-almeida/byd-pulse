@@ -6,9 +6,8 @@
 
 | Onde ver | O quê |
 |---|---|
-| Definições → **Estado do servidor** | Se a recolha está **A correr**, a hora da última leitura e o último erro |
 | Administração → **Espaço usado na Supabase** | Quanto falta para os 500 MB do plano grátis. Só para a conta de `BYD_OWNER_EMAIL` |
-| [Administração](utilizacao.md#administração-admin) | Se o cron está a chamar, quem usa o painel e que recolhas têm problemas. Só para o administrador |
+| [Administração](utilizacao.md#administração-admin) | Se o cron está a chamar, quem usa o painel, a hora da última leitura de cada pessoa, que recolhas têm problemas e o último erro da tua. Só para o administrador |
 | Página Eventos | Cada leitura, alteração e falha |
 | [cron-job.org](https://console.cron-job.org/jobs) | Se as chamadas estão a ser feitas e o que responderam |
 | Vercel → projeto → **Logs** | Erros do servidor, com o prefixo `[byd-pulse]` |
@@ -143,7 +142,7 @@ Tenta mais tarde ou acorda o carro com a app oficial.
 
 ### Faltam viagens ou cargas
 
-- Confirma em Definições que a recolha está **A correr** e vê o último erro.
+- Confirma em Administração que a recolha está **A gravar** e vê o último erro. Quem não é administrador vê as falhas na página Eventos.
 - Na Vercel, confirma que a tarefa do cron-job.org está ativa.
 - No computador, o servidor pode ter estado parado, ou o computador suspenso.
 - Viagens com menos de 0,5 km e cargas com menos de 1 % são ignoradas.

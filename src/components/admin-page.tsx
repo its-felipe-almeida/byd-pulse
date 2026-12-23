@@ -44,7 +44,7 @@ export function AdminPage() {
           <div className="space-y-4">
             <SummaryCard state={state} />
             <PeopleCard state={state} setState={setState} />
-            <SystemCard state={state} />
+            <SystemCard state={state} setState={setState} />
           </div>
         )}
       </main>
@@ -69,12 +69,37 @@ function SummaryCard({ state }: { state: PeopleState }) {
   );
 }
 
-function SystemCard({ state }: { state: PeopleState }) {
+/** Actions on the administrator's own account. They answer { ok: false, error } when BYD refuses. */
+async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: boolean; error?: string; demo?: boolean; vehicles?: number }> {
+  const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+  const j = await r.json().catch(() => ({ error: `Erro ${r.status}` }));
+  if (!r.ok && !("ok" in j)) throw new Error(j.error ?? `Erro ${r.status}`);
+  return j;
+}
+
+function SystemCard({ state, setState }: { state: PeopleState; setState: (s: PeopleState) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
+  const ownError = state.people.find((p) => p.me)?.lastError;
+  const run = async (label: string, fn: () => Promise<{ tone: "good" | "critical"; text: string }>) => {
+    setBusy(label);
+    setNotice(null);
+    try {
+      setNotice(await fn());
+      setState(await peopleCall());
+    } catch (e) {
+      setNotice({ tone: "critical", text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const btn = "h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-60 pointer-coarse:h-11";
   const { people, scheduler } = state;
   const failing = people.filter((p) => p.failing || p.status === "paused").length;
   const measured = people.every((p) => p.bytes !== null);
   return (
     <Card title="Sistema" subtitle="O painel no seu todo, para todas as pessoas." icon={<IconBolt size={16} />}>
+      {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       <div className="divide-y divide-line text-sm">
         <Row label="Onde corre">{state.cloud ? "Na nuvem (Vercel)" : "Num computador"}</Row>
         {scheduler ? (
@@ -84,10 +109,43 @@ function SystemCard({ state }: { state: PeopleState }) {
           </>
         ) : null}
         <Row label="Recolhas com problemas">{failing === 0 ? <Pill tone="good">Nenhuma</Pill> : <Pill tone="warning">{failing === 1 ? "1 pessoa" : `${failing} pessoas`}</Pill>}</Row>
+        {ownError ? (
+          <Row label="Último erro da tua recolha">
+            <span className="text-critical">{ownError}</span>
+          </Row>
+        ) : null}
         <Row label="Leituras e eventos guardados">{measured ? bytes(people.reduce((sum, p) => sum + (p.bytes ?? 0), 0)) : "Indisponível"}</Row>
         {state.supabaseBytes !== undefined ? (
           <Row label="Espaço usado na Supabase">{state.supabaseBytes === null ? "Indisponível" : `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`}</Row>
         ) : null}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          className={btn}
+          disabled={busy !== null}
+          onClick={() =>
+            void run("test", async () => {
+              const j = await act("test-login");
+              if (!j.ok) return { tone: "critical", text: `A BYD recusou o login: ${j.error}` };
+              if (j.demo) return { tone: "good", text: "Modo de demonstração: não há login para testar." };
+              return { tone: "good", text: `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na tua conta.` };
+            })
+          }
+        >
+          {busy === "test" ? "A testar…" : "Testar o meu login na BYD"}
+        </button>
+        <button
+          className={btn}
+          disabled={busy !== null}
+          onClick={() =>
+            void run("restart", async () => {
+              await act("restart-collector");
+              return { tone: "good", text: state.cloud ? "O teu carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos." : "A tua recolha em segundo plano foi reiniciada." };
+            })
+          }
+        >
+          {busy === "restart" ? "A reiniciar…" : "Reiniciar a minha recolha"}
+        </button>
       </div>
     </Card>
   );

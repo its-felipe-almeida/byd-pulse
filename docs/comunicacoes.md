@@ -49,7 +49,8 @@ As páginas pedem os dados às [rotas `/api`](api.md) do próprio painel.
 | Agora | Lista de carros, última leitura guardada, histórico e eventos recentes | Só nos casos descritos em [Utilização](utilizacao.md#agora-home) |
 | Histórico | Relatório do período escolhido | Não |
 | Eventos | Eventos guardados | Não |
-| Definições | Definições e estado da recolha | Só em **Testar login na BYD**, que fala com a BYD mas não acorda o carro |
+| Definições | Definições da pessoa | Não |
+| Administração | Pessoas e estado da recolha | Só em **Testar o meu login na BYD**, que fala com a BYD mas não acorda o carro |
 
 **Eventos na página aberta.** `GET /api/live/[vin]` envia os eventos recentes uma vez e fecha. A página volta a pedi-los quando regressas ao separador e depois de uma leitura. Não há um pedido periódico.
 
@@ -64,7 +65,7 @@ Na Vercel não há nenhum processo sempre ligado. É o cron-job.org que acorda o
 
 Por isso o cron-job.org mostra 288 chamadas por dia, mas, com o carro parado e o intervalo de origem, o carro é lido cerca de 48 vezes.
 
-**Um `200` não quer dizer que o carro foi lido**, só que o painel recebeu a chamada. O resultado vê-se em Definições, em **Estado do servidor**. Se passarem 16 minutos sem chamadas, o painel avisa que o agendador não o está a chamar.
+**Um `200` não quer dizer que o carro foi lido**, só que o painel recebeu a chamada. O resultado vê-se em Administração e na página Eventos. Se passarem 16 minutos sem chamadas, a Administração avisa que o agendador não o está a chamar.
 
 Uma vez por dia, a mesma chamada apaga os eventos mais antigos, deixando os 20 000 mais recentes de cada pessoa.
 
@@ -117,7 +118,7 @@ Nenhum está no código nem no GitHub. Os valores nunca devem ser escritos neste
 |---|---|
 | cron-job.org | Deixa de haver leituras automáticas. As páginas e **Atualizar** continuam |
 | Supabase | O painel responde `503` e não abre, porque não consegue confirmar quem és |
-| BYD (HTTPS) | As páginas abrem com os dados guardados. A falha fica nos Eventos e em Definições |
+| BYD (HTTPS) | As páginas abrem com os dados guardados. A falha fica nos Eventos e em Administração |
 | BYD (MQTT) | A leitura continua. Pode faltar a posição |
 | BYD recusa o login (1033) | A recolha para e não insiste. Vê [Limite de logins](nuvem-byd.md#limite-de-logins-e-erro-1033) |
 | Vercel | Nada funciona e não há leituras desse período. Os dados continuam na Supabase |

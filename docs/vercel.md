@@ -83,13 +83,13 @@ Ser chamado de 5 em 5 minutos não acorda o carro de 5 em 5 minutos. O painel co
 
 ## 5. Confirmar
 
-Passados uns 35 minutos, abre **Definições** no painel. A recolha tem de estar **A correr**, com a hora da última consulta e sem erro. Se tudo estiver bem, o Mac já pode ficar desligado.
+Passados uns 35 minutos, abre **Administração** no painel. A tua recolha tem de estar **A gravar**, com a hora da última consulta e sem erro. Se tudo estiver bem, o Mac já pode ficar desligado.
 
 ## Se a BYD recusar o login
 
 Ler o carro a partir da Vercel funciona, confirmado a 23 de dezembro de 2026. Um **login novo** a partir da Vercel ainda não foi confirmado: o painel começou com a sessão que já estava no Mac, por isso um problema só apareceria quando ela acabasse, até 12 horas depois.
 
-Sinal: em Definições, a recolha mostra o erro **1033** ou **Recolha em pausa**.
+Sinal: em Administração, a tua recolha mostra **Login em pausa**, o erro **1033** ou **Recolha em pausa**.
 
 O que fazer:
 

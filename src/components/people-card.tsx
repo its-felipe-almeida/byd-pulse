@@ -14,6 +14,8 @@ export interface Person {
   status: "recording" | "paused" | "stopped" | "forgotten";
   /** The last background reading failed. */
   failing: boolean;
+  /** Why, only for the administrator's own readings. */
+  lastError?: string | null;
   lastPoll: number | null;
   pollMinutes: number;
   cars: number;
