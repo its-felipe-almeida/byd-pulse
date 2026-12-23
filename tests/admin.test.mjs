@@ -59,6 +59,19 @@ test("the statistics count people and say nothing about their cars", async () =>
   assert.doesNotMatch(r.text, /MARCA|LGX|41\.22|38\.11|"soc"|salt/);
 });
 
+test("only the administrator receives every BYD field of their car", async () => {
+  const [a, r] = [await app.request(`/api/vehicles/${CAR_A}?refresh=1`, { cookie: ana }), await app.request(`/api/vehicles/${CAR_B}?refresh=1`, { cookie: rui })];
+  assert.equal(a.json.allData, true);
+  assert.equal(a.json.realtime.marker, "MARCA-ANA");
+  for (const q of ["", "?peek=1", "?refresh=1"]) {
+    const x = await app.request(`/api/vehicles/${CAR_B}${q}`, { cookie: rui, headers: { cookie: `byd_session=${rui}; byd_admin=1` } });
+    assert.equal(x.json.allData, undefined);
+    assert.doesNotMatch(x.text, /MARCA/);
+  }
+  assert.equal(r.json.realtime.elecPercent, 62);
+  assert.equal(r.json.gps.latitude, 41.22222);
+});
+
 test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () => {
   await app.stop();
   app = await startApp(dir, byd, { BYD_OWNER_EMAIL: " Rui@exemplo.pt " });
@@ -67,6 +80,8 @@ test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () =
   assert.equal((await app.request("/api/people", { cookie: ana })).status, 403);
   assert.equal((await post("/api/people", ana, { action: "allow", email: "x@exemplo.pt" })).status, 403);
   assert.equal((await open(rui)).status, 200);
+  assert.equal((await app.request(`/api/vehicles/${CAR_A}?peek=1`, { cookie: ana })).json.allData, undefined);
+  assert.equal((await app.request(`/api/vehicles/${CAR_B}?peek=1`, { cookie: rui })).json.allData, true);
   const r = await app.request("/api/people", { cookie: rui });
   assert.equal(r.json.canTransfer, false);
   const id = (email) => users(dir).users.find((u) => u.email === email).id;

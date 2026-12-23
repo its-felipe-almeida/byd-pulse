@@ -4,6 +4,7 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { isDemoMode } from "@/lib/byd/config";
 import { SESSION_COOKIE, sessionUser } from "@/lib/auth/session";
 import { vehicleParam } from "@/lib/byd/service";
+import { visibleEvent } from "@/lib/byd/visible";
 import { eventsFile, recentEvents, subscribe } from "@/lib/live/bus";
 import { startDemoEvents } from "@/lib/live/demo";
 import type { LiveEvent } from "@/lib/live/types";
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
   }
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
-  const { uid, vin } = car;
+  const { uid, vin, admin } = car;
   const backlog = () => recentEvents(uid, vin, 200).map((e) => ({ ...e, patch: undefined }));
   if (CLOUD) {
     // Events of one server do not reach a page connected to another, and an open connection uses up the free plan.
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
       send("hello", { at: Date.now(), events: backlog() });
       const unsubscribe = subscribe(uid, (ev: LiveEvent) => {
         if (ev.vin && ev.vin !== vin) return;
-        send("live", ev);
+        send("live", visibleEvent(admin, ev));
       });
       const ping = setInterval(() => {
         try {

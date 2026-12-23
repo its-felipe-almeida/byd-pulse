@@ -46,7 +46,7 @@ import {
 } from "./icons";
 import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
-import { AppHeader, Footer, VehicleSelect, appOpenInfo } from "./nav";
+import { AppHeader, Footer, VehicleSelect, appOpenInfo, useAdminHint } from "./nav";
 import { LiveEvents, LiveToast, announceRead, applyPatch, useLive } from "./live";
 import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
@@ -244,6 +244,9 @@ export function Dashboard() {
     };
   }, [vin, reportKey]);
 
+  // "Todos os dados" is for the administrator: the server decides; the hint only avoids a button that appears late.
+  const adminHint = useAdminHint();
+  const allData = data ? !!data.allData : adminHint;
   // The search tool opens the raw data list at the bottom with its search field focused.
   const [searches, setSearches] = useState(0);
   const search = () => setSearches((n) => n + 1);
@@ -278,9 +281,11 @@ export function Dashboard() {
         title={vehicle ? name : "O teu carro"}
       >
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
-        <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title="Pesquisar em todos os dados" aria-label="Pesquisar em todos os dados">
-          <IconSearch size={21} />
-        </button>
+        {allData ? (
+          <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title="Pesquisar em todos os dados" aria-label="Pesquisar em todos os dados">
+            <IconSearch size={21} />
+          </button>
+        ) : null}
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />
         <PrivacyToggle />
         <button
@@ -357,10 +362,12 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
       <SectionTitle>Veículo</SectionTitle>
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
       <VehicleCard vehicle={data.vehicle} />
-      <div id="all-data" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
-        {/* Each use of the search tool remounts it, already open. */}
-        <RawData key={searches} data={data} startOpen={searches > 0} />
-      </div>
+      {data.allData ? (
+        <div id="all-data" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
+          {/* Each use of the search tool remounts it, already open. */}
+          <RawData key={searches} data={data} startOpen={searches > 0} />
+        </div>
+      ) : null}
     </div>
   );
 }

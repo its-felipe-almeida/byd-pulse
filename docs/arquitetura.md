@@ -86,6 +86,7 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | Cifra e assinaturas do protocolo |
 | [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regiões, dispositivo declarado e modo de demonstração |
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente de cada pessoa, cache, leitura completa e lista de carros |
+| [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | Que campos da BYD recebe quem não é administrador |
 | [`src/lib/byd/mock.ts`](../src/lib/byd/mock.ts) | Carro de demonstração |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Consultas periódicas e MQTT |
 | [`src/lib/cloud/`](../src/lib/cloud) | Modo Vercel: `format.mjs` cifra, `queue.ts` anota o que é escrito, `mirror.ts` sincroniza com a Supabase, `car.ts` lê o carro por cron e por pedido, `status.ts` guarda o estado da recolha, `pace.ts` decide que chamada do cron lê o carro e dá a hora da próxima leitura |
@@ -117,7 +118,7 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 | [`nav.tsx`](../src/components/nav.tsx) | Barra lateral, cabeçalho, rodapé e redirecionamento quando a sessão termina |
 | [`trip-map.tsx`](../src/components/trip-map.tsx) | Mapa sem biblioteca externa |
 | [`charts.tsx`](../src/components/charts.tsx) | Gráficos em SVG |
-| [`raw-data.tsx`](../src/components/raw-data.tsx) | Tabela com todos os campos |
+| [`raw-data.tsx`](../src/components/raw-data.tsx) | Tabela com todos os campos, só para o administrador |
 | [`scene.tsx`](../src/components/scene.tsx) | Fotografia de fundo |
 | [`ui.tsx`](../src/components/ui.tsx), [`icons.tsx`](../src/components/icons.tsx) | Peças reutilizáveis e ícones |
 
@@ -205,7 +206,7 @@ O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Co
 
 **Nova definição:** acrescenta-a em `SETTINGS`, no `schema.ts`, e lê-a com `setting()`, `flag()` ou `numSetting()`, que recebem a pessoa. O campo aparece sozinho em Definições. Marca `restart` se a recolha tiver de reiniciar e `relogin` se mudar a conta.
 
-**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora. Mostra-o no cartão certo em `dashboard.tsx`, dá-lhe um nome legível em `FIELDS`, no `live.tsx`, e junta-o ao `mock.ts` para aparecer na demonstração.
+**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora, com a conta do administrador. Mostra-o no cartão certo em `dashboard.tsx`, junta-o a `SHOWN`, no `visible.ts`, para as outras pessoas também o receberem, dá-lhe um nome legível em `FIELDS`, no `live.tsx`, e junta-o ao `mock.ts` para aparecer na demonstração.
 
 **Novo ficheiro de dados:** grava-o com `writePrivate()` ou `appendPrivate()`, para também ir para a Supabase, e junta-o a `forget()`, no `mirror.ts`, se ficar em memória. Acrescenta-o à lista em [Supabase](supabase.md#pulse_docs).
 

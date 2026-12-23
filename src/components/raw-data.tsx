@@ -29,7 +29,7 @@ function flatten(value: unknown, prefix = "", out: [string, string][] = []): [st
   return out;
 }
 
-/** Every field the BYD cloud returned, searchable. */
+/** Every field the BYD cloud returned, searchable. Only the administrator receives them (lib/byd/visible.ts). */
 export function RawData({ data, startOpen = false }: { data: VehicleOverview; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");

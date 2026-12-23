@@ -9,7 +9,7 @@ import { numSetting } from "@/lib/settings/store";
 import { demoOverview, demoVehicles } from "./mock";
 import { appendSnapshot, historyFile, lastSnapshot, readingsBetween, snapshotFrom } from "@/lib/history/store";
 import { record } from "@/lib/live/bus";
-import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
+import { isAdmin, prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json, VehicleOverview } from "./types";
 
 /** What this server holds for one person: BYD client, car list and readings. Never shared between people, even for the same car. */
@@ -125,7 +125,7 @@ export function signedOut(): Response {
  * Who is asking and for which car: the person comes only from the session
  * cookie, and the car must be on their own account. Otherwise, the answer to give.
  */
-export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ uid: UserId; vin: string } | { denied: Response }> {
+export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ uid: UserId; vin: string; admin: boolean } | { denied: Response }> {
   const user = await currentUser();
   if (!user) return { denied: signedOut() };
   let vin = "";
@@ -134,7 +134,7 @@ export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ 
   } catch {
     // Badly encoded: no such car.
   }
-  if (await ownsVehicle(user.id, vin)) return { uid: user.id, vin };
+  if (await ownsVehicle(user.id, vin)) return { uid: user.id, vin, admin: isAdmin(user) };
   return { denied: Response.json({ error: "Veículo não encontrado nesta conta" }, { status: 404 }) };
 }
 

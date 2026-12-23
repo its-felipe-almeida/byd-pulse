@@ -22,4 +22,6 @@ export interface VehicleOverview {
   saved?: boolean;
   /** When this server received the reading (fetchedAt can be the car's own, older, time). */
   readAt?: number;
+  /** Every BYD field is here, for "Todos os dados": only in the administrator's answers (see visible.ts). */
+  allData?: boolean;
 }

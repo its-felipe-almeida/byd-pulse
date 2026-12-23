@@ -74,13 +74,13 @@ As leituras feitas em segundo plano aparecem quando voltas ao separador. No comp
 | Eventos recentes | Mensagens **por ler** da app BYD. As que já abriste no telemóvel não aparecem |
 | Manutenção | Revisões registadas na BYD |
 | Ficha do veículo | Modelo, matrícula, VIN, data de compra |
-| Todos os dados | Todos os campos em bruto devolvidos pela BYD, com pesquisa |
+| Todos os dados | Todos os campos em bruto devolvidos pela BYD, com pesquisa. Só para o [administrador](#administração-admin) |
 
 Se uma parte da leitura falhar, só o cartão correspondente mostra o erro.
 
 ### Botões do topo
 
-Pesquisar em todos os dados, abrir o painel de eventos ao vivo e atualizar. Com mais de um carro na conta aparece também um seletor.
+Pesquisar em todos os dados (só o administrador), abrir o painel de eventos ao vivo e atualizar. Com mais de um carro na conta aparece também um seletor.
 
 O ponto no sino mostra a ligação entre a página e o servidor: verde está ligada (na Vercel, «Atualizado ao abrir»), amarelo está a ligar, vermelho está sem ligação.
 

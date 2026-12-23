@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { CLOUD } from "@/lib/cloud/queue";
 import { historyFile } from "@/lib/history/store";
 import { errorMessage, getOverview, peekOverview, vehicleParam } from "@/lib/byd/service";
+import { visibleOverview } from "@/lib/byd/visible";
 
 // Waking the car and polling its answer can take ~30 s.
 export const maxDuration = 120;
@@ -19,10 +20,11 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/v
       await pullLines(historyFile(car.uid, car.vin), false);
       hit = peekOverview(car.uid, car.vin);
     }
-    return hit ? Response.json(hit) : new Response(null, { status: 204 });
+    return hit ? Response.json(visibleOverview(car.admin, hit)) : new Response(null, { status: 204 });
   }
   try {
-    return Response.json(await (CLOUD ? readCar(car.uid, car.vin, force) : getOverview(car.uid, car.vin, force)));
+    const data = await (CLOUD ? readCar(car.uid, car.vin, force) : getOverview(car.uid, car.vin, force));
+    return Response.json(visibleOverview(car.admin, data));
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }

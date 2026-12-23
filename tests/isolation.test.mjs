@@ -95,7 +95,9 @@ test("two people with the same car keep separate readings, history and events", 
   const e = await app.request(`/api/vehicles/${CAR_A}?peek=1`, { cookie: eva });
   assert.match(a.text, /MARCA-ANA/);
   assert.doesNotMatch(a.text, /MARCA-EVA/);
-  assert.match(e.text, /MARCA-EVA/);
+  assert.doesNotMatch(e.text, /MARCA/, "raw fields are only for the administrator");
+  assert.equal(e.json.vehicle.autoAlias, `carro de ${EVA}`);
+  assert.equal(e.json.realtime.elecPercent, 41);
   const log = await app.request(`/api/events/${CAR_A}`, { cookie: eva });
   assert.doesNotMatch(log.text, /MARCA-ANA/);
 });

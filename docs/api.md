@@ -73,6 +73,8 @@ Sem sessão na BYD não faz login: usa a última lista guardada. Se a BYD não r
 
 A resposta segue o tipo `VehicleOverview`, em [`types.ts`](../src/lib/byd/types.ts). As secções `realtime`, `gps`, `energy`, `charging`, `maintenance` e `notifications` trazem os campos originais da BYD, ou `null` se falharem. O motivo de cada falha está em `errors`.
 
+Só o administrador recebe todos os campos, com `"allData": true`. As outras pessoas recebem apenas os que os cartões de Agora mostram, escolhidos em [`visible.ts`](../src/lib/byd/visible.ts). O mesmo vale para a lista de carros e para o `patch` dos eventos em direto.
+
 Na Vercel só há uma leitura de cada vez por pessoa. Se outra estiver em curso, espera até 45 segundos e, se já trouxer dados novos, usa-os. Se a vez não chegar, responde `502` a pedir para tentar daqui a um minuto.
 
 ### `POST /api/vehicles/[vin]/realtime`
