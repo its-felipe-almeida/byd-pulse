@@ -1,3 +1,5 @@
+import { CLOUD } from "@/lib/cloud/queue";
+import { stored } from "@/lib/cloud/mirror";
 import { currentUser } from "@/lib/auth/session";
 import { loginBlockedUntil } from "@/lib/byd/client";
 import { isDemoMode } from "@/lib/byd/config";
@@ -24,20 +26,21 @@ function state(me: User) {
     people: r.users.map((u) => ({ id: u.id, email: u.email, role: u.role, me: u.id === me.id, createdAt: u.createdAt, status: status(u.id) })),
     allowed: r.allowed,
     legacy: legacyState(),
+    cloud: CLOUD,
   };
 }
 
 const onlyOwner = () => Response.json({ error: "Só o dono do painel pode gerir as pessoas." }, { status: 403 });
 
-export async function GET() {
+export const GET = stored(async () => {
   const user = await currentUser();
   if (!user) return signedOut();
   if (user.role !== "owner") return onlyOwner();
   return Response.json(state(user));
-}
+});
 
 /** { action: "allow" | "disallow", email }, { action: "remove" | "transfer", id } or { action: "remove-legacy" }. */
-export async function POST(req: Request) {
+export const POST = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
   if (user.role !== "owner") return onlyOwner();
@@ -72,4 +75,4 @@ export async function POST(req: Request) {
     return Response.json({ error: (err as Error).message }, { status: 400 });
   }
   return Response.json(state(user));
-}
+});

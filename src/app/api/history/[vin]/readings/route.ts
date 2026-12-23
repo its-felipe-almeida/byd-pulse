@@ -1,10 +1,11 @@
+import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
 import { isDemoMode } from "@/lib/byd/config";
 import { vehicleParam } from "@/lib/byd/service";
 import { demoSnapshots } from "@/lib/history/demo";
-import { readingsBetween } from "@/lib/history/store";
+import { historyFile, readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
-import { allEvents } from "@/lib/live/bus";
+import { allEvents, eventsFile } from "@/lib/live/bus";
 import { attachFixes, fixFromGps, type GpsFix } from "@/lib/history/analytics";
 
 const LOOKBACK_MS = 12 * 3600_000;
@@ -16,9 +17,10 @@ const MATCH_MS = 2 * 60_000;
  * Readings stored before BYD's reply was kept get it from the event log when
  * one was received within two minutes.
  */
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) {
+export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) => {
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
+  await Promise.all([pullLines(historyFile(car.uid, car.vin), true), pullLines(eventsFile(car.uid), true)]);
   const { uid, vin } = car;
   const from = Number(request.nextUrl.searchParams.get("from"));
   const to = Number(request.nextUrl.searchParams.get("to"));
@@ -68,7 +70,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/history/
     }
   }
   return Response.json({ readings, fromLog }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
 /** Demo readings: a reply shaped like BYD's, built from the simulated values. */
 function demoRaw(s: Snapshot): Snapshot["raw"] {

@@ -1,9 +1,10 @@
 import "server-only";
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { CLOUD } from "@/lib/cloud/queue";
 import { BydApiError, BydClient } from "./client";
 import { isDemoMode, loadConfig } from "./config";
 import { currentUser } from "@/lib/auth/session";
-import { writePrivate } from "@/lib/security/files";
+import { removePrivate, writePrivate } from "@/lib/security/files";
 import { numSetting } from "@/lib/settings/store";
 import { demoOverview, demoVehicles } from "./mock";
 import { appendSnapshot, historyFile, lastSnapshot, readingsBetween, snapshotFrom } from "@/lib/history/store";
@@ -21,6 +22,46 @@ interface AccountState {
 }
 const account = (uid: UserId) => userState<AccountState>(uid, "byd", () => ({ cache: new Map(), inflight: new Map(), rare: new Map() }));
 
+/**
+ * In the cloud the last full reading is saved too: the next request can land
+ * on another server, whose memory is empty.
+ */
+const overviewFile = (uid: UserId, vin: string) => userFile(uid, `overview-${vin.replace(/[^A-Za-z0-9]/g, "")}.json`);
+
+function cached(uid: UserId, vin: string): { at: number; data: VehicleOverview } | undefined {
+  const a = account(uid);
+  const hit = a.cache.get(vin);
+  if (hit || !CLOUD) return hit;
+  try {
+    const file = overviewFile(uid, vin);
+    if (!existsSync(/*turbopackIgnore: true*/ file)) return undefined;
+    const saved = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as { at: number; rareAt?: number; data: VehicleOverview };
+    a.cache.set(vin, { at: saved.at, data: saved.data });
+    for (const what of ["maintenance", "notifications"] as const) {
+      if (saved.data[what] && saved.rareAt) a.rare.set(`${vin}:${what}`, { at: saved.rareAt, value: saved.data[what] });
+    }
+    return a.cache.get(vin);
+  } catch {
+    return undefined;
+  }
+}
+
+function keep(uid: UserId, vin: string, at: number, data: VehicleOverview): void {
+  account(uid).cache.set(vin, { at, data });
+  if (!CLOUD) return;
+  try {
+    prepareUserDir(uid);
+    writePrivate(overviewFile(uid, vin), JSON.stringify({ at, rareAt: account(uid).rare.get(`${vin}:maintenance`)?.at, data }));
+  } catch {
+    // The person was removed meanwhile.
+  }
+}
+
+/** In the cloud, the files a cleared cache leaves behind. */
+function dropOverviews(uid: UserId): void {
+  if (CLOUD) for (const v of savedVehicles(uid) ?? []) removePrivate(overviewFile(uid, String(v.vin)));
+}
+
 const cacheTtlMs = (uid: UserId) => numSetting(uid, "BYD_CACHE_SECONDS", 300) * 1000;
 
 /** Forget the BYD session and cached data, e.g. after the account changed. */
@@ -29,6 +70,7 @@ export function resetByd(uid: UserId): void {
   a.client = undefined;
   a.vehicles = undefined;
   a.cache.clear();
+  dropOverviews(uid);
 }
 
 /** Drop cached readings so the next request asks the car again. */
@@ -36,6 +78,7 @@ export function clearCache(uid: UserId): number {
   const a = account(uid);
   const n = a.cache.size;
   a.cache.clear();
+  dropOverviews(uid);
   a.vehicles = undefined;
   return n;
 }
@@ -57,7 +100,7 @@ export function errorMessage(err: unknown): string {
 const vehiclesFile = (uid: UserId) => userFile(uid, "vehicles.json");
 
 /** The account's cars as last seen, kept on disk so pages work while BYD is unreachable. */
-function savedVehicles(uid: UserId): Json[] | null {
+export function savedVehicles(uid: UserId): Json[] | null {
   try {
     if (existsSync(/*turbopackIgnore: true*/ vehiclesFile(uid))) return JSON.parse(readFileSync(/*turbopackIgnore: true*/ vehiclesFile(uid), "utf8")) as Json[];
   } catch {}
@@ -98,14 +141,19 @@ export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ 
 /** Delete what is kept about a person's BYD account on this computer, besides the history. */
 export function forgetAccountData(uid: UserId): void {
   resetByd(uid);
-  rmSync(/*turbopackIgnore: true*/ vehiclesFile(uid), { force: true });
-  rmSync(/*turbopackIgnore: true*/ userFile(uid, "byd-session"), { force: true });
+  removePrivate(vehiclesFile(uid));
+  removePrivate(userFile(uid, "byd-session"));
 }
 
 export async function listVehicles(uid: UserId, force = false): Promise<{ demo: boolean; vehicles: Json[] }> {
   if (isDemoMode(uid)) return { demo: true, vehicles: demoVehicles() };
-  const cached = account(uid).vehicles;
-  if (!force && cached && Date.now() - cached.at < 3600_000) return { demo: false, vehicles: cached.data };
+  const known = account(uid).vehicles;
+  if (!force && known && Date.now() - known.at < 3600_000) return { demo: false, vehicles: known.data };
+  if (CLOUD && !force && !known) {
+    // A new server starts without the list; the saved one is at most a day old.
+    const saved = savedVehicles(uid);
+    if (saved && Date.now() - statSync(/*turbopackIgnore: true*/ vehiclesFile(uid)).mtimeMs < 24 * 3600_000) return { demo: false, vehicles: saved };
+  }
   const vehicles = await getClient(uid).getVehicles();
   keepVehicles(uid, vehicles);
   return { demo: false, vehicles };
@@ -127,6 +175,11 @@ export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{
   // Without a BYD session, a list request (Histórico, its 60 s refresh, the
   // page opening) never logs in by itself: the saved list is enough. Only
   // reading the car (refresh=1 / Atualizar) or the login page logs in.
+  // In the cloud only the reader of the car talks to BYD (cloud/car.ts), so the saved list is always the answer.
+  if (CLOUD && !force && !isDemoMode(uid)) {
+    const saved = savedVehicles(uid);
+    if (saved) return { demo: false, vehicles: saved };
+  }
   if (!force && !account(uid).vehicles && !getClient(uid).hasSession()) {
     const saved = savedVehicles(uid);
     if (saved) return { demo: false, vehicles: saved, offline: true, warning: "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada." };
@@ -187,7 +240,7 @@ async function fetchOverview(uid: UserId, vin: string): Promise<VehicleOverview>
 /** The last overview this server holds, without contacting BYD (null when there is none). */
 export function peekOverview(uid: UserId, vin: string): (VehicleOverview & { cached: boolean }) | null {
   if (isDemoMode(uid)) return { ...demoOverview(vin), cached: true };
-  const hit = account(uid).cache.get(vin);
+  const hit = cached(uid, vin);
   if (hit) return { ...hit.data, cached: true, readAt: hit.at };
   return savedOverview(uid, vin);
 }
@@ -229,27 +282,27 @@ function savedOverview(uid: UserId, vin: string): (VehicleOverview & { cached: b
  * (or polled) later sees them too. Only fields with a real value replace old ones.
  */
 export function mergeLive(uid: UserId, vin: string, patch: { realtime?: Json; charging?: Json }, at: number): void {
-  const hit = account(uid).cache.get(vin);
+  const hit = cached(uid, vin);
   if (!hit) return;
   const clean = (o: Json | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ""));
   const data = { ...hit.data, liveAt: at };
   if (patch.realtime) data.realtime = { ...(data.realtime ?? {}), ...clean(patch.realtime) };
   if (patch.charging) data.charging = { ...(data.charging ?? {}), ...clean(patch.charging) };
-  account(uid).cache.set(vin, { at: hit.at, data });
+  keep(uid, vin, hit.at, data);
 }
 
 export async function getOverview(uid: UserId, vin: string, force = false): Promise<VehicleOverview & { cached: boolean }> {
   if (isDemoMode(uid)) return { ...demoOverview(vin), cached: false };
-  const hit = account(uid).cache.get(vin);
+  const hit = cached(uid, vin);
   if (!force && hit && Date.now() - hit.at < cacheTtlMs(uid)) return { ...hit.data, cached: true };
-  const { cache, inflight } = account(uid);
+  const { inflight } = account(uid);
   let pending = inflight.get(vin);
   if (!pending) {
     pending = fetchOverview(uid, vin).finally(() => inflight.delete(vin));
     inflight.set(vin, pending);
   }
   const data = { ...(await pending), readAt: Date.now() };
-  cache.set(vin, { at: Date.now(), data });
+  keep(uid, vin, Date.now(), data);
   record(uid, {
     vin,
     source: "refresh",

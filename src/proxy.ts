@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { pullDocs } from "@/lib/cloud/mirror";
+import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, sameSecret, sessionUser } from "@/lib/auth/session";
 import { server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
-/** Pages and files anyone may open: the login page and what it needs. */
-const PUBLIC = [/^\/login\/?$/, /^\/api\/auth\/login$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
+/** Pages and files anyone may open: the login page and what it needs. /api/cron asks for its own secret. */
+const PUBLIC = [/^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
 
 function basicPassword(header: string): string | null {
   if (!header.startsWith("Basic ")) return null;
@@ -19,11 +21,12 @@ function basicPassword(header: string): string | null {
  * HTTP Basic auth in front, as before. Requests that another site makes
  * through the browser are refused here, for every route.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (!hostAllowed(request.headers)) return new NextResponse("Endereço não permitido", { status: 421 });
 
   const basic = process.env.DASHBOARD_PASSWORD;
-  if (basic) {
+  // The cron job uses the same header for its own secret.
+  if (basic && request.nextUrl.pathname !== "/api/cron") {
     const given = basicPassword(request.headers.get("authorization") ?? "");
     if (given === null || !sameSecret(given, basic)) {
       return new NextResponse("Autenticação necessária", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="BYD Pulse"' } });
@@ -32,8 +35,17 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
-  if (!server.ready) {
-    const problem = server.problem ?? "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
+  const open = PUBLIC.some((r) => r.test(pathname));
+  let cloudError = cloudProblem();
+  // Who is signed in comes from Supabase. Public files do not need it, and API routes check again by themselves.
+  if (CLOUD && !cloudError && (!open || /^\/login\/?$/.test(pathname))) {
+    await pullDocs().catch((err: Error) => {
+      console.error("[byd-pulse] Supabase:", err.message);
+      cloudError = `Não foi possível chegar aos dados do painel: ${err.message}`;
+    });
+  }
+  if (cloudError || (!CLOUD && !server.ready)) {
+    const problem = cloudError ?? server.problem ?? "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
     if (isApi) return NextResponse.json({ error: problem }, { status: 503 });
     return new NextResponse(problem, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
@@ -41,12 +53,14 @@ export function proxy(request: NextRequest) {
   if ((isApi && crossSite(request.headers)) || (!reads && !sameOrigin(request.headers))) {
     return NextResponse.json({ error: "Pedido recusado" }, { status: 403 });
   }
+  const login = /^\/login\/?$/.test(pathname);
+  if (open && !login) return NextResponse.next();
   const signedIn = sessionUser(request.cookies.get(SESSION_COOKIE)?.value) !== null;
 
-  if (/^\/login\/?$/.test(pathname)) {
+  if (login) {
     return signedIn ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
   }
-  if (signedIn || PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();
+  if (signedIn) return NextResponse.next();
 
   if (isApi) {
     return NextResponse.json({ error: "Sessão terminada. Entra de novo.", login: true }, { status: 401 });

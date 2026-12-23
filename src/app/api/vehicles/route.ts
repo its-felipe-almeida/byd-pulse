@@ -1,9 +1,10 @@
+import { stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
 import { currentUser } from "@/lib/auth/session";
 import { errorMessage, getClient, listVehiclesOrSaved, signedOut } from "@/lib/byd/service";
 import { loginBlockedUntil } from "@/lib/byd/client";
 
-export async function GET(request: NextRequest) {
+export const GET = stored(async (request: NextRequest) => {
   const user = await currentUser();
   if (!user) return signedOut();
   const force = request.nextUrl.searchParams.get("refresh") === "1";
@@ -15,4 +16,4 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }
-}
+});

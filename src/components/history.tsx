@@ -93,7 +93,7 @@ export function History() {
     void load();
   }, [vin, reloadKey, period]);
   // Only while the live stream is down: new readings arrive through it otherwise.
-  const liveDown = live.status !== "open";
+  const liveDown = live.status !== "open" && live.status !== "snapshot";
   useEffect(() => {
     if (!vin || !liveDown) return;
     const id = setInterval(() => setReloadKey((k) => k + 1), 60_000);
@@ -119,7 +119,7 @@ export function History() {
           <div className="mb-4">
             <Notice tone="warning">
               <span className="font-medium">Sem ligação à BYD neste momento.</span>{" "}
-              <span className="text-ink-2">O histórico abaixo vem dos dados guardados neste computador. {offline}</span>
+              <span className="text-ink-2">O histórico abaixo vem dos dados guardados pelo painel. {offline}</span>
             </Notice>
           </div>
         ) : null}

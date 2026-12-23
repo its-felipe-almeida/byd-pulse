@@ -112,7 +112,7 @@ export function PeopleCard() {
                         void run(
                           { action: "remove", id: p.id },
                           `${p.email} foi removido e os dados foram apagados.`,
-                          `Remover ${p.email}? O histórico, as definições e a palavra-passe desta pessoa são apagados deste computador. Não é possível recuperar.`,
+                          `Remover ${p.email}? O histórico, as definições e a palavra-passe desta pessoa são apagados do painel. Não é possível recuperar.`,
                         )
                       }
                     >
@@ -159,7 +159,7 @@ export function PeopleCard() {
             <p className="mt-2.5 text-xs leading-snug text-ink-2">
               {full
                 ? `Limite de ${state.max} pessoas atingido.`
-                : "Cada pessoa acrescenta pedidos à BYD a partir desta casa. Quem gere este computador consegue, tecnicamente, abrir os ficheiros de todos: avisa quem convidares."}
+                : "Cada pessoa acrescenta pedidos à BYD a partir do mesmo endereço. Quem gere o painel consegue, tecnicamente, abrir os dados de todos: avisa quem convidares."}
             </p>
           </form>
 

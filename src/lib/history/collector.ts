@@ -2,11 +2,13 @@ import "server-only";
 import mqtt, { type MqttClient } from "mqtt";
 import { aesDecryptUtf8 } from "@/lib/byd/crypto";
 import { getClient, listVehicles, errorMessage, mergeLive } from "@/lib/byd/service";
-import { autoLoginAllowed, loginBlockedUntil } from "@/lib/byd/client";
+import { autoLoginAllowed, loginBlockedUntil, type BydClient } from "@/lib/byd/client";
 import { record } from "@/lib/live/bus";
 import { isDemoMode } from "@/lib/byd/config";
 import { flag, numSetting } from "@/lib/settings/store";
 import type { Json } from "@/lib/byd/types";
+import { CLOUD } from "@/lib/cloud/queue";
+import { cloudStatus, requestPoll, savedParkFix } from "@/lib/cloud/status";
 import { appendSnapshot as storeSnapshot, lastSnapshot, readSnapshots, snapshotFrom } from "./store";
 import { fixFromGps, type GpsFix } from "./analytics";
 import { MEMBER_MIN_POLL, getUser, registry, userState, type UserId } from "@/lib/users/registry";
@@ -32,7 +34,7 @@ function live(uid: UserId, vin: string, source: "mqtt" | "poll", event: string, 
  * It only runs while the Next.js server runs. Each person has their own, with
  * their own settings, BYD session and MQTT connection.
  */
-interface CollectorState {
+export interface CollectorState {
   uid: UserId;
   running: boolean;
   mqtt: "off" | "connecting" | "connected" | "error";
@@ -62,19 +64,20 @@ function scheduleMqtt(state: CollectorState, minMs = 0): void {
 const slot = (uid: UserId) => userState<{ current?: CollectorState }>(uid, "collector", () => ({}));
 
 export function collectorStatus(uid: UserId): Omit<CollectorState, "uid" | "timer" | "client"> {
+  if (CLOUD) return cloudStatus(uid, pollMinutes(uid), shouldCollect(uid));
   const s = slot(uid).current;
   if (!s) return { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid) };
   return { running: s.running, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError: s.lastError, pollMinutes: s.pollMinutes };
 }
 
-function pollMinutes(uid: UserId): number {
+export function pollMinutes(uid: UserId): number {
   const n = numSetting(uid, "BYD_POLL_MINUTES", 30);
   if (n <= 0) return n === 0 ? 0 : 30;
   // The owner answers for how much this address asks BYD: guests cannot go below a floor.
   return getUser(uid)?.role === "owner" ? n : Math.max(n, MEMBER_MIN_POLL);
 }
 
-const ACTIVE_POLL_MS = 5 * 60_000;
+export const ACTIVE_POLL_MS = 5 * 60_000;
 const log = (...a: unknown[]) => console.log("[byd-collector]", ...a);
 
 /** Stop polling and MQTT, e.g. before applying new settings. */
@@ -93,13 +96,14 @@ export function stopCollector(uid: UserId): void {
 export function restartCollector(uid: UserId): void {
   stopCollector(uid);
   slot(uid).current = undefined;
-  if (shouldCollect(uid)) startCollector(uid);
+  if (CLOUD) requestPoll(uid); // the next cron call reads the car
+  else if (shouldCollect(uid)) startCollector(uid);
   record(uid, { vin: null, source: "system", event: "settings", summary: "Definições aplicadas: recolha em segundo plano reiniciada" });
 }
 
 const alive = (state: CollectorState) => state.running && slot(state.uid).current === state;
 
-const shouldCollect = (uid: UserId) => flag(uid, "BYD_COLLECTOR") && !isDemoMode(uid);
+export const shouldCollect = (uid: UserId) => flag(uid, "BYD_COLLECTOR") && !isDemoMode(uid);
 
 /** One after the other, so several people do not all reach BYD in the same second after a restart. */
 const STAGGER_MS = 20_000;
@@ -180,8 +184,10 @@ async function locate(uid: UserId, vin: string): Promise<Json | null> {
  * polls (5 min apart), at most PARK_FIX_TRIES times per stop, since each request can wake the car.
  */
 const PARK_FIX_TRIES = 3;
-function parkFix(uid: UserId, vin: string) {
-  const all = userState(uid, "parkFix", () => new Map<string, { odo: number | null; tries: number; fixedOdo: number | null }>());
+type ParkFix = { odo: number | null; tries: number; fixedOdo: number | null };
+export const parkFixes = (uid: UserId) => userState(uid, "parkFix", () => new Map<string, ParkFix>(CLOUD ? Object.entries(savedParkFix(uid) as Record<string, ParkFix>) : []));
+export function parkFix(uid: UserId, vin: string) {
+  const all = parkFixes(uid);
   let st = all.get(vin);
   if (!st) {
     // The last parked position on disk, so a restart does not ask again for a stop already located.
@@ -191,6 +197,17 @@ function parkFix(uid: UserId, vin: string) {
     all.set(vin, (st = { odo: null, tries: 0, fixedOdo: last?.odoKm ?? null }));
   }
   return st;
+}
+
+/** In the cloud: one check of the car, by whoever holds the turn (cloud/car.ts). */
+export async function pollOnce(uid: UserId): Promise<{ active: boolean }> {
+  const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid) };
+  slot(uid).current = state;
+  try {
+    return { active: await pollAll(state) };
+  } finally {
+    if (slot(uid).current === state) slot(uid).current = undefined;
+  }
 }
 
 /** Poll every car once. Returns true when a car is charging or moving. */
@@ -277,6 +294,66 @@ export async function quickPoll(uid: UserId, vin: string): Promise<{ skipped: bo
   return { skipped: false };
 }
 
+/** How long to keep listening after the car answered: BYD's pushes can come a moment later. */
+const LINGER_MS = 3_000;
+
+/**
+ * In the cloud there is no process to keep the MQTT connection open. BYD's
+ * pushes are replies to our own requests, so it is open only while `fn` asks
+ * the car, already subscribed before the first request. Without MQTT the
+ * reading still goes on. `error` says why there was none.
+ */
+export async function withPushes<T>(uid: UserId, fn: () => Promise<T>): Promise<{ value: T; mqtt: "off" | "connected" | "error"; error: string | null }> {
+  if (!flag(uid, "BYD_MQTT")) return { value: await fn(), mqtt: "off", error: null };
+  let client: MqttClient | undefined;
+  let error: string | null = null;
+  try {
+    const boot = await getClient(uid).mqttBootstrap();
+    client = mqtt.connect(boot.url, { ...mqttOptions(boot), reconnectPeriod: 0, connectTimeout: 10_000 });
+    const c = client;
+    c.on("message", (topic, payload) => onMessage(uid, topic, payload, boot.contentKey));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("sem resposta do servidor")), 12_000);
+      const fail = (err: Error) => (clearTimeout(timer), reject(err));
+      c.on("error", fail);
+      c.once("close", () => fail(new Error("a ligação foi fechada")));
+      c.once("connect", () => c.subscribe(boot.topic, { qos: 0 }, (err) => (err ? fail(err) : (clearTimeout(timer), resolve()))));
+    });
+  } catch (err) {
+    error = `MQTT: ${errorMessage(err)}`;
+    client?.end(true);
+    client = undefined;
+    record(uid, { vin: null, source: "system", event: "mqtt-error", summary: error, level: "error" });
+  }
+  try {
+    const value = await fn();
+    if (client) await new Promise((r) => setTimeout(r, LINGER_MS));
+    return { value, mqtt: client ? "connected" : "error", error };
+  } finally {
+    client?.end(true);
+  }
+}
+
+type Boot = Awaited<ReturnType<BydClient["mqttBootstrap"]>>;
+const mqttOptions = (boot: Boot) => ({
+  clientId: boot.clientId,
+  username: boot.username,
+  password: boot.password,
+  protocolVersion: 5 as const,
+  keepalive: 120,
+  rejectUnauthorized: true, // only a server with a valid certificate
+});
+
+function onMessage(uid: UserId, topic: string, payload: Buffer, contentKey: string): void {
+  try {
+    const plain = aesDecryptUtf8(payload.toString("ascii").replace(/\s+/g, ""), contentKey);
+    handlePush(uid, JSON.parse(plain) as Json);
+  } catch {
+    // Payload for another session of the account, or a stale key.
+    record(uid, { vin: null, source: "mqtt", event: "encrypted", summary: "Mensagem cifrada que não foi possível ler (de outra sessão da conta ou chave antiga)", raw: { topic, bytes: payload.length } });
+  }
+}
+
 async function connectMqtt(state: CollectorState): Promise<void> {
   const { uid } = state;
   if (!alive(state) || !flag(uid, "BYD_MQTT")) return;
@@ -299,14 +376,9 @@ async function connectMqtt(state: CollectorState): Promise<void> {
     const boot = await c.mqttBootstrap();
     if (!alive(state)) return;
     const client = mqtt.connect(boot.url, {
-      clientId: boot.clientId,
-      username: boot.username,
-      password: boot.password,
-      protocolVersion: 5,
-      keepalive: 120,
+      ...mqttOptions(boot),
       reconnectPeriod: 30_000,
       connectTimeout: 30_000,
-      rejectUnauthorized: true, // only a server with a valid certificate
     });
     state.client = client;
     let failures = 0;
@@ -318,15 +390,7 @@ async function connectMqtt(state: CollectorState): Promise<void> {
       log("MQTT conectado");
       record(uid, { vin: null, source: "system", event: "mqtt-connected", summary: "Ligado às notificações em tempo real da BYD (MQTT)" });
     });
-    client.on("message", (_topic, payload) => {
-      try {
-        const plain = aesDecryptUtf8(payload.toString("ascii").replace(/\s+/g, ""), boot.contentKey);
-        handlePush(uid, JSON.parse(plain) as Json);
-      } catch {
-        // Payload for another session of the account, or a stale key.
-        record(uid, { vin: null, source: "mqtt", event: "encrypted", summary: "Mensagem cifrada que não foi possível ler (de outra sessão da conta ou chave antiga)", raw: { topic: _topic, bytes: payload.length } });
-      }
-    });
+    client.on("message", (topic, payload) => onMessage(uid, topic, payload, boot.contentKey));
     client.on("error", (err) => {
       state.mqtt = "error";
       state.lastError = `MQTT: ${err.message}`;

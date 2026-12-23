@@ -22,6 +22,8 @@ import { REGISTRY_FILE, USERS_DIR, newUser, normalizeEmail, registry, server, up
 const FILES = ["settings.json", "byd-session.json", "byd-login-block.json", "vehicles.json"];
 const old = (...p: string[]) => path.join(/*turbopackIgnore: true*/ DATA_DIR, ...p);
 const inside = (dir: string, ...p: string[]) => path.join(/*turbopackIgnore: true*/ dir, ...p);
+/** Left by scripts/nuvem.mjs once the data is in Supabase. */
+const MOVED = path.join(DATA_DIR, "moved-to-cloud.json");
 const BACKUPS = path.join(DATA_DIR, "backups");
 
 const read = (file: string) => readFileSync(/*turbopackIgnore: true*/ file, "utf8");
@@ -195,6 +197,10 @@ export function prepareData(): void {
   const g = globalThis as unknown as { bydLive?: unknown; bydCollector?: unknown; bydSettings?: unknown };
   if (g.bydLive || g.bydCollector || g.bydSettings) {
     server.problem = "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
+    return;
+  }
+  if (existsSync(/*turbopackIgnore: true*/ MOVED)) {
+    server.problem = "Os dados deste painel passaram para a nuvem, e é lá que ele está a funcionar. Dois painéis a falar com a BYD terminavam a sessão um do outro. Para voltar a usar este computador, vê docs/vercel.md.";
     return;
   }
   try {

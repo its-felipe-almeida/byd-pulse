@@ -15,9 +15,18 @@ function keyFile(): string {
   return process.env.BYD_KEY_FILE?.trim() || path.join(/*turbopackIgnore: true*/ os.homedir(), ".byd-pulse", "secret.key");
 }
 
+/** The key itself, where there is no disk to keep it on (Vercel). */
+const envKey = () => process.env.BYD_SECRET_KEY?.trim();
+
 const g = globalThis as unknown as { bydSecretKey?: { file: string; key: Buffer } };
 
 function key(create: boolean): Buffer | null {
+  const given = envKey();
+  if (given) {
+    const k = Buffer.from(given, "hex");
+    if (k.length !== 32) throw new Error("BYD_SECRET_KEY tem de ter 64 dígitos hexadecimais");
+    return k;
+  }
   const file = keyFile();
   if (g.bydSecretKey?.file === file) return g.bydSecretKey.key;
   if (!existsSync(/*turbopackIgnore: true*/ file)) {

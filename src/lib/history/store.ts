@@ -1,7 +1,7 @@
 import "server-only";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chargeCode, num } from "@/lib/format";
-import { PRIVATE_FILE } from "@/lib/security/files";
+import { appendPrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
 import type { Snapshot } from "./types";
@@ -49,7 +49,7 @@ export function appendSnapshot(uid: UserId, vin: string, snap: Snapshot): boolea
     if (sameState(last, snap) && snap.t - last.t < KEEPALIVE_MS && snap.lat == null) return false;
   }
   prepareUserDir(uid, "history");
-  appendFileSync(/*turbopackIgnore: true*/ historyFile(uid, vin), JSON.stringify(snap) + "\n", PRIVATE_FILE);
+  appendPrivate(historyFile(uid, vin), JSON.stringify(snap));
   const { raw: _raw, ...light } = snap;
   void _raw;
   list.push(light);

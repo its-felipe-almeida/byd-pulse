@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-Uma única aplicação Next.js faz tudo: serve as páginas, expõe a API interna, fala com a nuvem da BYD e corre a recolha em segundo plano. Não há base de dados nem serviços auxiliares.
+Uma única aplicação Next.js faz tudo: serve as páginas, expõe a API interna, fala com a nuvem da BYD e corre a recolha em segundo plano. Não há base de dados nem serviços auxiliares, exceto na [Vercel](#na-vercel).
 
 ```mermaid
 flowchart TD
@@ -39,6 +39,18 @@ flowchart TD
 - **Cada pessoa tem o seu cliente BYD, a sua recolha e a sua ligação MQTT.** Os logins passam por uma fila comum, porque a BYD os vê a todos vir do mesmo endereço.
 - **Quem é removido não volta a ter pasta.** `prepareUserDir` recusa escrever para quem já não está na lista.
 
+## Na Vercel
+
+Com `SUPABASE_URL` definida, o mesmo código corre sem disco e sem processo permanente. `data/` passa a ser uma cópia temporária do que está na Supabase:
+
+- **Antes de cada pedido**, `pullDocs()` traz o que mudou. As leituras e os eventos só vêm quando a rota precisa deles (`pullLines()`).
+- **Antes de responder**, `flush()` grava o que foi escrito. Se a Supabase falhar, a resposta é `503` e nunca um sucesso falso.
+- **A recolha** é uma chamada a `/api/cron` de 5 em 5 minutos. Responde logo e lê os carros a seguir, só os que já estão na altura.
+- **Um servidor de cada vez fala com a BYD** por cada pessoa (`alone()`), e o MQTT só fica ligado durante a leitura.
+- **Cada linha e ficheiro é cifrado** antes de sair (`format.mjs`), com nomes ilegíveis.
+
+As tabelas e funções estão em [`supabase/esquema.sql`](../supabase/esquema.sql). Quem altera o formato tem de manter `scripts/nuvem.mjs` a par, porque usa o mesmo ficheiro.
+
 ## Organização do código
 
 ### Servidor
@@ -60,6 +72,8 @@ flowchart TD
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente de cada pessoa, cache, leitura completa e lista de carros |
 | [`src/lib/byd/mock.ts`](../src/lib/byd/mock.ts) | Carro de demonstração |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Consultas periódicas e MQTT |
+| [`src/lib/cloud/`](../src/lib/cloud) | Modo Vercel: `format.mjs` cifra, `queue.ts` anota o que é escrito, `mirror.ts` sincroniza com a Supabase, `car.ts` lê o carro por cron e por pedido, `status.ts` guarda o estado da recolha |
+| [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Envia os dados para a Supabase, confere-os e trá-los de volta |
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Grava e lê as leituras em disco |
 | [`src/lib/history/analytics.ts`](../src/lib/history/analytics.ts) | Deteta cargas e viagens e soma por dia e mês |
 | [`src/lib/history/report.ts`](../src/lib/history/report.ts) | Junta tudo no relatório que a página usa |

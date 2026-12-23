@@ -1,3 +1,4 @@
+import { alone, stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
 import { SETTINGS } from "@/lib/settings/schema";
 import { applyLogin } from "@/lib/settings/apply";
@@ -9,15 +10,17 @@ import { isHttps, readJson } from "@/lib/security/request";
 
 const REFUSED = "Este e-mail não tem acesso a este painel. Confirma o e-mail ou pede ao dono do painel para o autorizar em Definições.";
 
+export const maxDuration = 120;
+
 /**
  * Sign in. The first account becomes the owner. After that, only people who
  * already joined and the e-mails the owner authorised in Definições get in, so
  * somebody else's BYD login never opens this dashboard. A saved password is
  * compared here; BYD is only asked about somebody new or a new password.
  */
-export async function POST(req: Request) {
+export const POST = stored(async (req: Request) => {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  const attempt = startAttempt(ip);
+  const attempt = await startAttempt(ip);
   if (!attempt) return Response.json({ error: "Demasiadas tentativas. Espera alguns minutos e tenta de novo." }, { status: 429 });
 
   const body = await readJson(req);
@@ -60,16 +63,19 @@ export async function POST(req: Request) {
   const known = saved !== "" && sameSecret(password, saved);
   if (known) changes.BYD_USERNAME = setting(user!.id, "BYD_USERNAME") ?? username; // same account, however it was typed
 
-  const ask = known ? null : startBydAttempt(normalizeEmail(username));
+  const ask = known ? null : await startBydAttempt(normalizeEmail(username));
   if (!known && !ask) {
     return Response.json({ error: "Demasiadas tentativas recusadas pela BYD. Para a BYD não bloquear a conta, espera uma hora." }, { status: 429 });
   }
-  const res = await applyLogin(user, changes);
+  // Asking BYD takes the person's turn, so it never crosses with a reading of the car.
+  const turn = known || !user ? { value: await applyLogin(user, changes) } : await alone(user.id, 45_000, () => applyLogin(user, changes));
+  if (!turn) return Response.json({ error: "O painel está a ler o carro neste momento. Tenta de novo daqui a um minuto." }, { status: 503 });
+  const res = turn.value;
   if (!res.ok) return Response.json({ error: res.error }, { status: 400 });
 
-  attempt.succeeded();
-  ask?.succeeded();
+  await attempt.succeeded();
+  await ask?.succeeded();
   const jar = await cookies();
   jar.set(SESSION_COOKIE, createSession(res.user), sessionCookie(isHttps(req)));
   return Response.json({ ok: true });
-}
+});

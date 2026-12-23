@@ -1,5 +1,7 @@
+import { alone, db, stored } from "@/lib/cloud/mirror";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { CLOUD } from "@/lib/cloud/queue";
 import { isDemoMode } from "@/lib/byd/config";
 import { currentUser } from "@/lib/auth/session";
 import { clearCache, errorMessage, listVehicles, resetByd, signedOut } from "@/lib/byd/service";
@@ -11,7 +13,12 @@ import { settingsView } from "@/lib/settings/store";
 import { readJson } from "@/lib/security/request";
 import { MEMBER_MIN_POLL, userFile, type User, type UserId } from "@/lib/users/registry";
 
-function storage(uid: UserId) {
+async function storage(uid: UserId) {
+  if (CLOUD) {
+    const rows = (await db().rpc("pulse_usage", { p_owner: uid })) as { kind: "h" | "e"; files: number; bytes: number }[];
+    const of = (kind: string) => rows.find((r) => r.kind === kind);
+    return { historyFiles: of("h")?.files ?? 0, historyBytes: of("h")?.bytes ?? 0, eventsBytes: of("e")?.bytes ?? 0 };
+  }
   const DATA = userFile(uid, "history");
   let files = 0;
   let bytes = 0;
@@ -29,9 +36,11 @@ function storage(uid: UserId) {
   return { historyFiles: files, historyBytes: bytes, eventsBytes };
 }
 
-function state(user: User) {
-  return { role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id), storage: storage(user.id) };
+async function state(user: User) {
+  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id), storage: await storage(user.id) };
 }
+
+export const maxDuration = 120;
 
 function validate(user: User, changes: Record<string, unknown>): { ok: Record<string, string | null> } | { error: string } {
   const ok: Record<string, string | null> = {};
@@ -67,13 +76,13 @@ function validate(user: User, changes: Record<string, unknown>): { ok: Record<st
   return { ok };
 }
 
-export async function GET() {
+export const GET = stored(async () => {
   const user = await currentUser();
   if (!user) return signedOut();
-  return Response.json(state(user), { headers: { "Cache-Control": "no-store" } });
-}
+  return Response.json(await state(user), { headers: { "Cache-Control": "no-store" } });
+});
 
-export async function PUT(req: Request) {
+export const PUT = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
   const body = (await readJson(req)) as { changes?: Record<string, unknown> } | null;
@@ -84,31 +93,34 @@ export async function PUT(req: Request) {
   const res = await applySettings(user.id, checked.ok);
   if (!res.ok) return Response.json({ error: `${res.error}. Nada foi alterado.` }, { status: 400 });
   const { changed, relogin } = res;
-  return Response.json({ ...state(user), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
-}
+  return Response.json({ ...(await state(user)), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
+});
 
-export async function POST(req: Request) {
+export const POST = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
   const body = (await readJson(req)) as { action?: string } | null;
   if (body?.action === "clear-cache") {
     const n = clearCache(user.id);
     record(user.id, { vin: null, source: "system", event: "settings", summary: "Cache limpa: a próxima leitura pergunta ao carro" });
-    return Response.json({ ...state(user), cleared: n });
+    return Response.json({ ...(await state(user)), cleared: n });
   }
   if (body?.action === "test-login") {
     if (isDemoMode(user.id)) return Response.json({ ok: true, demo: true, vehicles: 0 });
     try {
-      resetByd(user.id);
-      const { vehicles } = await listVehicles(user.id, true);
-      return Response.json({ ok: true, vehicles: vehicles.length });
+      const turn = await alone(user.id, 45_000, async () => {
+        resetByd(user.id);
+        return listVehicles(user.id, true);
+      });
+      if (!turn) return Response.json({ ok: false, error: "o painel está a ler o carro neste momento. Tenta de novo daqui a um minuto" }, { status: 503 });
+      return Response.json({ ok: true, vehicles: turn.value.vehicles.length });
     } catch (err) {
       return Response.json({ ok: false, error: errorMessage(err) }, { status: 502 });
     }
   }
   if (body?.action === "restart-collector") {
     restartCollector(user.id);
-    return Response.json(state(user));
+    return Response.json(await state(user));
   }
   return Response.json({ error: "Ação desconhecida" }, { status: 400 });
-}
+});

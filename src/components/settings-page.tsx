@@ -13,6 +13,8 @@ interface State {
   role: "owner" | "member";
   settings: SettingView[];
   demo: boolean;
+  /** Running on Vercel instead of on a computer. */
+  cloud: boolean;
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
   storage: { historyFiles: number; historyBytes: number; eventsBytes: number };
 }
@@ -135,6 +137,7 @@ export function SettingsPage() {
                       onChange={(v) => setDraft((d) => ({ ...d, [def.key]: v }))}
                       onReset={() => void save({ [def.key]: null }, `"${def.label}" voltou ao valor padrão.`)}
                       disabled={busy !== null}
+                      cloud={state.cloud}
                     />
                   ))}
                 </div>
@@ -182,12 +185,14 @@ function Field({
   onChange,
   onReset,
   disabled,
+  cloud,
 }: {
   def: SettingDef;
   view?: SettingView;
   value: string;
   onChange: (v: string) => void;
   onReset: () => void;
+  cloud: boolean;
   disabled: boolean;
 }) {
   const [show, setShow] = useState(false);
@@ -267,7 +272,8 @@ function Field({
           {def.label}
         </label>
         {(() => {
-          const help = def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help;
+          const cloudHelp = cloud && def.key === "BYD_MQTT" && value === "1" ? "Ligado: durante cada leitura, o painel recebe também os avisos da BYD, como a posição do carro." : undefined;
+          const help = cloudHelp ?? (def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help);
           return help ? <p className="mt-0.5 text-xs leading-snug text-ink-2">{help}</p> : null;
         })()}
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
@@ -299,10 +305,10 @@ function StatusCard({
 }) {
   const c = state.collector;
   const mqtt =
-    c.mqtt === "connected" ? <Pill tone="good">Ligado</Pill> : c.mqtt === "connecting" ? <Pill tone="accent">A ligar…</Pill> : c.mqtt === "error" ? <Pill tone="critical">Com erro</Pill> : <Pill tone="neutral">Desligado</Pill>;
+    c.mqtt === "connected" ? <Pill tone="good">{state.cloud ? "Ligado durante as leituras" : "Ligado"}</Pill> : c.mqtt === "connecting" ? <Pill tone="accent">A ligar…</Pill> : c.mqtt === "error" ? <Pill tone="critical">Com erro</Pill> : <Pill tone="neutral">Desligado</Pill>;
   const btn = "h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-60";
   return (
-    <Card title="Estado do servidor" subtitle="O que está a correr agora neste computador." icon={<IconBolt size={16} />}>
+    <Card title="Estado do servidor" subtitle={state.cloud ? "O painel corre na nuvem e lê o carro quando o agendador o chama." : "O que está a correr agora neste computador."} icon={<IconBolt size={16} />}>
       {state.demo ? (
         <div className="mb-3">
           <Notice tone="warning">Modo de demonstração: os dados são fictícios. Desliga-o em «Modo», mais abaixo, para ver o teu carro.</Notice>
@@ -350,7 +356,7 @@ function StatusCard({
           onClick={() =>
             void run("restart", async () => {
               setState(await call("POST", { action: "restart-collector" }));
-              setNotice({ tone: "good", text: "Recolha em segundo plano reiniciada." });
+              setNotice({ tone: "good", text: state.cloud ? "O carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos." : "Recolha em segundo plano reiniciada." });
             })
           }
         >
@@ -387,7 +393,7 @@ function SessionCard({ state, busy, run }: { state: State; busy: string | null; 
         </Row>
         <Row label="Fuso horário">{val("BYD_TIME_ZONE")}</Row>
         <Row label="Acesso">{state.role === "owner" ? "Dono do painel" : "Convidado pelo dono do painel"}</Row>
-        <Row label="Palavra-passe da BYD">Cifrada, só no computador do painel</Row>
+        <Row label="Palavra-passe da BYD">{state.cloud ? "Cifrada, na base de dados do painel" : "Cifrada, só no computador do painel"}</Row>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className={`${btn} text-ink`} disabled={busy !== null} onClick={() => logout("logout", {})}>
@@ -407,11 +413,11 @@ function SessionCard({ state, busy, run }: { state: State; busy: string | null; 
             logout(
               "forget",
               { forget: true },
-              "Apagar o e-mail e a palavra-passe da BYD guardados neste computador? A recolha em segundo plano pára até entrares de novo.",
+              "Apagar o e-mail e a palavra-passe da BYD guardados no painel? A recolha em segundo plano pára até entrares de novo.",
             )
           }
         >
-          Esquecer conta neste computador
+          {state.cloud ? "Esquecer conta neste painel" : "Esquecer conta neste computador"}
         </button>
       </div>
     </Card>

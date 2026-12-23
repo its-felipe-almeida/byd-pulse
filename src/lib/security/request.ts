@@ -22,7 +22,9 @@ export function sameOrigin(headers: Headers): boolean {
  * then point its own domain at this computer to reach the dashboard (DNS rebinding).
  */
 export function hostAllowed(headers: Headers): boolean {
-  const extra = (process.env.BYD_ALLOWED_HOSTS ?? "").toLowerCase().split(",").map((h) => h.trim()).filter(Boolean);
+  // Vercel says which addresses are this deployment's own.
+  const vercel = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
+  const extra = [process.env.BYD_ALLOWED_HOSTS, ...vercel].join(",").toLowerCase().split(",").map((h) => h.trim()).filter(Boolean);
   // Both are checked: x-forwarded-host is only set by a proxy, but a page could send either.
   return [headers.get("host"), headers.get("x-forwarded-host")].every((raw) => {
     if (raw === null) return true;

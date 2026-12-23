@@ -1,10 +1,12 @@
 import "server-only";
 import { isDemoMode } from "@/lib/byd/config";
+import { CLOUD } from "@/lib/cloud/queue";
 import { getUser, userState, type UserId } from "@/lib/users/registry";
 import { record } from "./bus";
 
 /** Demo mode only: a fake BYD push every 25 s, so the live updates and the event log can be seen without a car. */
 export function startDemoEvents(uid: UserId, vin: string): void {
+  if (CLOUD) return; // no process stays running to simulate them
   const started = userState(uid, "demo", () => new Set<string>());
   if (started.has(vin)) return;
   started.add(vin);

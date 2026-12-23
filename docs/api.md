@@ -4,7 +4,7 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 
 ## Regras comuns
 
-- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`. A pessoa é sempre a do cookie: nenhum parâmetro permite indicar outra. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
+- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login` e `GET /api/cron`. A pessoa é sempre a do cookie: nenhum parâmetro permite indicar outra. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
 - Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
 - Todos os pedidos que não sejam `GET` exigem que o cabeçalho `Origin` seja o do próprio painel. Pedidos feitos por outros sites, incluindo `GET`, respondem `403`.
 - `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta de quem pede responde `404`.
@@ -25,6 +25,7 @@ Rotas usadas pelas páginas do painel. Não são uma API pública estável.
 | `PUT /api/history/[vin]/trip-price` | Preço do kWh de uma viagem | Não |
 | `GET`, `POST /api/people` | Pessoas com acesso, só para o dono | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
+| `GET /api/cron` | Consulta dos carros, só na Vercel. Pede `Authorization: Bearer <CRON_SECRET>` em vez de sessão | Só se for a altura |
 
 ## Sessão
 
@@ -78,7 +79,7 @@ Telemetria e carregamento, sem GPS, no máximo uma vez a cada 25 segundos por ca
 
 ### `GET /api/live/[vin]`
 
-Server-Sent Events. Envia um `hello` com até 200 eventos recentes e depois um `live` por cada evento novo. A cada 20 segundos segue um comentário para manter a ligação.
+Server-Sent Events. Envia um `hello` com até 200 eventos recentes e depois um `live` por cada evento novo. A cada 20 segundos segue um comentário para manter a ligação. Na Vercel envia só o `hello`, com `once: true`, e fecha.
 
 Um proxy à frente do painel não pode acumular esta resposta. O cabeçalho `X-Accel-Buffering: no` já trata disso no nginx.
 

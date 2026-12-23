@@ -4,7 +4,9 @@
 
 A recolha corre dentro do processo do Next.js. Se o servidor parar, não há histórico desse período e não é possível recuperá-lo.
 
-Serve um computador sempre ligado, um Raspberry Pi, um servidor caseiro ou um VPS com disco persistente. Alojamento serverless, como a Vercel, não serve: não mantém o processo a correr nem os ficheiros. Usa apenas **uma** instância, porque o estado está em memória e em ficheiros locais.
+Serve um computador sempre ligado, um Raspberry Pi, um servidor caseiro ou um VPS com disco persistente. Usa apenas **uma** instância, porque o estado está em memória e em ficheiros locais.
+
+Para não teres um computador ligado, usa a Vercel com a Supabase e um cron externo. É outro modo de funcionamento, explicado em [Publicar na Vercel](vercel.md).
 
 ```bash
 npm ci
@@ -40,6 +42,8 @@ Depois para o processo e corre de novo `npm run secure`. A sessão BYD fica em d
 | `data/users/<id>/history/<VIN>.jsonl` | Leituras do carro, com posições GPS | **Perde-se o histórico** |
 | `data/users/<id>/history/<VIN>.trip-prices.json` | Preços do kWh escolhidos viagem a viagem | As viagens voltam ao preço de Definições |
 | `data/users/<id>/history/events.jsonl` | Registo de eventos | Perde-se o registo |
+| `data/moved-to-cloud.json` | Marca de que os dados foram enviados para a Supabase. O painel deste computador não abre enquanto existir | Dois painéis podem falar com a BYD ao mesmo tempo. Usa antes `npm run nuvem -- voltar` |
+| `.env.vercel` | Variáveis e chaves para a Vercel. **Segredo** | É criado de novo por `npm run nuvem`, mas com outro segredo do cron |
 | `data/backups/` | Cópia feita ao passar para várias pessoas | Perde-se a cópia |
 | `data/bangcle_tables.bin` | Tabelas da cifra. **Faz parte do código** | O painel deixa de falar com a BYD |
 
@@ -79,7 +83,7 @@ Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` (e a ch
 - Os cabeçalhos de segurança (CSP e outros) estão em [`next.config.ts`](../next.config.ts). Limitam de onde a página carrega conteúdo e para onde pode enviar dados.
 - As ligações à BYD usam sempre HTTPS e MQTT sobre TLS, com verificação do certificado.
 - `npm run secure` cifra a ligação na rede local. `npm run dev` e `npm start`, sozinhos, usam HTTP simples: junta `-- -H 127.0.0.1` para os limitar a este computador.
-- Não exponhas o painel diretamente à internet. Para acesso de fora, usa uma VPN.
+- Não exponhas o painel do computador diretamente à internet. Para acesso de fora, usa uma VPN ou a versão da [Vercel](vercel.md#segurança).
 - As palavras-passe e as sessões da BYD são guardadas cifradas (AES-256-GCM), com a chave fora da pasta do projeto. Isto protege uma cópia da pasta: um zip, uma cópia de segurança, uma sincronização na nuvem. **Não protege** de quem já entrou neste utilizador do computador, porque o servidor precisa de as abrir sozinho. O histórico não é cifrado. Mantém o disco cifrado (FileVault, no Mac).
 
 **Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.

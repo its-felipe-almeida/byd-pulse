@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
+import { CLOUD, noteDropUser } from "@/lib/cloud/queue";
 import { DATA_DIR, PRIVATE_DIR, writePrivate } from "@/lib/security/files";
 
 /**
@@ -88,7 +89,8 @@ export function newUser(email: string, role: User["role"]): User {
 /** What an e-mail that is not a user yet may become: the owner when there is nobody, a member when authorised. */
 export function seatFor(email: string): User["role"] | null {
   const r = registry();
-  if (!r.users.length) return "owner";
+  // On the internet, an empty dashboard must not belong to whoever arrives first.
+  if (!r.users.length) return !CLOUD || normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "") === normalizeEmail(email) ? "owner" : null;
   return r.allowed.some((a) => a.email === normalizeEmail(email)) ? "member" : null;
 }
 
@@ -139,6 +141,7 @@ export function deleteUser(id: UserId): void {
   const dir = userFile(id);
   dropUserState(id);
   rmSync(/*turbopackIgnore: true*/ dir, { recursive: true, force: true });
+  noteDropUser(id);
 }
 
 /** Hand the dashboard over to another person who already uses it. */

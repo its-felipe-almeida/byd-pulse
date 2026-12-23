@@ -1,7 +1,8 @@
 import "server-only";
 import { EventEmitter } from "node:events";
-import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
-import { PRIVATE_FILE, writePrivate } from "@/lib/security/files";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { CLOUD } from "@/lib/cloud/queue";
+import { appendPrivate, writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
 import type { FieldChange, LiveEvent, LiveSource } from "./types";
@@ -13,7 +14,7 @@ import type { FieldChange, LiveEvent, LiveSource } from "./types";
  * streamed to open pages via Server-Sent Events (/api/live/[vin]).
  */
 const MAX = 500;
-const eventsFile = (uid: UserId) => userFile(uid, "history", "events.jsonl");
+export const eventsFile = (uid: UserId) => userFile(uid, "history", "events.jsonl");
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const KEEP_ON_DISK = 20_000;
 
@@ -62,8 +63,9 @@ function persist(uid: UserId, full: LiveEvent): void {
   try {
     prepareUserDir(uid, "history");
     const FILE = eventsFile(uid);
-    appendFileSync(/*turbopackIgnore: true*/ FILE, JSON.stringify(ev) + "\n", PRIVATE_FILE);
-    if (statSync(/*turbopackIgnore: true*/ FILE).size > MAX_FILE_BYTES) {
+    appendPrivate(FILE, JSON.stringify(ev));
+    // In the cloud this is only part of the log; the cron job shortens the real one.
+    if (!CLOUD && statSync(/*turbopackIgnore: true*/ FILE).size > MAX_FILE_BYTES) {
       // Keep the newest KEEP_ON_DISK events.
       const lines = readFileSync(/*turbopackIgnore: true*/ FILE, "utf8").trim().split("\n").slice(-KEEP_ON_DISK);
       writePrivate(FILE, lines.join("\n") + "\n");
@@ -114,6 +116,18 @@ function diff(prev: Json, next: Json, section: "realtime" | "charging"): FieldCh
   return out;
 }
 
+/** In the cloud the next reading can happen on another server: the last known state goes along. */
+const knownFile = (uid: UserId) => userFile(uid, "known.json");
+type Known = Record<string, { realtime: Json; charging: Json }>;
+function loadKnown(uid: UserId, state: LiveState): void {
+  if (!CLOUD || state.known.size) return;
+  try {
+    if (existsSync(/*turbopackIgnore: true*/ knownFile(uid))) state.known = new Map(Object.entries(JSON.parse(readFileSync(/*turbopackIgnore: true*/ knownFile(uid), "utf8")) as Known));
+  } catch {
+    // Only means the first changes are not listed.
+  }
+}
+
 /** Set the baseline from a full reading, without logging changes twice. */
 function setKnown(state: LiveState, vin: string, realtime: Json | null, charging: Json | null): FieldChange[] {
   realtime = reported(realtime);
@@ -134,9 +148,20 @@ export function record(uid: UserId, input: {
   level?: LiveEvent["level"];
 }): LiveEvent {
   const state = load(uid);
+  if (input.vin && input.patch) loadKnown(uid, state);
   const changes = input.vin && input.patch ? setKnown(state, input.vin, input.patch.realtime ?? null, input.patch.charging ?? null) : [];
+  if (CLOUD && input.vin && input.patch) {
+    try {
+      prepareUserDir(uid);
+      writePrivate(knownFile(uid), JSON.stringify(Object.fromEntries(state.known)));
+    } catch {
+      // The person was removed meanwhile.
+    }
+  }
+  // Several servers can write events at once in the cloud: numbered by the clock, two never share a number.
+  state.seq = CLOUD ? Math.max(state.seq + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)) : state.seq + 1;
   const ev: LiveEvent = {
-    id: ++state.seq,
+    id: state.seq,
     at: Date.now(),
     vin: input.vin,
     source: input.source,

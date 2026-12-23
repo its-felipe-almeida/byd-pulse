@@ -1,3 +1,4 @@
+import { stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, currentUser, revokeSession } from "@/lib/auth/session";
 import { forgetAccountData, signedOut } from "@/lib/byd/service";
@@ -10,7 +11,7 @@ import { endSessions } from "@/lib/users/registry";
  * device; with { forget: true } their BYD account is deleted from this computer
  * too. Nobody else is affected, and they can sign in again later.
  */
-export async function POST(req: Request) {
+export const POST = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
   const body = await readJson(req);
@@ -26,4 +27,4 @@ export async function POST(req: Request) {
   else if (token) revokeSession(token);
   jar.delete(SESSION_COOKIE);
   return Response.json({ ok: true });
-}
+});

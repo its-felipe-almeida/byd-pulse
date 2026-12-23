@@ -2,6 +2,8 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
+import { cloudKeys } from "@/lib/cloud/mirror";
+import { CLOUD } from "@/lib/cloud/queue";
 import { DATA_DIR, writePrivate } from "@/lib/security/files";
 import { setting } from "@/lib/settings/store";
 import { registry, type User } from "@/lib/users/registry";
@@ -23,6 +25,7 @@ const REVOKED_FILE = path.join(DATA_DIR, "revoked-sessions.json");
 const g = globalThis as unknown as { bydSessionKey?: Buffer; bydRevoked?: Map<string, number> };
 
 function key(): Buffer {
+  if (CLOUD) return cloudKeys().cookies; // the same on every server
   if (g.bydSessionKey) return g.bydSessionKey;
   if (!existsSync(KEY_FILE)) writePrivate(KEY_FILE, randomBytes(32).toString("hex"));
   const k = Buffer.from(readFileSync(KEY_FILE, "utf8").trim(), "hex");

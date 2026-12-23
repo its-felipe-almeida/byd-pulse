@@ -102,3 +102,15 @@ BYD_IDENTIFIER_TYPE=0
 ```
 
 São precisas todas as linhas. Se algum valor da conta for diferente do que a página de login envia, o painel tenta confirmar a conta e recusa, porque em demonstração não fala com a BYD. Faz isto numa cópia do projeto sem dados em `data/` (além das tabelas da cifra), porque esses têm prioridade.
+
+## Variáveis da Vercel
+
+Só para o painel [publicado na Vercel](vercel.md). `npm run nuvem` prepara-as todas. Com `SUPABASE_URL` definida, o painel passa a guardar os dados na Supabase, por isso não a ponhas no `.env.local`.
+
+| Variável | Descrição |
+|---|---|
+| `SUPABASE_URL` | Endereço do projeto |
+| `SUPABASE_SECRET_KEY` | Chave secreta (`sb_secret_…`) |
+| `BYD_SECRET_KEY` | Conteúdo de `~/.byd-pulse/secret.key`. Cifra tudo o que vai para a Supabase |
+| `BYD_OWNER_EMAIL` | Única conta BYD que pode ser dona do painel |
+| `CRON_SECRET` | Segredo que o cron-job.org envia em `Authorization: Bearer …` |

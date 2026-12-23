@@ -8,6 +8,7 @@
     "start": "next start",
     "secure": "node scripts/secure.mjs",
     "secure:dev": "node scripts/secure.mjs --dev",
+    "nuvem": "node scripts/nuvem.mjs",
     "lint": "eslint",
     "test": "node --conditions=react-server --test tests/*.test.mjs"
   },

@@ -2,7 +2,7 @@
 
 Painel web, em português, para acompanhar um carro BYD. Lê a mesma nuvem que a app oficial da BYD e mostra a bateria, a autonomia, o carregamento, a localização, o estado do carro e um histórico de cargas e viagens que a própria BYD não guarda.
 
-É um projeto pessoal e não oficial, sem ligação à BYD. Corre no teu computador ou servidor. Pode ser usado por várias pessoas, cada uma com a sua conta BYD e a ver só o seu carro.
+É um projeto pessoal e não oficial, sem ligação à BYD. Corre no teu computador, ou na Vercel. Pode ser usado por várias pessoas, cada uma com a sua conta BYD e a ver só o seu carro.
 
 ## O que faz
 
@@ -37,7 +37,7 @@ npm run secure
 
 Na primeira vez é preciso [preparar o telemóvel](docs/https.md#preparar-o-telemóvel-uma-só-vez).
 
-O histórico só é gravado enquanto o servidor estiver a correr. Vê [Operação](docs/operacao.md) para o manter sempre ligado.
+O histórico só é gravado enquanto o servidor estiver a correr. Vê [Operação](docs/operacao.md) para o manter sempre ligado, ou [Publicar na Vercel](docs/vercel.md) para não precisares do computador.
 
 A página de login está fixa para contas de Portugal (servidor da Europa, login por e-mail). Para outra região, vê [Configuração](docs/configuracao.md#usar-uma-conta-de-outro-país).
 
@@ -48,6 +48,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 | [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
 | [Configuração](docs/configuracao.md) | Todas as definições, variáveis de ambiente e modo de demonstração |
 | [Operação](docs/operacao.md) | Produção, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
+| [Publicar na Vercel](docs/vercel.md) | Painel na internet, grátis e sem o computador ligado, com Supabase e cron-job.org |
 | [HTTPS e telemóvel](docs/https.md) | Ligação cifrada na rede local e certificado do telemóvel |
 | [Arquitetura](docs/arquitetura.md) | Como o código está organizado e como os dados circulam |
 | [Histórico](docs/historico.md) | Como são detetadas as cargas e viagens e feitos os cálculos |
@@ -62,7 +63,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 
 ## Tecnologia
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. Não há base de dados: tudo é guardado em ficheiros na pasta `data/`.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. No computador não há base de dados: tudo é guardado em ficheiros na pasta `data/`. Na Vercel, esses ficheiros são guardados, cifrados, na Supabase.
 
 ## Créditos e licenças
 

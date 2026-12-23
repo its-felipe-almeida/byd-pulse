@@ -10,11 +10,17 @@ import { DOOR, LOCK, WINDOW, fmt, num, powerGear, seatLevel, sentry, timeAgo } f
 import { IconBell, IconChevron, IconX } from "./icons";
 import { Segmented } from "./ui";
 
-export type LiveStatus = "connecting" | "open" | "closed";
+export type LiveStatus = "connecting" | "open" | "snapshot" | "closed";
+
+/** Sent by a page after it read the car, for useLive in the cloud. */
+const READ_DONE = "byd-read-done";
+export const announceRead = () => window.dispatchEvent(new Event(READ_DONE));
 
 /**
  * Subscribes to the server's live stream for a car (Server-Sent Events).
  * Keeps the event log and calls onLive for every new event. EventSource reconnects by itself.
+ * In the cloud the server sends the log once and closes ("snapshot"): the page asks again when it
+ * is looked at again and after it read the car, never on a timer.
  */
 export function useLive(vin: string | null, onLive?: (ev: LiveEvent) => void) {
   const [events, setEvents] = useState<LiveEvent[]>([]);
@@ -27,21 +33,46 @@ export function useLive(vin: string | null, onLive?: (ev: LiveEvent) => void) {
   });
   useEffect(() => {
     if (!vin) return;
-    const es = new EventSource(`/api/live/${encodeURIComponent(vin)}`);
-    es.onopen = () => setStatus("open");
-    es.onerror = () => setStatus(es.readyState === EventSource.CLOSED ? "closed" : "connecting");
-    es.addEventListener("hello", (e) => {
-      const { events: backlog } = JSON.parse((e as MessageEvent).data) as { events: LiveEvent[] };
-      setEvents(backlog);
-      setBacklogMax((m) => m || backlog.reduce((x, ev) => Math.max(x, ev.id), 0));
-      setStatus("open");
-    });
-    es.addEventListener("live", (e) => {
-      const ev = JSON.parse((e as MessageEvent).data) as LiveEvent;
-      setEvents((list) => (list.some((x) => x.id === ev.id) ? list : [...list.slice(-499), ev]));
-      cb.current?.(ev);
-    });
-    return () => es.close();
+    let es: EventSource;
+    let seen: number | null = null;
+    let once = false;
+    const connect = () => {
+      es = new EventSource(`/api/live/${encodeURIComponent(vin)}`);
+      es.onopen = () => setStatus("open");
+      es.onerror = () => setStatus(es.readyState === EventSource.CLOSED ? "closed" : "connecting");
+      es.addEventListener("hello", (e) => {
+        const { events: backlog, once: snapshot } = JSON.parse((e as MessageEvent).data) as { events: LiveEvent[]; once?: boolean };
+        setEvents(backlog);
+        const newest = backlog.reduce((x, ev) => Math.max(x, ev.id), 0);
+        setBacklogMax((m) => m || newest);
+        if (snapshot) {
+          once = true;
+          es.close();
+          setStatus("snapshot");
+          const last = seen;
+          seen = Math.max(seen ?? 0, newest);
+          if (last !== null) for (const ev of backlog) if (ev.id > last) cb.current?.(ev);
+          return;
+        }
+        setStatus("open");
+      });
+      es.addEventListener("live", (e) => {
+        const ev = JSON.parse((e as MessageEvent).data) as LiveEvent;
+        setEvents((list) => (list.some((x) => x.id === ev.id) ? list : [...list.slice(-499), ev]));
+        cb.current?.(ev);
+      });
+    };
+    connect();
+    const again = () => {
+      if (once && es.readyState === EventSource.CLOSED && document.visibilityState === "visible") connect();
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener(READ_DONE, again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener(READ_DONE, again);
+      es.close();
+    };
   }, [vin]);
   return { events, status, backlogMax };
 }
@@ -215,7 +246,7 @@ export function dayLabel(t: number) {
 }
 
 export function StatusDot({ status }: { status: LiveStatus }) {
-  const cls = status === "open" ? "bg-good" : status === "connecting" ? "bg-warning" : "bg-critical";
+  const cls = status === "open" || status === "snapshot" ? "bg-good" : status === "connecting" ? "bg-warning" : "bg-critical";
   return (
     <span className="relative flex h-2 w-2">
       {status === "open" ? <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${cls}`} /> : null}
@@ -225,7 +256,7 @@ export function StatusDot({ status }: { status: LiveStatus }) {
 }
 
 export function liveLabel(status: LiveStatus) {
-  return status === "open" ? "Ao vivo" : status === "connecting" ? "A ligar…" : "Sem ligação";
+  return status === "open" ? "Ao vivo" : status === "snapshot" ? "Atualizado ao abrir" : status === "connecting" ? "A ligar…" : "Sem ligação";
 }
 
 /** Header button + slide-over panel with every event the server received. */
@@ -426,7 +457,7 @@ export function LiveToast({ ev, onDone }: { ev: LiveEvent | null; onDone: () => 
         </span>
         <div className="min-w-0">
           <div className="truncate font-medium">{headline(shown)}</div>
-          <div className="text-xs text-ink-2">Atualizado ao vivo · {clock(shown.at)}</div>
+          <div className="text-xs text-ink-2">Atualizado · {clock(shown.at)}</div>
         </div>
       </div>
     </div>

@@ -47,7 +47,7 @@ import {
 import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
 import { AppHeader, Footer, VehicleSelect, appOpenInfo } from "./nav";
-import { LiveEvents, LiveToast, applyPatch, useLive } from "./live";
+import { LiveEvents, LiveToast, announceRead, applyPatch, useLive } from "./live";
 import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
 import { Hero, type Summary } from "./hero";
@@ -140,6 +140,7 @@ export function Dashboard() {
         setReportKey((k) => k + 1);
         // Late pushes from the same reading still arrive for a moment.
         setTimeout(() => (ownRead.current = false), 5_000);
+        announceRead();
       }
     },
     [vin],
@@ -194,8 +195,10 @@ export function Dashboard() {
   // Live updates: merge BYD pushes as they arrive; re-read the server's copy after other events.
   const [toast, setToast] = useState<LiveEvent | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  const peeking = useRef(false);
   const peek = useCallback(async () => {
-    if (!vin) return;
+    if (!vin || peeking.current) return;
+    peeking.current = true;
     try {
       const r = await fetch(`/api/vehicles/${encodeURIComponent(vin)}?peek=1`);
       if (r.status !== 200) return;
@@ -208,6 +211,8 @@ export function Dashboard() {
       });
     } catch {
       // offline: the next tick tries again
+    } finally {
+      peeking.current = false;
     }
   }, [vin]);
   const live = useLive(vin, (ev) => {
@@ -216,7 +221,7 @@ export function Dashboard() {
       if (ev.changes.length) setToast(ev);
       return;
     }
-    if (!ev.patch && (ev.source === "refresh" || ev.source === "mqtt")) void peek();
+    if (!ev.patch && (ev.source === "refresh" || ev.source === "mqtt" || ev.source === "poll")) void peek();
     if (ev.event === "history" || ev.source === "refresh") setReportKey((k) => k + 1);
     if (ev.changes.length) setToast(ev);
   });
