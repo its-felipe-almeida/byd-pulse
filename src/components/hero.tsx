@@ -74,20 +74,18 @@ export function Hero({
   const [line1, line2] = data ? headline(s, summary.locked) : error ? ["Sem dados", "do carro"] : ["A ligar", "ao teu carro"];
   const first = data ? 0.1 : 0.56;
   const facts = [
-    s.range !== null ? `Autonomia de ${fmt(s.range, "km", 0)}${s.soc !== null ? ` com ${fmt(s.soc, "%", 0)} de bateria` : ""}.` : null,
     summary.ok.length ? `${summary.ok.join(", ")}.` : null,
     s.inside !== null ? `Interior a ${fmt(s.inside, "°C", 0)}.` : null,
   ].filter(Boolean);
   const trip = report?.trips[0];
   const kmToday = report ? (report.days.find((x) => x.key === dayKey(new Date()))?.km ?? 0) : 0;
   const metrics = [
-    { icon: <IconRoute />, label: "Autonomia", v: s.range !== null ? fmt(s.range, "km", 0) : null },
     { icon: <IconBolt />, label: "Potência de carga", v: s.power !== null ? fmt(s.power, s.powerUnit) : null },
     { icon: <IconGauge />, label: "Depósito", v: s.fuelPct !== null ? fmt(s.fuelPct, "%", 0) : null },
     { icon: <IconThermo />, label: "Temperatura interior", v: s.inside !== null ? fmt(s.inside, "°C", 0) : null },
   ]
     .filter((m) => m.v)
-    .slice(0, 3);
+    .slice(0, s.range !== null ? 2 : 3);
 
   return (
     <section aria-label="Estado atual do carro" className="stage">
@@ -137,14 +135,21 @@ export function Hero({
       <div className="rail">
         <section className="lcard big sheen a-card order-2 desk:order-none" style={d(0.8)}>
           <div className="flex items-center justify-between text-[calc(17*var(--u))] font-medium">
-            <h2>Bateria</h2>
+            <h2>{s.range !== null ? "Autonomia" : "Bateria"}</h2>
             {s.charging ? <IconBolt size={20} /> : s.status === "plugged" ? <IconPlug size={20} /> : <IconBattery size={20} />}
           </div>
+          {/* The range leads; the battery takes its place only when the car sends no range. */}
           <p className="big-temp tabular">
-            {s.soc === null ? "—" : fmt(s.soc, "", 0)}
-            {s.soc === null ? null : <i>%</i>}
+            {s.range !== null ? fmt(s.range, "", 0) : s.soc !== null ? fmt(s.soc, "", 0) : "—"}
+            {s.range !== null ? <i className="unit">km</i> : s.soc !== null ? <i>%</i> : null}
           </p>
+          {s.range !== null && s.soc !== null ? (
+            <div className="soc-bar" aria-hidden>
+              <span className={s.soc <= 20 && !s.charging ? "low" : undefined} style={{ width: `${Math.min(100, Math.max(0, s.soc))}%` }} />
+            </div>
+          ) : null}
           <ul className="flex min-h-[calc(20*var(--u))] justify-between text-[calc(14.5*var(--u))] font-medium">
+            {s.range !== null && s.soc !== null ? <li className="tabular whitespace-nowrap">{fmt(s.soc, "%", 0)} de bateria</li> : null}
             {metrics.map((m) => (
               <li key={m.label} title={m.label} className="tabular flex items-center gap-[calc(6*var(--u))] whitespace-nowrap [&_svg]:h-[calc(17*var(--u))] [&_svg]:w-[calc(17*var(--u))]">
                 {m.icon}

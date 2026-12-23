@@ -53,7 +53,8 @@ Enquanto a página está aberta, também recebe o que o servidor for lendo em se
 - **Avisos** junto à hora: carro destrancado, portas ou vidros abertos, alertas de pneus ou de sistemas.
 - **Frase principal**: em viagem, a carregar (com a hora prevista de fim) ou estacionado.
 - **Curva da bateria**: últimos cinco dias, ou o que houver se for menos. O raio indica que houve carga nesse intervalo, o trajeto indica que houve viagem.
-- **Cartões**: bateria, última viagem, consumo dos últimos 50 km e quilómetros.
+- **Autonomia**: os quilómetros que restam, em grande no cartão principal, com a percentagem e a barra da bateria por baixo. A barra fica amarela com 20% ou menos, se o carro não estiver a carregar. Se o carro não enviar a autonomia, o cartão mostra a bateria.
+- **Outros cartões**: última viagem, consumo dos últimos 50 km e quilómetros.
 
 ### Detalhes
 
