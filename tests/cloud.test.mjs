@@ -144,7 +144,6 @@ test("one cron call reads the car, with the position that only comes by MQTT", {
   assert.equal(s.collector.running, true);
   assert.equal(s.collector.mqtt, "connected");
   assert.equal(s.collector.lastError, null);
-  assert.ok(s.storage.historyBytes > 0 && s.storage.eventsBytes > 0);
 });
 
 test("it is not read again before its time, nor twice at once", { skip }, async () => {
@@ -197,6 +196,20 @@ test("a price set on one server is there on the other; signing out counts on bot
   assert.equal((await post(b, "/api/auth/logout", other, {})).status, 200);
   assert.equal((await a.request("/api/settings", { cookie: other })).status, 401);
   assert.equal((await a.request("/api/settings", { cookie: ana })).status, 200);
+});
+
+test("only BYD_OWNER_EMAIL gets the size of the database", { skip }, async () => {
+  const size = (await b.request("/api/settings", { cookie: ana })).json.supabaseBytes;
+  assert.ok(Number.isInteger(size) && size > 1024 * 1024, String(size));
+  assert.equal((await post(a, "/api/people", ana, { action: "allow", email: ZE })).status, 200);
+  const ze = (await a.login(ZE, "pass.ze")).cookie;
+  assert.ok(ze);
+  for (const r of [await a.request("/api/settings", { cookie: ze }), await post(a, "/api/settings", ze, { action: "clear-cache" })]) {
+    assert.equal(r.status, 200, r.text);
+    assert.ok(!r.text.includes("supabaseBytes"), r.text);
+  }
+  const { people } = (await a.request("/api/people", { cookie: ana })).json;
+  assert.equal((await post(a, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === ZE).id })).status, 200);
 });
 
 test("after a 1033 the cron job stops signing in", { skip }, async () => {

@@ -104,6 +104,13 @@ language sql stable set search_path = '' as $$
   ) u;
 $$;
 
+-- Tamanho de toda a base de dados, como a Supabase o conta para o limite de 500 MB do plano gratuito.
+-- security definer: só o dono da base de dados pode medir todas.
+create or replace function public.pulse_db_size() returns bigint
+language sql stable security definer set search_path = '' as $$
+  select sum(pg_catalog.pg_database_size(datname))::bigint from pg_catalog.pg_database;
+$$;
+
 create or replace function public.pulse_count(p_key text) returns bigint
 language sql stable set search_path = '' as $$
   select count(*) from public.pulse_lines where key = p_key;

@@ -1,6 +1,4 @@
 import { alone, db, stored } from "@/lib/cloud/mirror";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import path from "node:path";
 import { CLOUD } from "@/lib/cloud/queue";
 import { isDemoMode } from "@/lib/byd/config";
 import { currentUser } from "@/lib/auth/session";
@@ -11,33 +9,22 @@ import { record } from "@/lib/live/bus";
 import { SETTINGS } from "@/lib/settings/schema";
 import { settingsView } from "@/lib/settings/store";
 import { readJson } from "@/lib/security/request";
-import { MEMBER_MIN_POLL, userFile, type User, type UserId } from "@/lib/users/registry";
+import { MEMBER_MIN_POLL, normalizeEmail, type User } from "@/lib/users/registry";
 
-async function storage(uid: UserId) {
-  if (CLOUD) {
-    const rows = (await db().rpc("pulse_usage", { p_owner: uid })) as { kind: "h" | "e"; files: number; bytes: number }[];
-    const of = (kind: string) => rows.find((r) => r.kind === kind);
-    return { historyFiles: of("h")?.files ?? 0, historyBytes: of("h")?.bytes ?? 0, eventsBytes: of("e")?.bytes ?? 0 };
+/** What the whole Supabase database takes, as its 500 MB limit counts it. Only for BYD_OWNER_EMAIL: undefined leaves the field out of the answer. */
+async function supabaseBytes(user: User): Promise<number | null | undefined> {
+  if (!CLOUD || user.email !== normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "")) return undefined;
+  try {
+    return Number(await db().rpc("pulse_db_size", {}));
+  } catch (err) {
+    // Also when supabase/esquema.sql was not run again: the rest of the page does not depend on this.
+    console.error("[definições] tamanho da base de dados:", errorMessage(err));
+    return null;
   }
-  const DATA = userFile(uid, "history");
-  let files = 0;
-  let bytes = 0;
-  let eventsBytes = 0;
-  if (existsSync(/*turbopackIgnore: true*/ DATA)) {
-    for (const f of readdirSync(/*turbopackIgnore: true*/ DATA)) {
-      const size = statSync(/*turbopackIgnore: true*/ path.join(DATA, f)).size;
-      if (f === "events.jsonl") eventsBytes = size;
-      else if (f.endsWith(".jsonl")) {
-        files++;
-        bytes += size;
-      }
-    }
-  }
-  return { historyFiles: files, historyBytes: bytes, eventsBytes };
 }
 
 async function state(user: User) {
-  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id), storage: await storage(user.id) };
+  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id), supabaseBytes: await supabaseBytes(user) };
 }
 
 export const maxDuration = 120;

@@ -16,7 +16,8 @@ interface State {
   /** Running on Vercel instead of on a computer. */
   cloud: boolean;
   collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number };
-  storage: { historyFiles: number; historyBytes: number; eventsBytes: number };
+  /** Size of the Supabase database. Only the account in BYD_OWNER_EMAIL receives it; null when it could not be read. */
+  supabaseBytes?: number | null;
 }
 
 const ICON: Record<string, ReactNode> = {
@@ -30,6 +31,9 @@ const INPUT =
   "h-10 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60";
 
 const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão" } as const;
+
+/** Database size included in the free plan of Supabase. */
+const SUPABASE_LIMIT = 500 * 1024 * 1024;
 
 function bytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -318,10 +322,9 @@ function StatusCard({
         <Row label="Recolha em segundo plano">{c.running ? <Pill tone="good">A correr</Pill> : <Pill tone="neutral">Parada</Pill>}</Row>
         <Row label="Notificações da BYD (MQTT)">{mqtt}</Row>
         <Row label="Última consulta ao carro">{c.lastPoll ? timeAgo(c.lastPoll) : "—"}</Row>
-        <Row label="Histórico guardado">
-          {state.storage.historyFiles} {state.storage.historyFiles === 1 ? "ficheiro" : "ficheiros"} · {bytes(state.storage.historyBytes)}
-        </Row>
-        <Row label="Registo de eventos">{bytes(state.storage.eventsBytes)}</Row>
+        {state.supabaseBytes !== undefined ? (
+          <Row label="Espaço usado na Supabase">{state.supabaseBytes === null ? "Indisponível" : `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`}</Row>
+        ) : null}
         {c.lastError ? <Row label="Último erro"><span className="text-critical">{c.lastError}</span></Row> : null}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
