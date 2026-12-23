@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { demoOverview } from "../src/lib/byd/mock.ts";
 import { SHOWN, visibleEvent, visibleOverview, visibleVehicles } from "../src/lib/byd/visible.ts";
 import { bydMinutesLeft, chargeLimit, chargeStatus } from "../src/lib/format.ts";
+import { sampleOverview } from "./sample-car.mjs";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const pages = ["components/dashboard.tsx", "components/hero.tsx", "components/charge-eta.tsx", "components/nav.tsx", "lib/format.ts"].map(read).join("\n");
 const full = () => {
-  const d = demoOverview("VIN");
+  const d = sampleOverview("VIN");
   Object.assign(d.realtime, { secretField: "BRUTO" });
   Object.assign(d.charging, { secretField: "BRUTO", smart: { evSocLimit: 80, other: "BRUTO" } });
   Object.assign(d.gps, { secretField: "BRUTO" });
@@ -54,7 +54,7 @@ test("every field the cards read is sent to everybody", () => {
     }
   }
   assert.ok(found > 60, `only ${found} fields found`);
-  // Fields named in lists (doors, tyres, seats), found through the demo data.
-  const demo = demoOverview("VIN").realtime;
-  for (const key of Object.keys(demo)) if (pages.includes(`"${key}"`)) assert.ok(SHOWN.realtime.includes(key), key);
+  // Fields named in lists (doors, tyres, seats), found through the sample car.
+  const sample = sampleOverview("VIN").realtime;
+  for (const key of Object.keys(sample)) if (pages.includes(`"${key}"`)) assert.ok(SHOWN.realtime.includes(key), key);
 });

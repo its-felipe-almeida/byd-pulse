@@ -1,36 +1,26 @@
-import type { Json, VehicleOverview } from "./types";
-
-/**
- * Demo data shown when BYD_USERNAME / BYD_PASSWORD are not set (or BYD_DEMO=1).
- * Field names mirror the raw BYD payloads so the UI code path is the same.
- */
-const DEMO_VIN = "LGXCE4CB0P0000000";
-
-export function demoVehicles(): Json[] {
-  return [
-    {
-      vin: DEMO_VIN,
-      modelName: "DOLPHIN",
-      outModelType: "BYD DOLPHIN",
-      brandName: "BYD",
-      autoAlias: "Meu Dolphin (demo)",
-      autoPlate: "AA-12-BC",
-      energyType: "0",
-      totalMileage: 18342,
-      picMainUrl: "",
-      tboxVersion: "3",
-      defaultCar: true,
-    },
-  ];
+/** A made-up car for the tests, with the field names of BYD's own answers. */
+function sampleVehicle() {
+  return {
+    vin: "LGXCE4CB0P0000000",
+    modelName: "DOLPHIN",
+    outModelType: "BYD DOLPHIN",
+    brandName: "BYD",
+    autoAlias: "Meu Dolphin",
+    autoPlate: "AA-12-BC",
+    energyType: "0",
+    totalMileage: 18342,
+    picMainUrl: "",
+    tboxVersion: "3",
+    defaultCar: true,
+  };
 }
 
-export function demoOverview(vin: string): VehicleOverview {
+export function sampleOverview(vin) {
   const now = Date.now();
   const nowSec = Math.floor(now / 1000);
   return {
-    demo: true,
     vin,
-    vehicle: demoVehicles()[0],
+    vehicle: sampleVehicle(),
     realtime: {
       onlineState: 1,
       connectState: 1,
@@ -158,5 +148,3 @@ export function demoOverview(vin: string): VehicleOverview {
     fetchedAt: now,
   };
 }
-
-export { DEMO_VIN };

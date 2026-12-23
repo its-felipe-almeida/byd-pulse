@@ -1,6 +1,6 @@
 import "server-only";
 import { md5Hex } from "./crypto";
-import { flag, setting as savedSetting } from "@/lib/settings/store";
+import { setting as savedSetting } from "@/lib/settings/store";
 import { getUser, type UserId } from "@/lib/users/registry";
 
 /** Regional API clusters of the BYD overseas app. */
@@ -58,9 +58,9 @@ export interface BydConfig {
   device: DeviceProfile;
 }
 
-export function isDemoMode(uid: UserId): boolean {
-  if (flag(uid, "BYD_DEMO")) return true;
-  return !savedSetting(uid, "BYD_USERNAME")?.trim() || !savedSetting(uid, "BYD_PASSWORD")?.trim();
+/** Whether there is a BYD account to sign in with (somebody can have asked to forget theirs). */
+export function hasAccount(uid: UserId): boolean {
+  return !!savedSetting(uid, "BYD_USERNAME")?.trim() && !!savedSetting(uid, "BYD_PASSWORD")?.trim();
 }
 
 /** The BYD cloud is only ever contacted over HTTPS (plain HTTP: a test server on this computer). */

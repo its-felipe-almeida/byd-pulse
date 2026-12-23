@@ -2,7 +2,6 @@ export type Json = Record<string, unknown>;
 
 /** Everything the dashboard shows for one car. Raw BYD payloads are kept as-is. */
 export interface VehicleOverview {
-  demo: boolean;
   vin: string;
   vehicle: Json;
   realtime: Json | null;

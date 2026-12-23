@@ -1,7 +1,7 @@
 import type { Json } from "@/lib/byd/types";
 
 /** Where an event came from. */
-export type LiveSource = "mqtt" | "poll" | "refresh" | "system" | "demo";
+export type LiveSource = "mqtt" | "poll" | "refresh" | "system";
 
 export interface FieldChange {
   section: "realtime" | "charging";

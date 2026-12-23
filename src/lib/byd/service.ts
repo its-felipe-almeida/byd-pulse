@@ -2,11 +2,10 @@ import "server-only";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { CLOUD } from "@/lib/cloud/queue";
 import { BydApiError, BydClient } from "./client";
-import { isDemoMode, loadConfig } from "./config";
+import { loadConfig } from "./config";
 import { currentUser } from "@/lib/auth/session";
 import { removePrivate, writePrivate } from "@/lib/security/files";
 import { numSetting } from "@/lib/settings/store";
-import { demoOverview, demoVehicles } from "./mock";
 import { appendSnapshot, historyFile, lastSnapshot, readingsBetween, snapshotFrom } from "@/lib/history/store";
 import { record } from "@/lib/live/bus";
 import { isAdmin, prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
@@ -111,7 +110,6 @@ export function savedVehicles(uid: UserId): Json[] | null {
 export async function ownsVehicle(uid: UserId, vin: string): Promise<boolean> {
   if (!/^[A-Za-z0-9-]{1,40}$/.test(vin)) return false;
   const has = (list: Json[] | null | undefined) => !!list?.some((v) => v.vin === vin);
-  if (isDemoMode(uid)) return has(demoVehicles());
   if (has(account(uid).vehicles?.data) || has(savedVehicles(uid))) return true;
   return has((await listVehiclesOrSaved(uid).catch(() => null))?.vehicles);
 }
@@ -145,18 +143,17 @@ export function forgetAccountData(uid: UserId): void {
   removePrivate(userFile(uid, "byd-session"));
 }
 
-export async function listVehicles(uid: UserId, force = false): Promise<{ demo: boolean; vehicles: Json[] }> {
-  if (isDemoMode(uid)) return { demo: true, vehicles: demoVehicles() };
+export async function listVehicles(uid: UserId, force = false): Promise<{ vehicles: Json[] }> {
   const known = account(uid).vehicles;
-  if (!force && known && Date.now() - known.at < 3600_000) return { demo: false, vehicles: known.data };
+  if (!force && known && Date.now() - known.at < 3600_000) return { vehicles: known.data };
   if (CLOUD && !force && !known) {
     // A new server starts without the list; the saved one is at most a day old.
     const saved = savedVehicles(uid);
-    if (saved && Date.now() - statSync(/*turbopackIgnore: true*/ vehiclesFile(uid)).mtimeMs < 24 * 3600_000) return { demo: false, vehicles: saved };
+    if (saved && Date.now() - statSync(/*turbopackIgnore: true*/ vehiclesFile(uid)).mtimeMs < 24 * 3600_000) return { vehicles: saved };
   }
   const vehicles = await getClient(uid).getVehicles();
   keepVehicles(uid, vehicles);
-  return { demo: false, vehicles };
+  return { vehicles };
 }
 
 export function keepVehicles(uid: UserId, vehicles: Json[]): void {
@@ -171,25 +168,25 @@ export function keepVehicles(uid: UserId, vehicles: Json[]): void {
  * Like listVehicles, but when BYD cannot be reached it answers with the last
  * known list (offline: true) so pages that read local data still open.
  */
-export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{ demo: boolean; vehicles: Json[]; offline?: boolean; warning?: string }> {
+export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{ vehicles: Json[]; offline?: boolean; warning?: string }> {
   // Without a BYD session, a list request (Histórico, its 60 s refresh, the
   // page opening) never logs in by itself: the saved list is enough. Only
   // reading the car (refresh=1 / Atualizar) or the login page logs in.
   // In the cloud only the reader of the car talks to BYD (cloud/car.ts), so the saved list is always the answer.
-  if (CLOUD && !force && !isDemoMode(uid)) {
+  if (CLOUD && !force) {
     const saved = savedVehicles(uid);
-    if (saved) return { demo: false, vehicles: saved };
+    if (saved) return { vehicles: saved };
   }
   if (!force && !account(uid).vehicles && !getClient(uid).hasSession()) {
     const saved = savedVehicles(uid);
-    if (saved) return { demo: false, vehicles: saved, offline: true, warning: "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada." };
+    if (saved) return { vehicles: saved, offline: true, warning: "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada." };
   }
   try {
     return await listVehicles(uid, force);
   } catch (err) {
     const saved = savedVehicles(uid);
     if (!saved) throw err;
-    return { demo: false, vehicles: saved, offline: true, warning: errorMessage(err) };
+    return { vehicles: saved, offline: true, warning: errorMessage(err) };
   }
 }
 
@@ -234,12 +231,11 @@ async function fetchOverview(uid: UserId, vin: string): Promise<VehicleOverview>
   ]);
   const snap = snapshotFrom(realtime, "manual", { charging, gps });
   if (snap) appendSnapshot(uid, vin, snap);
-  return { demo: false, vin, vehicle, realtime, gps, energy, charging, maintenance, notifications, errors, fetchedAt: Date.now() };
+  return { vin, vehicle, realtime, gps, energy, charging, maintenance, notifications, errors, fetchedAt: Date.now() };
 }
 
 /** The last overview this server holds, without contacting BYD (null when there is none). */
 export function peekOverview(uid: UserId, vin: string): (VehicleOverview & { cached: boolean }) | null {
-  if (isDemoMode(uid)) return { ...demoOverview(vin), cached: true };
   const hit = cached(uid, vin);
   if (hit) return { ...hit.data, cached: true, readAt: hit.at };
   return savedOverview(uid, vin);
@@ -260,7 +256,6 @@ function savedOverview(uid: UserId, vin: string): (VehicleOverview & { cached: b
     readAt = statSync(/*turbopackIgnore: true*/ historyFile(uid, vin)).mtimeMs;
   } catch {}
   return {
-    demo: false,
     vin,
     vehicle,
     realtime: withRaw.raw.realtime ?? null,
@@ -292,7 +287,6 @@ export function mergeLive(uid: UserId, vin: string, patch: { realtime?: Json; ch
 }
 
 export async function getOverview(uid: UserId, vin: string, force = false): Promise<VehicleOverview & { cached: boolean }> {
-  if (isDemoMode(uid)) return { ...demoOverview(vin), cached: false };
   const hit = cached(uid, vin);
   if (!force && hit && Date.now() - hit.at < cacheTtlMs(uid)) return { ...hit.data, cached: true };
   const { inflight } = account(uid);

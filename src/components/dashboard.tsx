@@ -55,7 +55,7 @@ import type { LiveEvent } from "@/lib/live/types";
 import { TRAVEL_NOTE } from "@/lib/settings/schema";
 import type { HistoryReport, NextReading } from "@/lib/history/types";
 
-type VehiclesResponse = { demo: boolean; vehicles: Json[]; error?: string; loginPausedUntil?: number | null; travelMode?: boolean };
+type VehiclesResponse = { vehicles: Json[]; error?: string; loginPausedUntil?: number | null; travelMode?: boolean };
 
 /** The longest wait for something the server already has. */
 const ANSWER_MS = 30_000;
@@ -89,7 +89,6 @@ const LOOK_AFTER_MS = [20_000, 40_000, 70_000, 110_000, 185_000];
 
 export function Dashboard() {
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
-  const [demo, setDemo] = useState(false);
   const [vin, setVin] = useState<string | null>(null);
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -111,7 +110,6 @@ export function Dashboard() {
       .then((res) => {
         if (res.error) throw new Error(res.error);
         setVehicles(res.vehicles);
-        setDemo(res.demo);
         setPausedUntil(res.loginPausedUntil ?? null);
         setTravelling(res.travelMode ?? false);
         const preferred = res.vehicles.find((v) => v.defaultCar) ?? res.vehicles[0];
@@ -265,7 +263,7 @@ export function Dashboard() {
    * view, the page looks at the server's copy a few times and stops as soon as the next time is known, or for good
    * after the last look. Coming back to the page looks once. The car is never asked.
    */
-  const nextAt = report && !report.demo ? report.collector.next.at : null;
+  const nextAt = report ? report.collector.next.at : null;
   useEffect(() => {
     if (nextAt === null) return;
     let looked = false;
@@ -313,9 +311,7 @@ export function Dashboard() {
       <AppHeader
         current="live"
         hello={
-          demo ? (
-            "BYD Pulse · demonstração"
-          ) : plate ? (
+          plate ? (
             <>
               BYD Pulse · <span className="private-text inline-block">{plate}</span>
             </>
@@ -357,7 +353,7 @@ export function Dashboard() {
           loading={loading}
           reading={data ? readingTime(data) : null}
           report={report}
-          next={report && !report.demo ? nextReading(report.collector.next, now) : null}
+          next={report ? nextReading(report.collector.next, now) : null}
           onCheck={() => {
             void peek();
             setReportKey((k) => k + 1);

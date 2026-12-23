@@ -112,7 +112,6 @@ export function History() {
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Histórico</h1>
             <p className="mt-1.5 text-sm text-ink-2">Cargas, viagens e consumo registados por este painel</p>
           </div>
-          {report?.demo ? <Pill tone="warning">Modo demonstração</Pill> : null}
         </div>
 
         {offline && !error ? (
@@ -155,13 +154,6 @@ export function History() {
 }
 
 function CollectorBanner({ r }: { r: HistoryReport }) {
-  if (r.demo) {
-    return (
-      <Notice tone="warning">
-        Dados simulados de 30 dias. Com a sua conta configurada, o histórico real começa a ser gravado assim que o servidor do painel arranca.
-      </Notice>
-    );
-  }
   const c = r.collector;
   const travelling = c.next.state === "travel";
   const mqtt = c.mqtt === "connected" ? "ligadas" : c.mqtt === "connecting" ? "a ligar…" : c.mqtt === "error" ? "indisponíveis" : "desligadas";
@@ -791,7 +783,7 @@ function TripTable({
   );
 }
 
-const SRC_LABEL: Record<string, string> = { poll: "Consulta", mqtt: "Aviso BYD", manual: "Atualizar", demo: "Demo" };
+const SRC_LABEL: Record<string, string> = { poll: "Consulta", mqtt: "Aviso BYD", manual: "Atualizar" };
 
 /** The readings behind one trip, each with BYD's raw reply. Loaded when opened. */
 function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {

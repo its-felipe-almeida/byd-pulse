@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { IconBattery, IconCar, IconLock, IconRefresh, IconShield } from "./icons";
+import { IconBattery, IconCar, IconLock, IconRefresh } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { Card, Notice, Row, SkeletonCard } from "./ui";
 
@@ -19,7 +19,6 @@ const ICON: Record<string, ReactNode> = {
   travel: <IconCar size={16} />,
   updates: <IconRefresh size={16} />,
   battery: <IconBattery size={16} />,
-  security: <IconShield size={16} />,
 };
 
 const INPUT =

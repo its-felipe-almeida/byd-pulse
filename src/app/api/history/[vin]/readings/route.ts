@@ -1,8 +1,6 @@
 import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
-import { isDemoMode } from "@/lib/byd/config";
 import { vehicleParam } from "@/lib/byd/service";
-import { demoSnapshots } from "@/lib/history/demo";
 import { historyFile, readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
 import { allEvents, eventsFile } from "@/lib/live/bus";
@@ -27,13 +25,8 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {
     return Response.json({ error: "Intervalo inválido" }, { status: 400 });
   }
-  const all: Snapshot[] = isDemoMode(uid)
-    ? demoSnapshots(60)
-        .filter((s) => s.t >= from - LOOKBACK_MS && s.t <= to)
-        .map((s) => ({ ...s, raw: demoRaw(s) }))
-    : readingsBetween(uid, vin, from - LOOKBACK_MS, to);
-  const demo = isDemoMode(uid);
-  const events = demo ? [] : allEvents(uid, vin);
+  const all = readingsBetween(uid, vin, from - LOOKBACK_MS, to);
+  const events = allEvents(uid, vin);
   // GPS replies that came only by MQTT (kept in the event log) give readings their position back.
   const fixes = events
     .filter((e) => e.event === "remoteControl")
@@ -48,14 +41,14 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   while (k > 0 && before[k].lat == null && before[k - 1].odoKm === startOdo) k--;
   // After it: the first parked reading with a position at the arrival odometer (the destination).
   const last = inside[inside.length - 1];
-  const after = demo || !last ? [] : attachFixes(readingsBetween(uid, vin, to + 1, to + 6 * 3600_000), fixes);
+  const after = last ? attachFixes(readingsBetween(uid, vin, to + 1, to + 6 * 3600_000), fixes) : [];
   const arrival = after.find((s) => s.odoKm === last?.odoKm && s.lat != null && (s.speed ?? 0) === 0);
   const tail = arrival && !(last.lat != null && (last.speed ?? 0) === 0) ? after.slice(0, after.indexOf(arrival) + 1) : [];
   const readings = [...before.slice(Math.max(0, k)), ...inside, ...tail];
 
   const missing = readings.filter((s) => !s.raw);
   let fromLog = 0;
-  if (missing.length && !demo) {
+  if (missing.length) {
     const withRaw = events.filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
     for (const s of missing) {
       let best: { d: number; raw: unknown } | null = null;
@@ -71,19 +64,3 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   }
   return Response.json({ readings, fromLog }, { headers: { "Cache-Control": "no-store" } });
 });
-
-/** Demo readings: a reply shaped like BYD's, built from the simulated values. */
-function demoRaw(s: Snapshot): Snapshot["raw"] {
-  return {
-    realtime: {
-      time: Math.round(s.t / 1000),
-      elecPercent: s.soc,
-      enduranceMileage: s.rangeKm,
-      totalMileage: s.odoKm,
-      speed: s.speed,
-      chargingState: s.charging ? 1 : 0,
-      onlineState: 1,
-    },
-    ...(s.lat != null && s.lon != null ? { gps: { latitude: s.lat, longitude: s.lon, gpsTimeStamp: Math.round(s.t / 1000) } } : {}),
-  };
-}

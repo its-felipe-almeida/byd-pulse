@@ -159,7 +159,6 @@ export const EVENT_TITLE: Record<string, string> = {
   "mqtt-error": "Erro na ligação em tempo real",
   "poll-error": "Falha na consulta",
   encrypted: "Mensagem cifrada",
-  demo: "Demonstração",
 };
 
 /** True when a remoteControl push is only BYD's reply to our location request, not a command. */
@@ -177,14 +176,14 @@ export function eventTitle(ev: LiveEvent): string {
   return EVENT_TITLE[ev.event] ?? ev.event;
 }
 
-export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", poll: "Consulta automática", refresh: "Leitura pedida", system: "Sistema", demo: "Demo" };
+export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", poll: "Consulta automática", refresh: "Leitura pedida", system: "Sistema" };
 
 /**
  * Who an event came from. Only the dashboard's own requests (background poll, page open, Atualizar) make the BYD
  * cloud contact the car; BYD pushes are replies to them and system events never leave this computer.
  * A cached answer is never logged as a request (getOverview records only real fetches).
  */
-export type Origin = "request" | "byd" | "panel" | "demo";
+export type Origin = "request" | "byd" | "panel";
 export const ORIGIN: Record<Origin, { label: string; hint: string; cls: string }> = {
   request: {
     label: "Pedido ao carro",
@@ -201,13 +200,11 @@ export const ORIGIN: Record<Origin, { label: string; hint: string; cls: string }
     hint: "Registo interno do painel (histórico, definições, ligação). Não contacta a BYD.",
     cls: "bg-surface-2 text-ink-2 ring-1 ring-inset ring-line",
   },
-  demo: { label: "Demo", hint: "Evento simulado do modo demonstração.", cls: "bg-surface-2 text-ink-2 ring-1 ring-inset ring-line" },
 };
 
 export function originOf(ev: LiveEvent): Origin {
   if (ev.source === "poll" || ev.source === "refresh") return "request";
   if (ev.source === "mqtt") return "byd";
-  if (ev.source === "demo") return ev.event === "vehicleInfo" || ev.event === "vehicleStatusPush" ? "byd" : "demo";
   return "panel";
 }
 
@@ -310,7 +307,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
     };
   }, [onClose]);
   const list = useMemo(() => {
-    const f = events.filter((e) => (filter === "changes" ? e.changes.length > 0 : filter === "byd" ? e.source === "mqtt" || e.source === "demo" : true));
+    const f = events.filter((e) => (filter === "changes" ? e.changes.length > 0 : filter === "byd" ? e.source === "mqtt" : true));
     return [...f].reverse().slice(0, 100).map((ev, i, arr) => {
       const day = dayLabel(ev.at);
       return { ev, header: i === 0 || dayLabel(arr[i - 1].at) !== day ? day : null };

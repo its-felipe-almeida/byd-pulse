@@ -1,6 +1,5 @@
 import "server-only";
 import { loginBlockedUntil } from "@/lib/byd/client";
-import { isDemoMode } from "@/lib/byd/config";
 import { errorMessage, getClient, getOverview, savedVehicles } from "@/lib/byd/service";
 import type { VehicleOverview } from "@/lib/byd/types";
 import { ACTIVE_POLL_MS, collectionPaused, parkFixes, pollMinutes, pollOnce, shouldCollect, withPushes } from "@/lib/history/collector";
@@ -18,7 +17,6 @@ const latest = (uid: UserId) => Promise.all((savedVehicles(uid) ?? []).map((v) =
 
 /** Atualizar, in the cloud: the person's turn, MQTT open only meanwhile, everything saved before the next one. */
 export async function readCar(uid: UserId, vin: string, force: boolean): Promise<VehicleOverview & { cached: boolean }> {
-  if (isDemoMode(uid)) return getOverview(uid, vin, force);
   const asked = Date.now();
   const turn = await alone(uid, 45_000, async () => {
     // Another tab or phone may have just read it while this one waited.

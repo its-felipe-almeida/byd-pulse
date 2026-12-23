@@ -1,6 +1,5 @@
 import { alone, stored } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
-import { isDemoMode } from "@/lib/byd/config";
 import { currentUser } from "@/lib/auth/session";
 import { clearCache, errorMessage, listVehicles, resetByd, signedOut } from "@/lib/byd/service";
 import { applySettings } from "@/lib/settings/apply";
@@ -12,7 +11,7 @@ import { readJson } from "@/lib/security/request";
 import { MEMBER_MIN_POLL, type User } from "@/lib/users/registry";
 
 function state(user: User) {
-  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), demo: isDemoMode(user.id), collector: collectorStatus(user.id) };
+  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), collector: collectorStatus(user.id) };
 }
 
 export const maxDuration = 120;
@@ -81,7 +80,6 @@ export const POST = stored(async (req: Request) => {
     return Response.json({ ...state(user), cleared: n });
   }
   if (body?.action === "test-login") {
-    if (isDemoMode(user.id)) return Response.json({ ok: true, demo: true, vehicles: 0 });
     try {
       const turn = await alone(user.id, 45_000, async () => {
         resetByd(user.id);

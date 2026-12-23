@@ -1,7 +1,6 @@
 import { readCar } from "@/lib/cloud/car";
 import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
-import { isDemoMode } from "@/lib/byd/config";
 import { TRAVEL_NOTE } from "@/lib/settings/schema";
 import { CLOUD } from "@/lib/cloud/queue";
 import { historyFile } from "@/lib/history/store";
@@ -17,7 +16,7 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/v
   if ("denied" in car) return car.denied;
   const force = request.nextUrl.searchParams.get("refresh") === "1";
   // Modo Viagem: only Atualizar (manual=1) contacts the car. Any other request gets what the server has, like peek=1.
-  const refused = travelMode(car.uid) && !isDemoMode(car.uid) && !(force && request.nextUrl.searchParams.get("manual") === "1");
+  const refused = travelMode(car.uid) && !(force && request.nextUrl.searchParams.get("manual") === "1");
   // peek=1: only what the server already holds (cache + live pushes). Never contacts BYD, never wakes the car.
   const peek = request.nextUrl.searchParams.get("peek") === "1";
   if (peek || refused) {

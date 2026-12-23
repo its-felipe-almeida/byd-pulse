@@ -5,7 +5,7 @@ export interface Snapshot {
   /** When the car took the reading (ms). */
   t: number;
   /** Where it came from: periodic poll, MQTT push, or a manual refresh. */
-  src: "poll" | "mqtt" | "manual" | "demo";
+  src: "poll" | "mqtt" | "manual";
   soc: number | null;
   rangeKm: number | null;
   odoKm: number | null;
@@ -101,7 +101,6 @@ export interface NextReading {
 
 export interface HistoryReport {
   vin: string;
-  demo: boolean;
   capacityKwh: number;
   capacitySource: "env" | "model" | "default";
   pricePerKwh: number | null;

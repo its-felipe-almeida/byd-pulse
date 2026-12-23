@@ -71,7 +71,7 @@ function SummaryCard({ state }: { state: PeopleState }) {
 }
 
 /** Actions on the administrator's own account. They answer { ok: false, error } when BYD refuses. */
-async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: boolean; error?: string; demo?: boolean; vehicles?: number }> {
+async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: boolean; error?: string; vehicles?: number }> {
   const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
   const j = await r.json().catch(() => ({ error: `Erro ${r.status}` }));
   if (!r.ok && !("ok" in j)) throw new Error(j.error ?? `Erro ${r.status}`);
@@ -128,7 +128,6 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
             void run("test", async () => {
               const j = await act("test-login");
               if (!j.ok) return { tone: "critical", text: `A BYD recusou o login: ${j.error}` };
-              if (j.demo) return { tone: "good", text: "Modo de demonstração: não há login para testar." };
               return { tone: "good", text: `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na tua conta.` };
             })
           }

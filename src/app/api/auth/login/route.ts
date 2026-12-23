@@ -2,7 +2,7 @@ import { alone, stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
 import { SETTINGS } from "@/lib/settings/schema";
 import { applyLogin } from "@/lib/settings/apply";
-import { flag, setting } from "@/lib/settings/store";
+import { setting } from "@/lib/settings/store";
 import { findUser, normalizeEmail, seatFor } from "@/lib/users/registry";
 import { SESSION_COOKIE, createSession, sameSecret, sessionCookie } from "@/lib/auth/session";
 import { startAttempt, startBydAttempt } from "@/lib/auth/limiter";
@@ -58,7 +58,6 @@ export const POST = stored(async (req: Request) => {
 
   const user = findUser(username) ?? null;
   if (!user && !seatFor(username)) return Response.json({ error: REFUSED }, { status: 400 });
-  if (user && flag(user.id, "BYD_DEMO") && !process.env.BYD_DEMO) changes.BYD_DEMO = null;
   const saved = user ? (setting(user.id, "BYD_PASSWORD") ?? "").trim() : "";
   const known = saved !== "" && sameSecret(password, saved);
   if (known) changes.BYD_USERNAME = setting(user!.id, "BYD_USERNAME") ?? username; // same account, however it was typed

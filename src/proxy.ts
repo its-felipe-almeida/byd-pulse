@@ -17,7 +17,7 @@ function basicPassword(header: string): string | null {
 /**
  * Every page and API needs a signed-in session (see /login), because the
  * dashboard shows the car's location and can change its settings. No
- * exceptions, demo mode included. Which person it is, and what they may see, is
+ * exceptions. Which person it is, and what they may see, is
  * decided again in each API route. DASHBOARD_PASSWORD in .env.local still adds
  * HTTP Basic auth in front, as before. Requests that another site makes
  * through the browser are refused here, for every route.

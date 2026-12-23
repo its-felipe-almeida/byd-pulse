@@ -180,7 +180,7 @@ export function record(uid: UserId, input: {
   };
   state.events.push(ev);
   if (state.events.length > MAX) state.events.splice(0, state.events.length - MAX);
-  if (ev.source !== "demo") persist(uid, ev);
+  persist(uid, ev);
   state.emitter.emit("event", ev);
   return ev;
 }
@@ -212,7 +212,7 @@ export function allEvents(uid: UserId, vin: string): LiveEvent[] {
   } catch {
     // fall back to memory
   }
-  // Events kept only in memory (demo, or a write that failed).
+  // Events kept only in memory (a write that failed).
   for (const e of state.events) if ((!e.vin || e.vin === vin) && !seen.has(e.id)) out.push({ ...e, patch: undefined });
   return fillPairs(out.sort((a, b) => a.at - b.at || a.id - b.id));
 }

@@ -11,7 +11,7 @@ export interface SettingDef {
   helpOff?: string;
   kind: SettingKind;
   /** "account" settings are set on the login page, not on Definições. */
-  section: "account" | "travel" | "updates" | "battery" | "security";
+  section: "account" | "travel" | "updates" | "battery";
   /** Value used when neither the page nor .env.local sets one. */
   fallback: string;
   options?: { value: string; label: string }[];
@@ -74,16 +74,12 @@ export const SETTINGS: SettingDef[] = [
     key: "BYD_CURRENCY", section: "battery", kind: "select", label: "Moeda", fallback: "EUR",
     options: [{ value: "EUR", label: "Euro (€)" }, { value: "BRL", label: "Real (R$)" }, { value: "USD", label: "Dólar (US$)" }, { value: "GBP", label: "Libra (£)" }],
   },
-
-  // Segurança
-  { key: "BYD_DEMO", section: "security", kind: "toggle", label: "Modo de demonstração", helpOn: "Ligado: mostra dados fictícios em vez do teu carro.", helpOff: "Desligado: mostra os dados do teu carro.", fallback: "0", relogin: true, restart: true },
 ];
 
 export const SECTIONS: { id: SettingDef["section"]; title: string; description: string }[] = [
   { id: "travel", title: "Modo Viagem", description: "Para poupar a bateria de 12 V quando o carro vai ficar parado muito tempo. Enquanto está ligado, as viagens e as cargas ficam sem detalhe ou não aparecem no Histórico, e não são recuperadas depois. Ao desligar, as leituras automáticas recomeçam sozinhas." },
   { id: "updates", title: "Atualizações e cache", description: "Com a página aberta, o painel lê o carro ao abrir e quando carregas em Atualizar. Aqui defines o que corre em segundo plano." },
   { id: "battery", title: "Bateria e custos", description: "Usados no Histórico para calcular energia e custos." },
-  { id: "security", title: "Modo", description: "Dados de demonstração." },
 ];
 
 /** Said instead of a reading when Modo Viagem is on and there is nothing saved to show. */

@@ -77,7 +77,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 | [Como tudo comunica](docs/comunicacoes.md) | Quem fala com quem, quando e com que autenticação: browser, Vercel, cron-job.org, Supabase e BYD |
 | [Supabase: tabelas e dados](docs/supabase.md) | As tabelas, o que é gravado, o que não é e durante quanto tempo |
 | [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
-| [Configuração](docs/configuracao.md) | Todas as definições, variáveis de ambiente e modo de demonstração |
+| [Configuração](docs/configuracao.md) | Todas as definições e variáveis de ambiente |
 | [Operação](docs/operacao.md) | Manter o painel a funcionar, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
 | [Publicar na Vercel](docs/vercel.md) | Passo a passo para publicar, limites dos planos grátis, cópias de segurança e voltar ao Mac |
 | [HTTPS e telemóvel](docs/https.md) | Ligação cifrada na rede local e certificado do telemóvel |

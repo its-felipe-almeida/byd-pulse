@@ -57,7 +57,7 @@ Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywher
 
 ### `GET /api/vehicles`
 
-Devolve `{"demo": false, "vehicles": […]}`. Com `?refresh=1` ignora a cópia em memória.
+Devolve `{"vehicles": […]}`. Com `?refresh=1` ignora a cópia em memória.
 
 `loginPausedUntil` indica até quando os logins estão em pausa, em milissegundos, ou `null`. `travelMode` diz se o Modo Viagem está ligado.
 
@@ -182,7 +182,7 @@ Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`
 
 ### `GET /api/settings`
 
-Devolve `cloud`, `role`, `settings`, `demo` e `collector`. A palavra-passe nunca é devolvida, só `isSet`.
+Devolve `cloud`, `role`, `settings` e `collector`. A palavra-passe nunca é devolvida, só `isSet`.
 
 ### `PUT /api/settings`
 
@@ -190,7 +190,7 @@ Devolve `cloud`, `role`, `settings`, `demo` e `collector`. A palavra-passe nunca
 { "changes": { "BYD_PRICE_KWH": "0.18", "BYD_BATTERY_KWH": null } }
 ```
 
-Os valores são texto e `null` repõe o padrão. Tudo é validado antes de gravar. A conta não se muda aqui, só no login. Desligar a demonstração confirma a conta com a BYD e é desfeito se ela recusar.
+Os valores são texto e `null` repõe o padrão. Tudo é validado antes de gravar. A conta não se muda aqui, só no login.
 
 ### `POST /api/settings`
 

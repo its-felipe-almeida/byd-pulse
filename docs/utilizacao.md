@@ -117,7 +117,6 @@ Cada evento tem uma etiqueta de origem, que também serve de filtro:
 | **Pedido ao carro** | O painel pediu dados à nuvem da BYD: *Consulta automática* (recolha em segundo plano) ou *Leitura pedida* (abrir Agora, login ou Atualizar). Uma resposta da cache do servidor nunca aparece aqui | Sim. Pode acordar o carro e gastar um pouco da bateria de 12 V |
 | **Da BYD** | Enviado pela nuvem da BYD por MQTT, normalmente em resposta a um pedido acima | Não é um pedido novo |
 | **Do painel** | Ligações, erros, definições e gravações no histórico | Não |
-| **Demo** | Evento simulado | Não |
 
 Uma só leitura gera vários eventos (o pedido, as respostas da BYD e a gravação no histórico); só o pedido conta como contacto com o carro.
 A BYD envia algumas horas em dois campos, horas e minutos (tempo até à carga completa, início da carga agendada). Os eventos mostram-nas num só valor, por exemplo **8 h 47 min → 8 h 51 min**, mesmo quando só uma das partes mudou. Um **?** indica que a outra parte não ficou registada.

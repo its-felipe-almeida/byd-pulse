@@ -4,7 +4,7 @@ import { aesDecryptUtf8 } from "@/lib/byd/crypto";
 import { getClient, listVehicles, errorMessage, mergeLive } from "@/lib/byd/service";
 import { autoLoginAllowed, loginBlockedUntil, type BydClient } from "@/lib/byd/client";
 import { record } from "@/lib/live/bus";
-import { isDemoMode } from "@/lib/byd/config";
+import { hasAccount } from "@/lib/byd/config";
 import { flag, numSetting, travelMode } from "@/lib/settings/store";
 import type { Json } from "@/lib/byd/types";
 import { CLOUD } from "@/lib/cloud/queue";
@@ -113,7 +113,7 @@ export function restartCollector(uid: UserId): void {
 
 const alive = (state: CollectorState) => state.running && slot(state.uid).current === state;
 
-export const shouldCollect = (uid: UserId) => flag(uid, "BYD_COLLECTOR") && !isDemoMode(uid);
+export const shouldCollect = (uid: UserId) => flag(uid, "BYD_COLLECTOR") && hasAccount(uid);
 
 /** One after the other, so several people do not all reach BYD in the same second after a restart. */
 const STAGGER_MS = 20_000;

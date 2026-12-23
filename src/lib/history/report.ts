@@ -1,5 +1,4 @@
 import "server-only";
-import { isDemoMode } from "@/lib/byd/config";
 import { numSetting, setting } from "@/lib/settings/store";
 import { listVehiclesOrSaved } from "@/lib/byd/service";
 import {
@@ -18,7 +17,6 @@ import { allEvents } from "@/lib/live/bus";
 import { matchChargePrices, readPrices, tripKey } from "./trip-prices";
 import { addDays, aggregateBy, dayKey, dayRange, inPeriod, parsePeriod, weekStart } from "./period";
 import { collectorStatus } from "./collector";
-import { demoSnapshots } from "./demo";
 import { hiddenBy } from "./gaps";
 import { readSnapshots } from "./store";
 import { travelIntervals } from "./travel";
@@ -26,7 +24,6 @@ import type { UserId } from "@/lib/users/registry";
 import type { HistoryReport } from "./types";
 
 export async function buildReport(uid: UserId, vin: string, periodId?: string | null): Promise<HistoryReport> {
-  const demo = isDemoMode(uid);
   // Stored history stays visible when the BYD cloud is unreachable.
   const vehicles = await listVehiclesOrSaved(uid).then((r) => r.vehicles).catch(() => []);
   const v = vehicles.find((x) => x.vin === vin) ?? {};
@@ -35,17 +32,17 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
   const capacityKwh = envCap > 0 ? envCap : (modelCap ?? 60);
   const capacitySource = envCap > 0 ? "env" : modelCap ? "model" : "default";
   const priceRaw = numSetting(uid, "BYD_PRICE_KWH", 0);
-  const price = priceRaw > 0 ? priceRaw : demo ? 0.18 : null;
+  const price = priceRaw > 0 ? priceRaw : null;
   const timeZone = setting(uid, "BYD_TIME_ZONE") || "Europe/Lisbon";
 
   // GPS replies BYD sent by MQTT are in the event log; readings that missed them get them back here.
-  const events = demo ? [] : allEvents(uid, vin);
+  const events = allEvents(uid, vin);
   const fixes: GpsFix[] = events
     .filter((e) => e.event === "remoteControl")
     .map((e) => fixFromGps(e.raw, e.at))
     .filter((f): f is GpsFix => f !== null);
-  const snaps = normalize(demo ? demoSnapshots(capacityKwh) : attachFixes(readSnapshots(uid, vin), fixes));
-  const hidden = hiddenBy(demo ? [] : travelIntervals(uid), vin);
+  const snaps = normalize(attachFixes(readSnapshots(uid, vin), fixes));
+  const hidden = hiddenBy(travelIntervals(uid), vin);
   // Detection runs on every saved reading (a trip or charge can cross a period's edge); the period only filters the result.
   const detected = detectCharges(snaps, capacityKwh, price, hidden);
   // Same rule as the trips below. A charge's price and a trip's price don't touch each other.
@@ -103,7 +100,6 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
 
   return {
     vin,
-    demo,
     capacityKwh,
     capacitySource,
     pricePerKwh: price,
@@ -124,7 +120,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
       charges: charges.length,
       trips: trips.length,
     },
-    collector: demo ? { running: false, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: 0, next: { state: "off", at: null } } : collectorStatus(uid),
+    collector: collectorStatus(uid),
     socSeries: snaps.flatMap((s, i) => (s.soc !== null && socIn(s.t) ? [{ t: s.t, soc: s.soc, charging: s.charging, ...(i > 0 && hidden(snaps[i - 1], s) ? { afterGap: true } : {}) }] : [])),
     period,
     periods,

@@ -102,7 +102,6 @@ Serve para travar quem tenta adivinhar palavras-passe. Um login certo limpa as t
 | E-mail do proprietário e contactos da oficina, nas revisões | Não | Retirados antes de gravar |
 | Cookies de sessão | Não | Só o resumo dos que foram terminados |
 | Imagens dos mapas e fotografia do carro | Não | O browser vai buscá-las diretamente |
-| Dados do modo de demonstração | Não | São inventados na hora |
 | `CRON_SECRET`, `BYD_SECRET_KEY` e chave da Supabase | Não | São variáveis da Vercel |
 
 ## O que a Supabase consegue ver

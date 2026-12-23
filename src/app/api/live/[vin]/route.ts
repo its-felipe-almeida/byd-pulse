@@ -1,12 +1,10 @@
 import type { NextRequest } from "next/server";
 import { pullDocs, pullLines } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
-import { isDemoMode } from "@/lib/byd/config";
 import { SESSION_COOKIE, sessionUser } from "@/lib/auth/session";
 import { vehicleParam } from "@/lib/byd/service";
 import { visibleEvent } from "@/lib/byd/visible";
 import { eventsFile, recentEvents, subscribe } from "@/lib/live/bus";
-import { startDemoEvents } from "@/lib/live/demo";
 import type { LiveEvent } from "@/lib/live/types";
 
 
@@ -34,7 +32,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
     });
   }
   const session = request.cookies.get(SESSION_COOKIE)?.value;
-  if (isDemoMode(uid)) startDemoEvents(uid, vin);
   const enc = new TextEncoder();
   let cleanup = () => {};
   const stream = new ReadableStream<Uint8Array>({

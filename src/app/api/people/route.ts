@@ -5,7 +5,6 @@ import { db, stored } from "@/lib/cloud/mirror";
 import { schedulerStatus } from "@/lib/cloud/status";
 import { currentUser } from "@/lib/auth/session";
 import { loginBlockedUntil } from "@/lib/byd/client";
-import { isDemoMode } from "@/lib/byd/config";
 import { getClient, savedVehicles, signedOut } from "@/lib/byd/service";
 import { collectorStatus, stopCollector } from "@/lib/history/collector";
 import { readJson } from "@/lib/security/request";
@@ -16,7 +15,6 @@ import { legacyState, removeLegacy } from "@/lib/users/upgrade";
 /** How somebody's background recording is going. Nothing about their car leaves their own account. */
 function status(uid: UserId): "forgotten" | "paused" | "recording" | "stopped" | "travel" {
   if (!setting(uid, "BYD_PASSWORD")) return "forgotten";
-  if (isDemoMode(uid)) return "stopped";
   if (travelMode(uid)) return "travel";
   const c = getClient(uid);
   if (!c.hasSession() && loginBlockedUntil(c.config)) return "paused";

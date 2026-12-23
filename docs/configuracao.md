@@ -87,26 +87,6 @@ Os campos da página de login estão fixos. Para os libertar, altera `DEFAULTS` 
 
 Regiões disponíveis: `eu`, `br`, `mx`, `sg`, `au`, `jp`, `uz`, `no`, `id`, `tr`, `kr`, `in`, `vn`, `sa`, `om` e `kz`. A conta só existe no servidor da região onde foi criada.
 
-## Modo de demonstração
-
-Mostra um carro fictício, com 30 dias de histórico simulado e um evento novo a cada 25 segundos. Nunca contacta a BYD.
-
-**Com sessão iniciada:** liga **Modo de demonstração** em Definições. Ao desligar, o painel confirma a conta com a BYD. No `.env.local`, a variável é `BYD_DEMO` (`1` liga).
-
-**Sem conta BYD, para desenvolver:** cria um `.env.local` com estes valores e entra em `/login` com o e-mail e a palavra-passe fictícios.
-
-```bash
-BYD_DEMO=1
-BYD_USERNAME=demo@exemplo.com
-BYD_PASSWORD=demo
-BYD_REGION=eu
-BYD_COUNTRY_CODE=PT
-BYD_LANGUAGE=pt
-BYD_IDENTIFIER_TYPE=0
-```
-
-São precisas todas as linhas. Se algum valor da conta for diferente do que a página de login envia, o painel tenta confirmar a conta e recusa, porque em demonstração não fala com a BYD. Faz isto numa cópia do projeto sem dados em `data/` (além das tabelas da cifra), porque esses têm prioridade.
-
 ## Variáveis da Vercel
 
 Só para o painel [publicado na Vercel](vercel.md). `npm run nuvem` prepara-as todas no ficheiro `.env.vercel`, que é secreto e está fora do git. Sem alguma delas, o painel responde `503` e diz qual falta. Com `SUPABASE_URL` definida, o painel passa a guardar os dados na Supabase, por isso não a ponhas no `.env.local`.

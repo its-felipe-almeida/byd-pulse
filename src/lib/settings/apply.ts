@@ -1,6 +1,6 @@
 import "server-only";
 import { BydClient } from "@/lib/byd/client";
-import { isDemoMode, loadConfig } from "@/lib/byd/config";
+import { hasAccount, loadConfig } from "@/lib/byd/config";
 import { errorMessage, keepVehicles, listVehicles, resetByd } from "@/lib/byd/service";
 import type { Json } from "@/lib/byd/types";
 import { restartCollector } from "@/lib/history/collector";
@@ -9,7 +9,7 @@ import { record } from "@/lib/live/bus";
 import { addUser, endSessions, getUser, type User, type UserId } from "@/lib/users/registry";
 import { adoptLegacyHistory } from "@/lib/users/upgrade";
 import { SETTINGS } from "./schema";
-import { flag, pageValues, replacePageValues, saveSettings, setting, travelMode } from "./store";
+import { pageValues, replacePageValues, saveSettings, setting, travelMode } from "./store";
 
 type Result = { ok: true; user: User } | { ok: false; error: string };
 
@@ -20,14 +20,9 @@ type Result = { ok: true; user: User } | { ok: false; error: string };
  */
 export async function applyLogin(user: User | null, changes: Record<string, string | null>): Promise<Result> {
   const uid = user?.id ?? null;
-  const demo = "BYD_DEMO" in changes ? false : flag(uid, "BYD_DEMO");
   const def = (key: string) => SETTINGS.find((s) => s.key === key);
   const changed = Object.entries(changes).filter(([k, v]) => v !== null && v !== (setting(uid, k) || def(k)?.fallback)).map(([k]) => k);
   const relogin = !user || changed.some((k) => def(k)?.relogin);
-  if (demo && relogin) {
-    // Demo mode never talks to BYD, so it cannot vouch for a login.
-    return { ok: false, error: "O modo de demonstração está ligado (BYD_DEMO no .env.local), por isso não é possível confirmar o login na BYD" };
-  }
   let checked: BydClient | undefined;
   let vehicles: Json[] | undefined;
   if (relogin) {
@@ -82,7 +77,7 @@ export async function applySettings(
   let vehicles: number | undefined;
   if (relogin) {
     resetByd(uid);
-    if (!isDemoMode(uid)) {
+    if (hasAccount(uid)) {
       try {
         vehicles = (await listVehicles(uid, true)).vehicles.length;
       } catch (err) {

@@ -84,10 +84,9 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`src/lib/settings/`](../src/lib/settings) | `schema.ts` descreve as definições, `store.ts` lê e grava, `apply.ts` aplica e desfaz se a BYD recusar |
 | [`src/lib/byd/client.ts`](../src/lib/byd/client.ts) | Login, sessão, pausas após falhas e endpoints da BYD |
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | Cifra e assinaturas do protocolo |
-| [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regiões, dispositivo declarado e modo de demonstração |
+| [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regiões e dispositivo declarado |
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Cliente de cada pessoa, cache, leitura completa e lista de carros |
 | [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | Que campos da BYD recebe quem não é administrador |
-| [`src/lib/byd/mock.ts`](../src/lib/byd/mock.ts) | Carro de demonstração |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Consultas periódicas e MQTT |
 | [`src/lib/cloud/`](../src/lib/cloud) | Modo Vercel: `format.mjs` cifra, `queue.ts` anota o que é escrito, `mirror.ts` sincroniza com a Supabase, `car.ts` lê o carro por cron e por pedido, `status.ts` guarda o estado da recolha, `pace.ts` decide que chamada do cron lê o carro e dá a hora da próxima leitura |
 | [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Envia os dados para a Supabase, confere-os e trá-los de volta |
@@ -198,7 +197,7 @@ npm run build    # compila e verifica os tipos
 npm test         # depois do build: pessoas, passagem de dados, preços e estimativa da carga
 ```
 
-Os testes, em `tests/`, precisam de Node.js 22.18 ou mais recente e do `openssl`. Usam uma BYD a fingir e pastas temporárias: nunca contactam a BYD nem tocam em `data/`. Os do modo Vercel (`cloud.test.mjs`) são saltados, a não ser que indiques um PostgreSQL com PostgREST: as variáveis estão no início do ficheiro. Antes de publicar, corre os três e percorre as páginas em [modo de demonstração](configuracao.md#modo-de-demonstração), que não toca na BYD nem no carro.
+Os testes, em `tests/`, precisam de Node.js 22.18 ou mais recente e do `openssl`. Usam uma BYD a fingir e pastas temporárias: nunca contactam a BYD nem tocam em `data/`. Os do modo Vercel (`cloud.test.mjs`) são saltados, a não ser que indiques um PostgreSQL com PostgREST: as variáveis estão no início do ficheiro. Antes de publicar, corre os três.
 
 **Cada push para a `main` publica o painel na Vercel.** Se mudares `supabase/esquema.sql`, corre-o no SQL Editor antes do push: a Vercel não mexe na base de dados.
 
@@ -208,7 +207,7 @@ O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Co
 
 **Nova definição:** acrescenta-a em `SETTINGS`, no `schema.ts`, e lê-a com `setting()`, `flag()` ou `numSetting()`, que recebem a pessoa. O campo aparece sozinho em Definições. Marca `restart` se a recolha tiver de reiniciar e `relogin` se mudar a conta.
 
-**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora, com a conta do administrador. Mostra-o no cartão certo em `dashboard.tsx`, junta-o a `SHOWN`, no `visible.ts`, para as outras pessoas também o receberem, dá-lhe um nome legível em `FIELDS`, no `live.tsx`, e junta-o ao `mock.ts` para aparecer na demonstração.
+**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora, com a conta do administrador. Mostra-o no cartão certo em `dashboard.tsx`, junta-o a `SHOWN`, no `visible.ts`, para as outras pessoas também o receberem, e dá-lhe um nome legível em `FIELDS`, no `live.tsx`. Junta-o também ao carro fictício dos testes, em `tests/sample-car.mjs`.
 
 **Novo ficheiro de dados:** grava-o com `writePrivate()` ou `appendPrivate()`, para também ir para a Supabase, e junta-o a `forget()`, no `mirror.ts`, se ficar em memória. Acrescenta-o à lista em [Supabase](supabase.md#pulse_docs).
 
