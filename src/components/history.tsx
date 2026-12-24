@@ -427,6 +427,32 @@ function KmAdded({ c }: { c: ChargeSession }) {
   );
 }
 
+/**
+ * One figure of a charge or trip on the phone: label, value and a small note, always in that order,
+ * so both lists line up on the same three columns.
+ */
+function Figure({ label, note, children }: { label: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] text-ink-3">{label}</div>
+      <div className="mt-0.5 whitespace-nowrap font-medium text-ink">{children}</div>
+      {note ? <div className="text-[11px] leading-snug text-ink-3">{note}</div> : null}
+    </div>
+  );
+}
+
+/** Third column: the cost, on the right. On very narrow phones, and while its price is edited, it takes its own line. */
+function CostFigure({ children }: { children: ReactNode }) {
+  return (
+    <div className="col-span-2 flex items-start justify-between gap-3 min-[390px]:col-span-1 min-[390px]:block min-[390px]:text-right has-[form]:col-span-full has-[form]:flex has-[form]:text-left">
+      <div className="text-[11px] text-ink-3">Custo</div>
+      <div className="min-[390px]:mt-0.5">{children}</div>
+    </div>
+  );
+}
+
+const FIGURES = "tabular mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 text-[13px] min-[390px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-3";
+
 function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
   const [showAll, setShowAll] = useState(false);
   if (!all.length)
@@ -442,23 +468,29 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
       <ul className="divide-y divide-line border-t border-line lg:hidden">
         {charges.map((c) => (
           <li key={c.start} className="px-5 py-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-medium first-letter:uppercase">{day(c.start)}</span>
-              <span className="tabular text-sm font-semibold">
-                {fmt(c.kwh, "kWh")} · <KmAdded c={c} />
+              <span className="tabular whitespace-nowrap text-sm font-semibold">{fmt(c.kwh, "kWh")}</span>
+            </div>
+            <div className="tabular mt-0.5 flex items-baseline justify-between gap-3 text-xs text-ink-2">
+              <span>
+                {c.approximate ? "≈ " : ""}
+                {time(c.start)}–{time(c.end)} · {duration(c.end - c.start)}
+              </span>
+              <span className="whitespace-nowrap">
+                <KmAdded c={c} />
               </span>
             </div>
-            <div className="tabular mt-1 text-xs text-ink-2">
-              {c.approximate ? "≈ " : ""}
-              {time(c.start)}–{time(c.end)} · {duration(c.end - c.start)} · {c.socStart}% → {c.socEnd}%
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-2">
-              <span>Custo</span>
-              <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <KindPill kind={c.kind} />
-              <span className="text-xs text-ink-2">{fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}</span>
+            <div className={FIGURES}>
+              <Figure label="Bateria">
+                {c.socStart}% → {c.socEnd}%
+              </Figure>
+              <Figure label="Potência" note={c.kind === "DC" ? "DC rápido" : c.kind}>
+                {fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}
+              </Figure>
+              <CostFigure>
+                <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
+              </CostFigure>
             </div>
           </li>
         ))}
@@ -545,6 +577,7 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
     <div id="trip-map" className="scroll-mt-20">
       <Card
         title="Mapa das viagens"
+        wideAction
         icon={<IconPin size={16} />}
         subtitle="Partida, pontos GPS gravados pelo caminho (cerca de 1 a cada 5 minutos) e chegada. Entre pontos o traço é uma linha reta. ≈ marca uma posição tirada de uma leitura vizinha com o mesmo conta-km."
         action={
@@ -553,7 +586,7 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
               aria-label="Escolher viagem"
               value={trip?.start ?? ""}
               onChange={(e) => onSelect(Number(e.target.value))}
-              className="h-9 max-w-[12rem] rounded-lg bg-surface-1 px-2 text-xs text-ink ring-1 ring-inset ring-line sm:max-w-none sm:text-sm"
+              className="h-9 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line sm:w-auto"
             >
               {withGps.map((t) => (
                 <option key={t.start} value={t.start}>
@@ -654,23 +687,25 @@ function TripTable({
       <ul className="divide-y divide-line border-t border-line lg:hidden">
         {trips.map((t) => (
           <li key={t.start} className="px-5 py-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-medium first-letter:uppercase">{day(t.start)}</span>
-              <span className="tabular text-sm font-semibold">{fmt(t.km, "km")}</span>
+              <span className="tabular whitespace-nowrap text-sm font-semibold">{fmt(t.km, "km")}</span>
             </div>
-            <div className="tabular mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
-              <span>
-                {t.approximate ? "≈ " : ""}
-                <span title={startTitle(t)}>{time(t.start)}–{time(t.end)}</span> · {speed(t)}
-              </span>
-              <span>
+            <div className="tabular mt-0.5 text-xs text-ink-2">
+              {t.approximate ? "≈ " : ""}
+              <span title={startTitle(t)}>{time(t.start)}–{time(t.end)}</span>
+            </div>
+            <div className={FIGURES}>
+              <Figure label="Consumo" note={t.kwhPer100 === null ? null : "kWh/100 km"}>
                 {t.lowPrecision ? "≈ " : ""}
-                {fmt(t.kwhPer100, "kWh/100km")}
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-2">
-              <span>Custo</span>
-              <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+                {fmt(t.kwhPer100)}
+              </Figure>
+              <Figure label="Vel. média" note={t.avgSpeed === null ? speed(t) : null}>
+                {t.avgSpeed === null ? "—" : speed(t)}
+              </Figure>
+              <CostFigure>
+                <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+              </CostFigure>
             </div>
             <div className="mt-2 flex items-center gap-4">
               {t.path.length ? (
@@ -906,7 +941,7 @@ const NO_SPEED =
 function speed(t: Trip) {
   if (t.avgSpeed !== null) return fmt(t.avgSpeed, "km/h", 0);
   return (
-    <span className="text-xs text-ink-3" title={NO_SPEED}>
+    <span className="text-[11px] text-ink-3 lg:text-xs" title={NO_SPEED}>
       sem leituras em andamento
     </span>
   );

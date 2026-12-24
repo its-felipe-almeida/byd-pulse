@@ -11,6 +11,7 @@ export function Card({
   children,
   className = "",
   action,
+  wideAction = false,
   padded = true,
 }: {
   title?: string;
@@ -20,6 +21,8 @@ export function Card({
   children: ReactNode;
   className?: string;
   action?: ReactNode;
+  /** On the phone, puts a wide action (a select) on its own line below the title. */
+  wideAction?: boolean;
   padded?: boolean;
 }) {
   return (
@@ -28,7 +31,7 @@ export function Card({
     >
       {title ? (
         <header
-          className={`mb-4 flex justify-between gap-3 ${subtitle ? "items-start" : "items-center"} ${padded ? "" : "px-5 pt-5"}`}
+          className={`mb-4 flex justify-between gap-3 ${wideAction ? "max-sm:flex-col max-sm:items-stretch" : ""} ${subtitle ? "items-start" : "items-center"} ${padded ? "" : "px-5 pt-5"}`}
         >
           <div className={`flex min-w-0 gap-3 ${subtitle ? "items-start" : "items-center"}`}>
             {icon ? (
@@ -39,7 +42,7 @@ export function Card({
               {subtitle ? <p className="mt-1 text-xs leading-snug text-ink-2">{subtitle}</p> : null}
             </div>
           </div>
-          {action ? <div className="shrink-0">{action}</div> : null}
+          {action ? <div className={wideAction ? "sm:shrink-0" : "shrink-0"}>{action}</div> : null}
         </header>
       ) : null}
       {error ? (
