@@ -5,7 +5,8 @@ import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
 import { breakdownLabel, monthLabel, periodLabel, weekLabel, type BreakdownKind } from "@/lib/history/period";
-import { fmt, fmtDate } from "@/lib/format";
+import { problem, type I18n } from "@/lib/i18n";
+import { pair, type Pair } from "@/lib/i18n/lang";
 import { cleanNumber } from "./number-input";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconBolt, IconChart, IconEuro, IconExternal, IconChevron, IconLeaf, IconPin, IconPlug, IconRoute } from "./icons";
@@ -14,12 +15,8 @@ import { TripMap } from "./trip-map";
 import { Card, EmptyState, Notice, Pill, Segmented, Skeleton, SkeletonCard, useTick } from "./ui";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { LiveEvents, useLive } from "./live";
+import { useI18n } from "./language";
 
-
-function money(v: number | null, currency: string): string {
-  if (v === null) return "—";
-  return new Intl.NumberFormat("pt-PT", { style: "currency", currency }).format(v);
-}
 
 function duration(ms: number): string {
   const m = Math.round(ms / 60_000);
@@ -27,13 +24,7 @@ function duration(ms: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
 }
 
-function time(t: number): string {
-  return new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-}
-
-function day(t: number): string {
-  return new Date(t).toLocaleDateString("pt-PT", { weekday: "short", day: "2-digit", month: "short" });
-}
+const DAY = { weekday: "short", day: "2-digit", month: "short" } as const;
 
 function mapLink(p: { lat: number; lon: number } | null, label: string) {
   if (!p) return <span className="text-ink-3">—</span>;
@@ -50,6 +41,7 @@ function mapLink(p: { lat: number; lon: number } | null, label: string) {
 }
 
 export function History() {
+  const { say, t } = useI18n();
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
   const [vin, setVin] = useState<string | null>(null);
   const [report, setReport] = useState<HistoryReport | null>(null);
@@ -70,7 +62,7 @@ export function History() {
       })
       .catch((e: Error) => {
         track("load_error", { page: "history" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, []);
 
@@ -94,7 +86,7 @@ export function History() {
         })
         .catch((e: Error) => {
           track("load_error", { page: "history" });
-          setError(e.message);
+          setError(problem(e));
         })
         .finally(() => setLoading(false));
     void load();
@@ -116,22 +108,22 @@ export function History() {
       <main className="page page-top mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Histórico</h1>
-            <p className="mt-1.5 text-sm text-ink-2">Cargas, viagens e consumo registados por este painel</p>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("History", "Histórico")}</h1>
+            <p className="mt-1.5 text-sm text-ink-2">{t("Charges, trips and consumption recorded by this dashboard", "Cargas, viagens e consumo registados por este painel")}</p>
           </div>
         </div>
 
         {offline && !error ? (
           <div className="mb-4">
             <Notice tone="warning">
-              <span className="font-medium">Sem ligação à BYD neste momento.</span>{" "}
-              <span className="text-ink-2">O histórico abaixo vem dos dados guardados pelo painel. {offline}</span>
+              <span className="font-medium">{t("No connection to BYD right now.", "Sem ligação à BYD neste momento.")}</span>{" "}
+              <span className="text-ink-2">{t("The history below comes from the data stored by the dashboard.", "O histórico abaixo vem dos dados guardados pelo painel.")} {say(offline)}</span>
             </Notice>
           </div>
         ) : null}
         {error ? (
           <Notice tone="critical">
-            <span className="font-medium">Não foi possível carregar o histórico.</span> <span className="text-ink-2">{error}</span>
+            <span className="font-medium">{t("The history couldn't be loaded.", "Não foi possível carregar o histórico.")}</span> <span className="text-ink-2">{say(error)}</span>
           </Notice>
         ) : null}
         {!report && !error ? (
@@ -161,9 +153,10 @@ export function History() {
 }
 
 function CollectorBanner({ r }: { r: HistoryReport }) {
+  const { fmt, fmtDate, say, t, time } = useI18n();
   const c = r.collector;
   const travelling = c.next.state === "travel";
-  const mqtt = c.mqtt === "connected" ? "ligadas" : c.mqtt === "connecting" ? "a ligar…" : c.mqtt === "error" ? "indisponíveis" : "desligadas";
+  const mqtt = c.mqtt === "connected" ? t("connected", "ligadas") : c.mqtt === "connecting" ? t("connecting…", "a ligar…") : c.mqtt === "error" ? t("unavailable", "indisponíveis") : t("off", "desligadas");
   return (
     <div className="glass animate-in relative flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-4 py-3 text-sm">
       <span className="flex items-center gap-2 font-medium">
@@ -171,15 +164,20 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
           {c.running ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" /> : null}
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${c.running ? "bg-good" : travelling ? "bg-warning" : "bg-critical"}`} />
         </span>
-        {c.running ? "A gravar" : travelling ? "Modo Viagem ligado" : "Coletor parado"}
+        {c.running ? t("Recording", "A gravar") : travelling ? t("Travel Mode on", "Modo Viagem ligado") : t("Recording stopped", "Coletor parado")}
       </span>
-      <Meta label="Notificações em tempo real" value={mqtt} />
+      <Meta label={t("Real-time notifications", "Notificações em tempo real")} value={mqtt} />
       <Meta
-        label="Consulta ao carro"
-        value={`${travelling ? "só com Atualizar" : c.pollMinutes > 0 ? `a cada ${c.pollMinutes} min` : "desligada"}${c.lastPoll ? `, última às ${time(c.lastPoll)}` : ""}`}
+        label={t("Car check", "Consulta ao carro")}
+        value={[
+          travelling ? t("only with Refresh", "só com Atualizar") : c.pollMinutes > 0 ? t(`every ${c.pollMinutes} min`, `a cada ${c.pollMinutes} min`) : t("off", "desligada"),
+          c.lastPoll ? t(`last at ${time(c.lastPoll)}`, `última às ${time(c.lastPoll)}`) : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
       />
-      <Meta label="Leituras" value={`${fmt(r.snapshots, "", 0)}${r.since ? ` desde ${fmtDate(r.since)}` : ""}`} />
-      {c.lastError ? <span className="text-serious">{c.lastError}</span> : null}
+      <Meta label={t("Readings", "Leituras")} value={r.since ? t(`${fmt(r.snapshots, "", 0)} since ${fmtDate(r.since)}`, `${fmt(r.snapshots, "", 0)} desde ${fmtDate(r.since)}`) : fmt(r.snapshots, "", 0)} />
+      {c.lastError ? <span className="text-serious">{say(c.lastError)}</span> : null}
     </div>
   );
 }
@@ -206,10 +204,12 @@ function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; val
 }
 
 function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod: (id: string) => void; loading: boolean; onReload: () => void }) {
+  const loc = useI18n();
+  const { fmt, money, t } = loc;
   const cur = r.currency;
   const empty = !r.periods.months.length;
   const none = !empty && !r.trips.length && !r.charges.length;
-  const label = periodLabel(r.period);
+  const label = periodLabel(r.period, loc.lang);
   const [metric, setMetric] = useState<DailyMetric>("km");
   const [mapTrip, setMapTrip] = useState<number | null>(null);
   const showOnMap = (start: number) => {
@@ -224,46 +224,45 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
       {empty ? null : <PeriodBar r={r} onChange={onPeriod} loading={loading} />}
       {none ? (
         <Notice tone="neutral">
-          <span className="font-medium">Sem viagens nem cargas em {r.period.kind === "week" ? "esta semana" : "este mês"}.</span>
+          <span className="font-medium">{r.period.kind === "week" ? t("No trips or charges this week.", "Sem viagens nem cargas nesta semana.") : t("No trips or charges this month.", "Sem viagens nem cargas neste mês.")}</span>
         </Notice>
       ) : null}
 
       {empty ? (
         <Card>
-          <EmptyState icon={<IconChart />} title="Ainda sem histórico">
-            A nuvem da BYD não guarda histórico de cargas nem de viagens, por isso o painel constrói o seu a partir de agora. Deixe o servidor a correr: cada carga e
-            cada viagem passam a aparecer aqui. Cargas e viagens anteriores não podem ser recuperadas.
+          <EmptyState icon={<IconChart />} title={t("No history yet", "Ainda sem histórico")}>
+            {t("BYD's cloud keeps no history of charges or trips, so the dashboard builds its own from now on. Leave the server running: every charge and every trip will appear here. Earlier charges and trips can't be recovered.", "A nuvem da BYD não guarda histórico de cargas nem de viagens, por isso o painel constrói o seu a partir de agora. Deixe o servidor a correr: cada carga e cada viagem passam a aparecer aqui. Cargas e viagens anteriores não podem ser recuperadas.")}
           </EmptyState>
         </Card>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
-        <Kpi icon={<IconRoute size={14} />} label="Distância" value={fmt(r.totals.km, "km")} hint={`${r.totals.trips} viagens`} />
-        <Kpi icon={<IconBattery size={14} />} label="Energia gasta" value={fmt(r.totals.kwhUsed, "kWh")} />
-        <Kpi icon={<IconLeaf size={14} />} label="Consumo médio" value={fmt(r.totals.kwhPer100)} hint="kWh/100 km" />
-        <Kpi icon={<IconPlug size={14} />} label="Energia carregada" value={fmt(r.totals.kwhCharged, "kWh")} hint={`${r.totals.charges} cargas`} />
+        <Kpi icon={<IconRoute size={14} />} label={t("Distance", "Distância")} value={fmt(r.totals.km, "km")} hint={r.totals.trips === 1 ? t("1 trip", "1 viagem") : t(`${r.totals.trips} trips`, `${r.totals.trips} viagens`)} />
+        <Kpi icon={<IconBattery size={14} />} label={t("Energy used", "Energia gasta")} value={fmt(r.totals.kwhUsed, "kWh")} />
+        <Kpi icon={<IconLeaf size={14} />} label={t("Average consumption", "Consumo médio")} value={fmt(r.totals.kwhPer100)} hint="kWh/100 km" />
+        <Kpi icon={<IconPlug size={14} />} label={t("Energy charged", "Energia carregada")} value={fmt(r.totals.kwhCharged, "kWh")} hint={r.totals.charges === 1 ? t("1 charge", "1 carga") : t(`${r.totals.charges} charges`, `${r.totals.charges} cargas`)} />
         <Kpi
           icon={<IconEuro size={14} />}
-          label="Custo das viagens"
+          label={t("Cost of trips", "Custo das viagens")}
           value={money(r.totals.cost, cur)}
-          hint={r.pricePerKwh !== null ? `Padrão ${money(r.pricePerKwh, cur)}/kWh` : "Preço padrão em Definições"}
+          hint={r.pricePerKwh !== null ? t(`Default ${money(r.pricePerKwh, cur)}/kWh`, `Padrão ${money(r.pricePerKwh, cur)}/kWh`) : t("Default price in Settings", "Preço padrão em Definições")}
         />
         <Kpi
           icon={<IconEuro size={14} />}
-          label="Custo por 100 km"
+          label={t("Cost per 100 km", "Custo por 100 km")}
           value={money(r.totals.costPer100, cur)}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card
-          title={metric === "km" ? "Quilómetros por dia" : "Energia gasta por dia"}
+          title={metric === "km" ? t("Kilometres per day", "Quilómetros por dia") : t("Energy used per day", "Energia gasta por dia")}
           icon={<IconChart size={16} />}
-          subtitle={r.period.kind === "all" ? "Últimos 30 dias" : label}
+          subtitle={r.period.kind === "all" ? t("Last 30 days", "Últimos 30 dias") : label}
           className="lg:col-span-2"
           action={
             <Segmented
-              label="Métrica"
+              label={t("Metric", "Métrica")}
               value={metric}
               onChange={(m) => {
                 track("chart_metric", { metric: m });
@@ -280,13 +279,13 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
             <DailyChart days={r.days} keys={r.chartDays} metric={metric} currency={cur} />
           </div>
         </Card>
-        <Card title={r.breakdown.kind === "month" ? "Por mês" : r.breakdown.kind === "week" ? "Por semana" : "Por dia"} icon={<IconChart size={16} />}>
+        <Card title={r.breakdown.kind === "month" ? t("By month", "Por mês") : r.breakdown.kind === "week" ? t("By week", "Por semana") : t("By day", "Por dia")} icon={<IconChart size={16} />}>
           <BreakdownTable rows={r.breakdown.rows} kind={r.breakdown.kind} currency={cur} />
         </Card>
       </div>
 
       {r.socSeries.length > 1 ? (
-        <Card title="Nível da bateria" icon={<IconBattery size={16} />} subtitle={`${r.period.kind === "all" ? "Últimos 14 dias" : label}, a partir das leituras gravadas`}>
+        <Card title={t("Battery level", "Nível da bateria")} icon={<IconBattery size={16} />} subtitle={r.period.kind === "all" ? t("Last 14 days, from the recorded readings", "Últimos 14 dias, a partir das leituras gravadas") : t(`${label}, from the recorded readings`, `${label}, a partir das leituras gravadas`)}>
           <div className="mt-6">
             <SocChart series={r.socSeries} />
           </div>
@@ -294,9 +293,13 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
       ) : null}
 
       <Card
-        title="Cargas"
+        title={t("Charges", "Cargas")}
         icon={<IconBolt size={16} />}
-        subtitle={`kWh estimados pela variação da bateria (capacidade ${fmt(r.capacityKwh, "kWh")}${r.capacitySource === "default" ? ", valor padrão: defina BYD_BATTERY_KWH" : ""})`}
+        subtitle={
+          r.capacitySource === "default"
+            ? t(`kWh estimated from the battery's change (capacity ${fmt(r.capacityKwh, "kWh")}, default value: set yours in Settings)`, `kWh estimados pela variação da bateria (capacidade ${fmt(r.capacityKwh, "kWh")}, valor padrão: indica a tua em Definições)`)
+            : t(`kWh estimated from the battery's change (capacity ${fmt(r.capacityKwh, "kWh")})`, `kWh estimados pela variação da bateria (capacidade ${fmt(r.capacityKwh, "kWh")})`)
+        }
         padded={false}
       >
         <ChargeTable charges={r.charges} currency={cur} vin={r.vin} onPriceChange={onReload} />
@@ -304,7 +307,7 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
 
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
 
-      <Card title="Viagens" icon={<IconRoute size={16} />} subtitle="Consumo calculado pela variação da bateria entre a partida e a chegada" padded={false}>
+      <Card title={t("Trips", "Viagens")} icon={<IconRoute size={16} />} subtitle={t("Consumption worked out from the battery's change between departure and arrival", "Consumo calculado pela variação da bateria entre a partida e a chegada")} padded={false}>
         <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} onPriceChange={onReload} />
       </Card>
     </div>
@@ -312,22 +315,24 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
 }
 
 function BreakdownTable({ rows, kind, currency }: { rows: PeriodStats[]; kind: BreakdownKind; currency: string }) {
-  if (!rows.length) return <EmptyState icon={<IconChart />} title="Sem dados neste período" />;
+  const loc = useI18n();
+  const { fmt, money, t } = loc;
+  if (!rows.length) return <EmptyState icon={<IconChart />} title={t("No data in this period", "Sem dados neste período")} />;
   return (
     <table className="tabular w-full text-sm">
       <thead className="text-xs text-ink-3">
         <tr>
-          <th className="pb-2 text-left font-medium">{kind === "month" ? "Mês" : kind === "week" ? "Semana" : "Dia"}</th>
+          <th className="pb-2 text-left font-medium">{kind === "month" ? t("Month", "Mês") : kind === "week" ? t("Week", "Semana") : t("Day", "Dia")}</th>
           <th className="pb-2 text-right font-medium">km</th>
           <th className="pb-2 text-right font-medium">kWh/100</th>
-          <th className="pb-2 text-right font-medium">Carregado</th>
-          <th className="pb-2 text-right font-medium">Custo</th>
+          <th className="pb-2 text-right font-medium">{t("Charged", "Carregado")}</th>
+          <th className="pb-2 text-right font-medium">{t("Cost", "Custo")}</th>
         </tr>
       </thead>
       <tbody>
         {[...rows].reverse().map((m) => (
           <tr key={m.key} className="border-t border-line">
-            <td className="py-2.5 font-medium">{breakdownLabel(kind, m.key)}</td>
+            <td className="py-2.5 font-medium">{breakdownLabel(kind, m.key, loc.lang)}</td>
             <td className="py-2.5 text-right">{fmt(m.km)}</td>
             <td className="py-2.5 text-right">{fmt(m.kwhPer100)}</td>
             <td className="py-2.5 text-right">{fmt(m.kwhCharged, "kWh")}</td>
@@ -341,6 +346,8 @@ function BreakdownTable({ rows, kind, currency }: { rows: PeriodStats[]; kind: B
 
 /** Tudo / Mês / Semana, the period itself and previous/next; only periods with trips or charges are offered. */
 function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: string) => void; loading: boolean }) {
+  const loc = useI18n();
+  const { t } = loc;
   const kind = r.period.kind;
   const list = kind === "month" ? r.periods.months.map((k) => `m:${k}`) : kind === "week" ? r.periods.weeks.map((k) => `w:${k}`) : [];
   if (kind !== "all" && !list.includes(r.period.id)) list.unshift(r.period.id);
@@ -358,40 +365,40 @@ function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: 
   return (
     <div className="glass flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
       <Segmented
-        label="Período"
+        label={t("Period", "Período")}
         value={kind}
         onChange={pick}
         options={[
-          { value: "all", label: "Tudo" },
-          { value: "month", label: "Mês" },
-          { value: "week", label: "Semana" },
+          { value: "all", label: t("All", "Tudo") },
+          { value: "month", label: t("Month", "Mês") },
+          { value: "week", label: t("Week", "Semana") },
         ]}
       />
       {kind === "all" ? (
-        <span className="text-sm text-ink-2">Todo o histórico · gráfico diário dos últimos 30 dias</span>
+        <span className="text-sm text-ink-2">{t("All history · daily chart of the last 30 days", "Todo o histórico · gráfico diário dos últimos 30 dias")}</span>
       ) : (
         <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-          <button className={nav} onClick={() => older && onChange(older)} disabled={!older} aria-label={kind === "month" ? "Mês anterior" : "Semana anterior"}>
+          <button className={nav} onClick={() => older && onChange(older)} disabled={!older} aria-label={kind === "month" ? t("Previous month", "Mês anterior") : t("Previous week", "Semana anterior")}>
             <IconChevron size={16} className="rotate-90" />
           </button>
           <select
-            aria-label={kind === "month" ? "Escolher mês" : "Escolher semana"}
+            aria-label={kind === "month" ? t("Choose month", "Escolher mês") : t("Choose week", "Escolher semana")}
             value={r.period.id}
             onChange={(e) => onChange(e.target.value)}
             className="h-9 min-w-0 flex-1 rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line sm:w-64 sm:flex-none"
           >
             {list.map((id) => (
               <option key={id} value={id}>
-                {kind === "month" ? monthLabel(id.slice(2)) : weekLabel(id.slice(2))}
+                {kind === "month" ? monthLabel(id.slice(2), loc.lang) : weekLabel(id.slice(2), loc.lang)}
               </option>
             ))}
           </select>
-          <button className={nav} onClick={() => newer && onChange(newer)} disabled={!newer} aria-label={kind === "month" ? "Mês seguinte" : "Semana seguinte"}>
+          <button className={nav} onClick={() => newer && onChange(newer)} disabled={!newer} aria-label={kind === "month" ? t("Next month", "Mês seguinte") : t("Next week", "Semana seguinte")}>
             <IconChevron size={16} className="-rotate-90" />
           </button>
         </div>
       )}
-      {loading ? <span className="text-xs text-ink-3">A carregar…</span> : null}
+      {loading ? <span className="text-xs text-ink-3">{t("Loading…", "A carregar…")}</span> : null}
     </div>
   );
 }
@@ -399,22 +406,24 @@ function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: 
 const TH = "px-3 py-2.5 font-medium first:pl-5 last:pr-5";
 const TD = "px-3 py-3 first:pl-5 last:pr-5";
 
-function ShowMore({ total, shown, open, onToggle, noun }: { total: number; shown: number; open: boolean; onToggle: () => void; noun: string }) {
+function ShowMore({ total, shown, open, onToggle, more }: { total: number; shown: number; open: boolean; onToggle: () => void; more: string }) {
+  const { t } = useI18n();
   if (total <= shown && !open) return null;
   return (
     <div className="border-t border-line px-5 py-3">
       <button className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2" onClick={onToggle}>
-        {open ? "Mostrar menos" : `Mostrar todas as ${total} ${noun}`}
+        {open ? t("Show less", "Mostrar menos") : more}
       </button>
     </div>
   );
 }
 
 function KindPill({ kind }: { kind: "AC" | "DC" | null }) {
+  const { t } = useI18n();
   if (!kind) return <span className="text-ink-3">—</span>;
   return kind === "DC" ? (
     <Pill tone="accent" icon={<IconBolt size={12} />}>
-      DC rápido
+      {t("Fast DC", "DC rápido")}
     </Pill>
   ) : (
     <Pill tone="neutral" icon={<IconPlug size={12} />}>
@@ -425,13 +434,14 @@ function KindPill({ kind }: { kind: "AC" | "DC" | null }) {
 
 /** Range the charge added, as the car showed it. ≈ marks the ones worked out from the battery %. */
 function KmAdded({ c }: { c: ChargeSession }) {
+  const { fmt, t } = useI18n();
   if (c.kmAdded === null) return <span className="text-ink-3">—</span>;
   return (
     <span
       title={
         c.kmEstimated
-          ? "Estimativa pela percentagem carregada: o carro não indicou a autonomia no início e no fim desta carga"
-          : "Autonomia indicada pelo carro no fim da carga menos a do início"
+          ? t("Estimated from the percentage charged: the car didn't give the range at the start and end of this charge", "Estimativa pela percentagem carregada: o carro não indicou a autonomia no início e no fim desta carga")
+          : t("Range shown by the car at the end of the charge minus the one at the start", "Autonomia indicada pelo carro no fim da carga menos a do início")
       }
     >
       {c.kmEstimated ? <span className="text-ink-3">≈ </span> : null}+{fmt(c.kmAdded, "km", 0)}
@@ -455,9 +465,10 @@ function Figure({ label, note, children }: { label: string; note?: ReactNode; ch
 
 /** Third column: the cost, on the right. On very narrow phones, and while its price is edited, it takes its own line. */
 function CostFigure({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <div className="col-span-2 flex items-start justify-between gap-3 min-[390px]:col-span-1 min-[390px]:block min-[390px]:text-right has-[form]:col-span-full has-[form]:flex has-[form]:text-left">
-      <div className="text-[11px] text-ink-3">Custo</div>
+      <div className="text-[11px] text-ink-3">{t("Cost", "Custo")}</div>
       <div className="min-[390px]:mt-0.5">{children}</div>
     </div>
   );
@@ -466,11 +477,12 @@ function CostFigure({ children }: { children: ReactNode }) {
 const FIGURES = "tabular mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 text-[13px] min-[390px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-3";
 
 function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
+  const { date, fmt, t, time } = useI18n();
   const [showAll, setShowAll] = useState(false);
   if (!all.length)
     return (
-      <EmptyState icon={<IconBolt />} title="Nenhuma carga registada ainda">
-        As cargas aparecem aqui assim que o carro começar a carregar com o servidor a correr.
+      <EmptyState icon={<IconBolt />} title={t("No charges recorded yet", "Nenhuma carga registada ainda")}>
+        {t("Charges appear here as soon as the car starts charging with the server running.", "As cargas aparecem aqui assim que o carro começar a carregar com o servidor a correr.")}
       </EmptyState>
     );
   const charges = showAll ? all : all.slice(0, 8);
@@ -481,7 +493,7 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
         {charges.map((c) => (
           <li key={c.start} className="px-5 py-3.5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium first-letter:uppercase">{day(c.start)}</span>
+              <span className="text-sm font-medium first-letter:uppercase">{date(c.start, DAY)}</span>
               <span className="tabular whitespace-nowrap text-sm font-semibold">{fmt(c.kwh, "kWh")}</span>
             </div>
             <div className="tabular mt-0.5 flex items-baseline justify-between gap-3 text-xs text-ink-2">
@@ -494,10 +506,10 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
               </span>
             </div>
             <div className={FIGURES}>
-              <Figure label="Bateria">
+              <Figure label={t("Battery", "Bateria")}>
                 {c.socStart}% → {c.socEnd}%
               </Figure>
-              <Figure label="Potência" note={c.kind === "DC" ? "DC rápido" : c.kind}>
+              <Figure label={t("Power", "Potência")} note={c.kind === "DC" ? t("Fast DC", "DC rápido") : c.kind}>
                 {fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}
               </Figure>
               <CostFigure>
@@ -512,22 +524,22 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
         <table className="tabular w-full text-sm">
           <thead className="border-y border-line bg-surface-2/60 text-xs text-ink-2">
             <tr>
-              <th className={`${TH} text-left`}>Data</th>
-              <th className={`${TH} text-left`}>Horário</th>
-              <th className={`${TH} text-right`}>Duração</th>
-              <th className={`${TH} text-left`}>Bateria</th>
-              <th className={`${TH} text-right`}>Energia</th>
-              <th className={`${TH} text-right`}>Km adicionados</th>
-              <th className={`${TH} text-right`}>Potência</th>
-              <th className={`${TH} text-left`}>Tipo</th>
-              <th className={`${TH} text-right`}>Custo</th>
-              <th className={`${TH} text-right`}>Local</th>
+              <th className={`${TH} text-left`}>{t("Date", "Data")}</th>
+              <th className={`${TH} text-left`}>{t("Time", "Horário")}</th>
+              <th className={`${TH} text-right`}>{t("Duration", "Duração")}</th>
+              <th className={`${TH} text-left`}>{t("Battery", "Bateria")}</th>
+              <th className={`${TH} text-right`}>{t("Energy", "Energia")}</th>
+              <th className={`${TH} text-right`}>{t("Km added", "Km adicionados")}</th>
+              <th className={`${TH} text-right`}>{t("Power", "Potência")}</th>
+              <th className={`${TH} text-left`}>{t("Type", "Tipo")}</th>
+              <th className={`${TH} text-right`}>{t("Cost", "Custo")}</th>
+              <th className={`${TH} text-right`}>{t("Place", "Local")}</th>
             </tr>
           </thead>
           <tbody>
             {charges.map((c) => (
               <tr key={c.start} className="border-b border-line transition last:border-b-0 hover:bg-surface-2/60">
-                <td className={`${TD} font-medium first-letter:uppercase`}>{day(c.start)}</td>
+                <td className={`${TD} font-medium first-letter:uppercase`}>{date(c.start, DAY)}</td>
                 <td className={`${TD} text-ink-2`}>
                   {c.approximate ? "≈ " : ""}
                   {time(c.start)} – {time(c.end)}
@@ -547,13 +559,13 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
                 <td className={`${TD} text-right`}>
                   <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
                 </td>
-                <td className={`${TD} text-right`}>{mapLink(c.lat !== null && c.lon !== null ? { lat: c.lat, lon: c.lon } : null, "Mapa")}</td>
+                <td className={`${TD} text-right`}>{mapLink(c.lat !== null && c.lon !== null ? { lat: c.lat, lon: c.lon } : null, t("Map", "Mapa"))}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <ShowMore total={all.length} shown={8} open={showAll} onToggle={() => setShowAll((v) => !v)} noun="cargas" />
+      <ShowMore total={all.length} shown={8} open={showAll} onToggle={() => setShowAll((v) => !v)} more={t(`Show all ${all.length} charges`, `Mostrar todas as ${all.length} cargas`)} />
     </>
   );
 }
@@ -575,12 +587,13 @@ function SocRange({ from, to }: { from: number; to: number }) {
 }
 
 function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: number | null; onSelect: (start: number) => void }) {
-  const withGps = trips.filter((t) => t.path.length > 0);
-  const trip = withGps.find((t) => t.start === selected) ?? withGps[0] ?? null;
-  const directions = (t: Trip) => {
-    const a = t.path[0];
-    const b = t.path[t.path.length - 1];
-    const mid = t.path.slice(1, -1).filter((_, i, arr) => arr.length <= 8 || i % Math.ceil(arr.length / 8) === 0);
+  const { date, fmt, t, time } = useI18n();
+  const withGps = trips.filter((x) => x.path.length > 0);
+  const trip = withGps.find((x) => x.start === selected) ?? withGps[0] ?? null;
+  const directions = (x: Trip) => {
+    const a = x.path[0];
+    const b = x.path[x.path.length - 1];
+    const mid = x.path.slice(1, -1).filter((_, i, arr) => arr.length <= 8 || i % Math.ceil(arr.length / 8) === 0);
     const q = new URLSearchParams({ api: "1", origin: `${a.lat},${a.lon}`, destination: `${b.lat},${b.lon}`, travelmode: "driving" });
     if (mid.length) q.set("waypoints", mid.map((p) => `${p.lat},${p.lon}`).join("|"));
     return `https://www.google.com/maps/dir/?${q}`;
@@ -588,21 +601,21 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
   return (
     <div id="trip-map" className="scroll-mt-20">
       <Card
-        title="Mapa das viagens"
+        title={t("Trip map", "Mapa das viagens")}
         wideAction
         icon={<IconPin size={16} />}
-        subtitle="Partida, pontos GPS gravados pelo caminho (cerca de 1 a cada 5 minutos) e chegada. Entre pontos o traço é uma linha reta. ≈ marca uma posição tirada de uma leitura vizinha com o mesmo conta-km."
+        subtitle={t("Departure, GPS points recorded along the way (about 1 every 5 minutes) and arrival. Between points the track is a straight line. ≈ marks a position taken from a nearby reading with the same odometer.", "Partida, pontos GPS gravados pelo caminho (cerca de 1 a cada 5 minutos) e chegada. Entre pontos o traço é uma linha reta. ≈ marca uma posição tirada de uma leitura vizinha com o mesmo conta-km.")}
         action={
           withGps.length ? (
             <select
-              aria-label="Escolher viagem"
+              aria-label={t("Choose trip", "Escolher viagem")}
               value={trip?.start ?? ""}
               onChange={(e) => onSelect(Number(e.target.value))}
               className="h-9 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line sm:w-auto"
             >
-              {withGps.map((t) => (
-                <option key={t.start} value={t.start}>
-                  {day(t.start)}, {time(t.start)} · {fmt(t.km, "km")}
+              {withGps.map((x) => (
+                <option key={x.start} value={x.start}>
+                  {date(x.start, DAY)}, {time(x.start)} · {fmt(x.km, "km")}
                 </option>
               ))}
             </select>
@@ -614,27 +627,27 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
             <TripMap points={trip.path} />
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-white/70" /> Partida {trip.approximate ? "≈ " : ""}
+                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-white/70" /> {t("Departure", "Partida")} {trip.approximate ? "≈ " : ""}
                 {time(trip.start)}
-                {!trip.from ? <span className="text-ink-3">(sem posição)</span> : trip.fromApprox ? <span className="text-ink-3">(posição ≈, leitura anterior)</span> : null}
+                {!trip.from ? <span className="text-ink-3">{t("(no position)", "(sem posição)")}</span> : trip.fromApprox ? <span className="text-ink-3">{t("(position ≈, previous reading)", "(posição ≈, leitura anterior)")}</span> : null}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-white/70" /> Chegada {time(trip.end)}
-                {!trip.to ? <span className="text-ink-3">(sem posição)</span> : trip.toApprox ? <span className="text-ink-3">(posição ≈, já estacionado)</span> : null}
+                <span className="h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-white/70" /> {t("Arrival", "Chegada")} {time(trip.end)}
+                {!trip.to ? <span className="text-ink-3">{t("(no position)", "(sem posição)")}</span> : trip.toApprox ? <span className="text-ink-3">{t("(position ≈, already parked)", "(posição ≈, já estacionado)")}</span> : null}
               </span>
               <span className="tabular">
-                {fmt(trip.km, "km")} · {trip.path.length} {trip.path.length === 1 ? "ponto GPS" : "pontos GPS"}
+                {fmt(trip.km, "km")} · {trip.path.length} {trip.path.length === 1 ? t("GPS point", "ponto GPS") : t("GPS points", "pontos GPS")}
               </span>
               {trip.path.length > 1 ? (
                 <MapsButton from="trip" url={directions(trip)} className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2">
-                  Abrir no Google Maps <IconExternal size={11} />
+                  {t("Open in Google Maps", "Abrir no Google Maps")} <IconExternal size={11} />
                 </MapsButton>
               ) : null}
             </div>
           </>
         ) : (
-          <EmptyState icon={<IconPin />} title="Ainda sem viagens com GPS">
-            O trajeto aparece depois de uma viagem com o servidor a correr. A posição é lida durante a viagem, cerca de 1 vez a cada 5 minutos.
+          <EmptyState icon={<IconPin />} title={t("No trips with GPS yet", "Ainda sem viagens com GPS")}>
+            {t("The route appears after a trip with the server running. The position is read during the trip, about once every 5 minutes.", "O trajeto aparece depois de uma viagem com o servidor a correr. A posição é lida durante a viagem, cerca de 1 vez a cada 5 minutos.")}
           </EmptyState>
         )}
       </Card>
@@ -657,13 +670,15 @@ function TripTable({
   vin: string;
   onPriceChange: () => void;
 }) {
+  const loc = useI18n();
+  const { date, fmt, t, time } = loc;
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const filtered = all;
   if (!all.length)
     return (
-      <EmptyState icon={<IconRoute />} title="Nenhuma viagem registada ainda">
-        As viagens aparecem aqui depois de conduzir com o servidor a correr.
+      <EmptyState icon={<IconRoute />} title={t("No trips recorded yet", "Nenhuma viagem registada ainda")}>
+        {t("Trips appear here after you drive with the server running.", "As viagens aparecem aqui depois de conduzir com o servidor a correr.")}
       </EmptyState>
     );
   const pages = Math.max(1, Math.ceil(filtered.length / TRIP_PAGE));
@@ -678,63 +693,63 @@ function TripTable({
       return n;
     });
   };
-  const approxTitle = "Viagem curta: a bateria é medida em passos de 1 %, por isso o valor é aproximado";
-  const km = filtered.reduce((sum, t) => sum + t.km, 0);
-  const expand = (t: Trip) => (
+  const approxTitle = t("Short trip: the battery is measured in steps of 1%, so the value is approximate", "Viagem curta: a bateria é medida em passos de 1 %, por isso o valor é aproximado");
+  const km = filtered.reduce((sum, x) => sum + x.km, 0);
+  const expand = (x: Trip) => (
     <button
-      onClick={() => toggle(t.start)}
-      aria-expanded={open.has(t.start)}
-      aria-label={open.has(t.start) ? "Esconder dados da BYD" : "Mostrar dados da BYD"}
+      onClick={() => toggle(x.start)}
+      aria-expanded={open.has(x.start)}
+      aria-label={open.has(x.start) ? t("Hide BYD data", "Esconder dados da BYD") : t("Show BYD data", "Mostrar dados da BYD")}
       className="grid h-7 w-7 place-items-center rounded-md text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink"
     >
-      <IconChevron size={14} className={`transition ${open.has(t.start) ? "rotate-180" : ""}`} />
+      <IconChevron size={14} className={`transition ${open.has(x.start) ? "rotate-180" : ""}`} />
     </button>
   );
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
         <span className="tabular text-xs text-ink-2">
-          {fmt(filtered.length, "", 0)} {filtered.length === 1 ? "viagem" : "viagens"} · {fmt(km, "km")}
+          {fmt(filtered.length, "", 0)} {filtered.length === 1 ? t("trip", "viagem") : t("trips", "viagens")} · {fmt(km, "km")}
         </span>
       </div>
 
       <ul className="divide-y divide-line border-t border-line lg:hidden">
-        {trips.map((t) => (
-          <li key={t.start} className="px-5 py-3.5">
+        {trips.map((x) => (
+          <li key={x.start} className="px-5 py-3.5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium first-letter:uppercase">{day(t.start)}</span>
-              <span className="tabular whitespace-nowrap text-sm font-semibold">{fmt(t.km, "km")}</span>
+              <span className="text-sm font-medium first-letter:uppercase">{date(x.start, DAY)}</span>
+              <span className="tabular whitespace-nowrap text-sm font-semibold">{fmt(x.km, "km")}</span>
             </div>
             <div className="tabular mt-0.5 text-xs text-ink-2">
-              {t.approximate ? "≈ " : ""}
-              <span title={startTitle(t)}>{time(t.start)}–{time(t.end)}</span>
+              {x.approximate ? "≈ " : ""}
+              <span title={startTitle(x, loc)}>{time(x.start)}–{time(x.end)}</span>
             </div>
             <div className={FIGURES}>
-              <Figure label="Consumo" note={t.kwhPer100 === null ? null : "kWh/100 km"}>
-                {t.lowPrecision ? "≈ " : ""}
-                {fmt(t.kwhPer100)}
+              <Figure label={t("Consumption", "Consumo")} note={x.kwhPer100 === null ? null : "kWh/100 km"}>
+                {x.lowPrecision ? "≈ " : ""}
+                {fmt(x.kwhPer100)}
               </Figure>
-              <Figure label="Vel. média" note={t.avgSpeed === null ? speed(t) : null}>
-                {t.avgSpeed === null ? "—" : speed(t)}
+              <Figure label={t("Avg. speed", "Vel. média")} note={x.avgSpeed === null ? speed(x, loc) : null}>
+                {x.avgSpeed === null ? "—" : speed(x, loc)}
               </Figure>
               <CostFigure>
-                <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+                <PriceCost kind="trip" item={x} currency={currency} vin={vin} onSaved={onPriceChange} />
               </CostFigure>
             </div>
             <div className="mt-2 flex items-center gap-4">
-              {t.path.length ? (
-                <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
-                  <IconPin size={12} /> Ver no mapa
+              {x.path.length ? (
+                <button onClick={() => onShow(x.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
+                  <IconPin size={12} /> {t("See on map", "Ver no mapa")}
                 </button>
               ) : null}
-              <button onClick={() => toggle(t.start)} aria-expanded={open.has(t.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
-                <IconChevron size={12} className={`transition ${open.has(t.start) ? "rotate-180" : ""}`} />
-                {open.has(t.start) ? "Esconder dados da BYD" : "Dados da BYD"}
+              <button onClick={() => toggle(x.start)} aria-expanded={open.has(x.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
+                <IconChevron size={12} className={`transition ${open.has(x.start) ? "rotate-180" : ""}`} />
+                {open.has(x.start) ? t("Hide BYD data", "Esconder dados da BYD") : t("BYD data", "Dados da BYD")}
               </button>
             </div>
-            {open.has(t.start) ? (
+            {open.has(x.start) ? (
               <div className="mt-3">
-                <TripReadings vin={vin} trip={t} />
+                <TripReadings vin={vin} trip={x} />
               </div>
             ) : null}
           </li>
@@ -745,54 +760,54 @@ function TripTable({
           <thead className="border-y border-line bg-surface-2/60 text-xs text-ink-2">
             <tr>
               <th className={`${TH} w-10`}>
-                <span className="sr-only">Dados da BYD</span>
+                <span className="sr-only">{t("BYD data", "Dados da BYD")}</span>
               </th>
-              <th className={`${TH} text-left`}>Data</th>
-              <th className={`${TH} text-left`}>Horário</th>
-              <th className={`${TH} text-right`}>Distância</th>
-              <th className={`${TH} text-left`}>Bateria</th>
-              <th className={`${TH} text-right`}>Energia</th>
-              <th className={`${TH} text-right`}>Consumo</th>
-              <th className={`${TH} text-right`}>Vel. média</th>
-              <th className={`${TH} text-right`}>Custo</th>
-              <th className={`${TH} text-right`}>Trajeto</th>
+              <th className={`${TH} text-left`}>{t("Date", "Data")}</th>
+              <th className={`${TH} text-left`}>{t("Time", "Horário")}</th>
+              <th className={`${TH} text-right`}>{t("Distance", "Distância")}</th>
+              <th className={`${TH} text-left`}>{t("Battery", "Bateria")}</th>
+              <th className={`${TH} text-right`}>{t("Energy", "Energia")}</th>
+              <th className={`${TH} text-right`}>{t("Consumption", "Consumo")}</th>
+              <th className={`${TH} text-right`}>{t("Avg. speed", "Vel. média")}</th>
+              <th className={`${TH} text-right`}>{t("Cost", "Custo")}</th>
+              <th className={`${TH} text-right`}>{t("Route", "Trajeto")}</th>
             </tr>
           </thead>
           <tbody>
-            {trips.map((t) => (
-              <Fragment key={t.start}>
-                <tr className={`border-b border-line transition hover:bg-surface-2/60 ${open.has(t.start) ? "bg-surface-2/40" : ""}`}>
-                  <td className={TD}>{expand(t)}</td>
-                  <td className={`${TD} font-medium first-letter:uppercase`}>{day(t.start)}</td>
+            {trips.map((x) => (
+              <Fragment key={x.start}>
+                <tr className={`border-b border-line transition hover:bg-surface-2/60 ${open.has(x.start) ? "bg-surface-2/40" : ""}`}>
+                  <td className={TD}>{expand(x)}</td>
+                  <td className={`${TD} font-medium first-letter:uppercase`}>{date(x.start, DAY)}</td>
                   <td className={`${TD} text-ink-2`}>
-                    {t.approximate ? "≈ " : ""}
-                    <span title={startTitle(t)}>{time(t.start)} – {time(t.end)}</span>
+                    {x.approximate ? "≈ " : ""}
+                    <span title={startTitle(x, loc)}>{time(x.start)} – {time(x.end)}</span>
                   </td>
-                  <td className={`${TD} text-right font-semibold`}>{fmt(t.km, "km")}</td>
-                  <td className={TD}>{t.socStart !== null && t.socEnd !== null ? <SocRange from={t.socStart} to={t.socEnd} /> : <span className="text-ink-3">—</span>}</td>
-                  <td className={`${TD} text-right`}>{fmt(t.kwh, "kWh")}</td>
-                  <td className={`${TD} text-right`} title={t.lowPrecision ? approxTitle : undefined}>
-                    {t.lowPrecision ? <span className="text-ink-3">≈ </span> : ""}
-                    {fmt(t.kwhPer100)} <span className="text-xs text-ink-3">kWh/100km</span>
+                  <td className={`${TD} text-right font-semibold`}>{fmt(x.km, "km")}</td>
+                  <td className={TD}>{x.socStart !== null && x.socEnd !== null ? <SocRange from={x.socStart} to={x.socEnd} /> : <span className="text-ink-3">—</span>}</td>
+                  <td className={`${TD} text-right`}>{fmt(x.kwh, "kWh")}</td>
+                  <td className={`${TD} text-right`} title={x.lowPrecision ? approxTitle : undefined}>
+                    {x.lowPrecision ? <span className="text-ink-3">≈ </span> : ""}
+                    {fmt(x.kwhPer100)} <span className="text-xs text-ink-3">kWh/100km</span>
                   </td>
-                  <td className={`${TD} text-right`}>{speed(t)}</td>
+                  <td className={`${TD} text-right`}>{speed(x, loc)}</td>
                   <td className={`${TD} text-right`}>
-                    <PriceCost kind="trip" item={t} currency={currency} vin={vin} onSaved={onPriceChange} />
+                    <PriceCost kind="trip" item={x} currency={currency} vin={vin} onSaved={onPriceChange} />
                   </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
-                    {t.path.length ? (
-                      <button onClick={() => onShow(t.start)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline pointer-coarse:py-2">
-                        <IconPin size={12} /> Ver no mapa
+                    {x.path.length ? (
+                      <button onClick={() => onShow(x.start)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline pointer-coarse:py-2">
+                        <IconPin size={12} /> {t("See on map", "Ver no mapa")}
                       </button>
                     ) : (
                       <span className="text-ink-3">—</span>
                     )}
                   </td>
                 </tr>
-                {open.has(t.start) ? (
+                {open.has(x.start) ? (
                   <tr className="border-b border-line bg-surface-2/40">
                     <td colSpan={10} className="px-5 pb-4 pt-1">
-                      <TripReadings vin={vin} trip={t} />
+                      <TripReadings vin={vin} trip={x} />
                     </td>
                   </tr>
                 ) : null}
@@ -805,7 +820,7 @@ function TripTable({
       {pages > 1 ? (
         <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm">
           <span className="tabular text-xs text-ink-2">
-            {current * TRIP_PAGE + 1}–{Math.min(filtered.length, (current + 1) * TRIP_PAGE)} de {fmt(filtered.length, "", 0)}
+            {current * TRIP_PAGE + 1}–{Math.min(filtered.length, (current + 1) * TRIP_PAGE)} {t("of", "de")} {fmt(filtered.length, "", 0)}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -813,10 +828,10 @@ function TripTable({
               disabled={current === 0}
               className="h-9 rounded-lg px-3 font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
             >
-              ← Anterior
+              {t("← Previous", "← Anterior")}
             </button>
             <span className="tabular hidden text-xs text-ink-2 sm:inline">
-              Página {current + 1} de {pages}
+              {t(`Page ${current + 1} of ${pages}`, `Página ${current + 1} de ${pages}`)}
             </span>
             <button
               onClick={() => {
@@ -826,7 +841,7 @@ function TripTable({
               disabled={current >= pages - 1}
               className="h-9 rounded-lg px-3 font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
             >
-              Seguinte →
+              {t("Next →", "Seguinte →")}
             </button>
           </div>
         </div>
@@ -835,10 +850,11 @@ function TripTable({
   );
 }
 
-const SRC_LABEL: Record<string, string> = { poll: "Consulta", mqtt: "Aviso BYD", manual: "Atualizar" };
+const SRC_LABEL: Record<string, Pair> = { poll: pair("Check", "Consulta"), mqtt: pair("BYD notice", "Aviso BYD"), manual: pair("Refresh", "Atualizar") };
 
 /** The readings behind one trip, each with BYD's raw reply. Loaded when opened. */
 function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
+  const { fmt, say, t, time } = useI18n();
   const [data, setData] = useState<{ readings: Snapshot[]; fromLog: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rawOpen, setRawOpen] = useState<Set<number>>(new Set());
@@ -852,20 +868,20 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
         if (j.error) setError(j.error);
         else setData({ readings: j.readings ?? [], fromLog: j.fromLog ?? 0 });
       })
-      .catch((e: Error) => !off && setError(e.message));
+      .catch((e: Error) => !off && setError(problem(e)));
     return () => {
       off = true;
     };
   }, [vin, trip.start, trip.end]);
 
-  if (error) return <Notice tone="critical">Não foi possível carregar as leituras: {error}</Notice>;
+  if (error) return <Notice tone="critical">{t("The readings couldn't be loaded:", "Não foi possível carregar as leituras:")} {say(error)}</Notice>;
   if (!data) return <Skeleton className="h-24 w-full" />;
-  if (!data.readings.length) return <p className="text-xs text-ink-2">Sem leituras guardadas para esta viagem.</p>;
-  const toggleRaw = (t: number) =>
+  if (!data.readings.length) return <p className="text-xs text-ink-2">{t("No readings stored for this trip.", "Sem leituras guardadas para esta viagem.")}</p>;
+  const toggleRaw = (at: number) =>
     setRawOpen((o) => {
       const n = new Set(o);
-      if (n.has(t)) n.delete(t);
-      else n.add(t);
+      if (n.has(at)) n.delete(at);
+      else n.add(at);
       return n;
     });
   const json = JSON.stringify(
@@ -882,13 +898,13 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
         {approx ? <span className="text-ink-3"> ≈ {note}</span> : null}
       </>
     ) : (
-      <span className="text-ink-3">sem posição guardada</span>
+      <span className="text-ink-3">{t("no position stored", "sem posição guardada")}</span>
     );
   return (
     <div className="rounded-xl border border-line bg-surface-1">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <span className="text-xs font-semibold text-ink">
-          {data.readings.length} {data.readings.length === 1 ? "leitura" : "leituras"} desta viagem
+          {data.readings.length === 1 ? t("1 reading of this trip", "1 leitura desta viagem") : t(`${data.readings.length} readings of this trip`, `${data.readings.length} leituras desta viagem`)}
         </span>
         <div className="flex items-center gap-3 text-xs">
           <button
@@ -897,7 +913,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
               setAllJson(!allJson);
             }}
             className="font-semibold text-accent hover:underline pointer-coarse:py-2">
-            {allJson ? "Ver como tabela" : "Ver tudo em JSON"}
+            {allJson ? t("See as a table", "Ver como tabela") : t("See all as JSON", "Ver tudo em JSON")}
           </button>
           <button
             onClick={() => {
@@ -905,22 +921,22 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
               void navigator.clipboard?.writeText(json);
             }}
             className="font-semibold text-accent hover:underline pointer-coarse:py-2">
-            Copiar JSON
+            {t("Copy JSON", "Copiar JSON")}
           </button>
         </div>
       </div>
       <dl className="grid gap-1 border-b border-line px-4 py-2.5 text-xs sm:grid-cols-2">
         <div className="flex flex-wrap items-center gap-x-2">
           <dt className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-2 w-2 rounded-full bg-good" /> Origem
+            <span className="h-2 w-2 rounded-full bg-good" /> {t("Start", "Origem")}
           </dt>
-          <dd>{place(trip.from, trip.fromApprox, "leitura anterior, mesmo conta-km")}</dd>
+          <dd>{place(trip.from, trip.fromApprox, t("previous reading, same odometer", "leitura anterior, mesmo conta-km"))}</dd>
         </div>
         <div className="flex flex-wrap items-center gap-x-2">
           <dt className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-2 w-2 rounded-full bg-critical" /> Destino
+            <span className="h-2 w-2 rounded-full bg-critical" /> {t("Destination", "Destino")}
           </dt>
-          <dd>{place(trip.to, trip.toApprox, "leitura seguinte, já estacionado")}</dd>
+          <dd>{place(trip.to, trip.toApprox, t("next reading, already parked", "leitura seguinte, já estacionado"))}</dd>
         </div>
       </dl>
       {allJson ? (
@@ -931,17 +947,17 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
             <li key={r.t} className="px-4 py-2">
               <div className="tabular flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 <span className="w-12 font-medium text-ink">{time(r.t)}</span>
-                <span className="w-20 text-ink-2">{SRC_LABEL[r.src] ?? r.src}</span>
+                <span className="w-20 text-ink-2">{SRC_LABEL[r.src] ? t(SRC_LABEL[r.src]) : r.src}</span>
                 <span className="text-ink-2">
                   {fmt(r.soc, "%", 0)} · {fmt(r.odoKm, "km")} · {fmt(r.speed, "km/h", 0)}
                 </span>
-                <span className="font-mono text-[11px] text-ink-3">{r.lat != null && r.lon != null ? `${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}` : "sem GPS"}</span>
+                <span className="font-mono text-[11px] text-ink-3">{r.lat != null && r.lon != null ? `${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}` : t("no GPS", "sem GPS")}</span>
                 {r.raw ? (
                   <button onClick={() => toggleRaw(r.t)} aria-expanded={rawOpen.has(r.t)} className="ml-auto inline-flex items-center gap-1 font-semibold text-accent hover:underline pointer-coarse:py-2">
-                    <IconChevron size={12} className={`transition ${rawOpen.has(r.t) ? "rotate-180" : ""}`} /> JSON da BYD
+                    <IconChevron size={12} className={`transition ${rawOpen.has(r.t) ? "rotate-180" : ""}`} /> {t("BYD's JSON", "JSON da BYD")}
                   </button>
                 ) : (
-                  <span className="ml-auto text-ink-3">sem resposta guardada</span>
+                  <span className="ml-auto text-ink-3">{t("no reply stored", "sem resposta guardada")}</span>
                 )}
               </div>
               {rawOpen.has(r.t) && r.raw ? (
@@ -955,7 +971,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
       )}
       {data.readings.some((r) => !r.raw) ? (
         <p className="border-t border-line px-4 py-2 text-[11px] text-ink-3">
-          A resposta completa da BYD é guardada em cada leitura a partir de agora. Leituras mais antigas só a têm quando ficou no registo de eventos.
+          {t("BYD's full reply is stored with every reading from now on. Older readings only have it when it was kept in the event log.", "A resposta completa da BYD é guardada em cada leitura a partir de agora. Leituras mais antigas só a têm quando ficou no registo de eventos.")}
         </p>
       ) : null}
     </div>
@@ -963,26 +979,25 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
 }
 
 const NO_SPEED =
-  "Sem velocidade média: nenhuma leitura apanhou o carro em andamento, por isso a hora real de partida não é conhecida.";
+  pair("No average speed: no reading caught the car moving, so the real departure time isn't known.", "Sem velocidade média: nenhuma leitura apanhou o carro em andamento, por isso a hora real de partida não é conhecida.");
 
-function speed(t: Trip) {
-  if (t.avgSpeed !== null) return fmt(t.avgSpeed, "km/h", 0);
+function speed(trip: Trip, { t, fmt }: I18n) {
+  if (trip.avgSpeed !== null) return fmt(trip.avgSpeed, "km/h", 0);
   return (
-    <span className="text-[11px] text-ink-3 lg:text-xs" title={NO_SPEED}>
-      sem leituras em andamento
+    <span className="text-[11px] text-ink-3 lg:text-xs" title={t(NO_SPEED)}>
+      {t("no readings while moving", "sem leituras em andamento")}
     </span>
   );
 }
 
-function startTitle(t: Trip): string | undefined {
-  if (t.startAfter === undefined) return undefined;
-  const hm = (ms: number) => new Date(ms).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-  return `Partiu entre as ${hm(t.startAfter)} e as ${hm(t.end)}: a hora de partida mostrada é uma estimativa.`;
+function startTitle(trip: Trip, { t, time }: I18n): string | undefined {
+  if (trip.startAfter === undefined) return undefined;
+  return t(`Left between ${time(trip.startAfter)} and ${time(trip.end)}: the departure time shown is an estimate.`, `Partiu entre as ${time(trip.startAfter)} e as ${time(trip.end)}: a hora de partida mostrada é uma estimativa.`);
 }
 
-/** Price shown with the decimal comma, without currency: what the person types back. */
-function priceText(v: number): string {
-  return v.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+/** Price shown with the language's decimal separator, without currency: what the person types back. */
+function priceText(v: number, { locale }: I18n): string {
+  return v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
 /**
@@ -990,7 +1005,9 @@ function priceText(v: number): string {
  * opens a small editor to set, change or clear its price. 0 is a real price (free charging); empty means default.
  */
 function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "charge"; item: Trip | ChargeSession; currency: string; vin: string; onSaved: () => void }) {
-  const noun = kind === "trip" ? "viagem" : "carga";
+  const loc = useI18n();
+  const { money, say, t } = loc;
+  const trip = kind === "trip";
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1016,7 +1033,7 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
       })
       .catch((e: Error) => {
         track("price_save", { item: kind, action, result: "error" });
-        setError(e.message);
+        setError(problem(e));
       })
       .finally(() => setBusy(false));
   };
@@ -1026,16 +1043,16 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
       <button
         type="button"
         onClick={() => {
-          setValue(item.ownPrice && item.priceKwh !== null ? priceText(item.priceKwh) : "");
+          setValue(item.ownPrice && item.priceKwh !== null ? priceText(item.priceKwh, loc) : "");
           setError(null);
           setEditing(true);
         }}
         className="inline-flex flex-col items-end text-right hover:underline pointer-coarse:py-1"
-        title={`Mudar o preço do kWh desta ${noun}`}
+        title={trip ? t("Change the kWh price of this trip", "Mudar o preço do kWh desta viagem") : t("Change the kWh price of this charge", "Mudar o preço do kWh desta carga")}
       >
         <span className="font-medium text-ink">{money(item.cost, currency)}</span>
         <span className="text-[11px] text-ink-3">
-          {item.priceKwh === null ? "sem preço · definir" : item.ownPrice ? `${unit} · desta ${noun}` : `${unit} · padrão`}
+          {item.priceKwh === null ? t("no price · set", "sem preço · definir") : item.ownPrice ? trip ? t(`${unit} · this trip`, `${unit} · desta viagem`) : t(`${unit} · this charge`, `${unit} · desta carga`) : t(`${unit} · default`, `${unit} · padrão`)}
         </span>
       </button>
     );
@@ -1049,14 +1066,14 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
       }}
     >
       <label className="flex items-center gap-1 text-xs text-ink-2">
-        <span className="sr-only">Preço do kWh desta {noun}</span>
+        <span className="sr-only">{trip ? t("kWh price of this trip", "Preço do kWh desta viagem") : t("kWh price of this charge", "Preço do kWh desta carga")}</span>
         <input
           autoFocus
           inputMode="decimal"
           autoComplete="off"
-          value={value}
-          onChange={(e) => setValue(cleanNumber(e.target.value, 4))}
-          placeholder={item.priceKwh !== null && !item.ownPrice ? priceText(item.priceKwh) : "0,15"}
+          value={cleanNumber(value, 4, loc.decimal)}
+          onChange={(e) => setValue(cleanNumber(e.target.value, 4, loc.decimal))}
+          placeholder={item.priceKwh !== null && !item.ownPrice ? priceText(item.priceKwh, loc) : t("0.15", "0,15")}
           className="w-20 rounded-md border border-line bg-surface-1 px-2 py-1 text-right text-sm text-ink pointer-coarse:py-2"
           aria-invalid={error ? true : undefined}
         />
@@ -1064,18 +1081,18 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
       </label>
       <div className="flex items-center gap-2 text-xs">
         <button type="submit" disabled={busy} className="font-semibold text-accent hover:underline disabled:opacity-50 pointer-coarse:py-2">
-          Guardar
+          {t("Save", "Guardar")}
         </button>
         {item.ownPrice ? (
           <button type="button" disabled={busy} onClick={() => save(null)} className="text-ink-2 hover:underline disabled:opacity-50 pointer-coarse:py-2">
-            Usar o padrão
+            {t("Use the default", "Usar o padrão")}
           </button>
         ) : null}
         <button type="button" disabled={busy} onClick={() => setEditing(false)} className="text-ink-3 hover:underline pointer-coarse:py-2">
-          Cancelar
+          {t("Cancel", "Cancelar")}
         </button>
       </div>
-      {error ? <span className="max-w-48 text-[11px] text-critical">{error}</span> : null}
+      {error ? <span className="max-w-48 text-[11px] text-critical">{say(error)}</span> : null}
     </form>
   );
 }

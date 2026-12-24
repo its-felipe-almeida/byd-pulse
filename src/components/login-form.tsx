@@ -4,6 +4,8 @@ import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "
 import { useSearchParams } from "next/navigation";
 import { noteLogin, track } from "@/lib/analytics/track";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
+import { problem } from "@/lib/i18n";
+import { LanguageSwitch, Title, useI18n } from "./language";
 import { IconLock } from "./icons";
 import { AppMark, Disclaimer } from "./nav";
 import { Notice, Segmented } from "./ui";
@@ -55,6 +57,7 @@ const isExposed = () => window.location.protocol === "http:" && !["localhost", "
 
 /** Sign in with the BYD app's account. BYD checks it; the password stays on this computer. */
 export function LoginForm() {
+  const { say, t } = useI18n();
   const params = useSearchParams();
   const [identifierType, setIdentifierType] = useState(DEFAULTS.identifierType);
   const [username, setUsername] = useState("");
@@ -92,7 +95,7 @@ export function LoginForm() {
       window.location.href = next;
     } catch (err) {
       track("login_failed", { reason: status === 0 ? "network" : status === 429 ? "rate_limited" : status >= 500 ? "unavailable" : "refused" });
-      setError((err as Error).message);
+      setError(problem(err));
       setBusy(false);
     }
   };
@@ -100,34 +103,38 @@ export function LoginForm() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="scene-dim scene-dim-light" aria-hidden />
+      <Title>{t("Sign in", "Entrar")}</Title>
       <div className="w-full max-w-md">
+        <div className="mb-6 flex justify-center">
+          <LanguageSwitch />
+        </div>
         <div className="mb-7 flex flex-col items-center text-center">
           <AppMark className="h-14 w-14" />
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">Entrar no BYD Pulse</h1>
-          <p className="mt-1.5 text-sm text-ink-2">Usa a mesma conta da app da BYD.</p>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t("Sign in to BYD Pulse", "Entrar no BYD Pulse")}</h1>
+          <p className="mt-1.5 text-sm text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
         </div>
 
         <Notice tone="warning">
-          <strong className="font-semibold">Ainda não está aberto a utilizadores.</strong> Por agora, só entram as contas autorizadas.
+          <strong className="font-semibold">{t("Not open to users yet.", "Ainda não está aberto a utilizadores.")}</strong> {t("For now, only authorised accounts can sign in.", "Por agora, só entram as contas autorizadas.")}
         </Notice>
 
         <form onSubmit={submit} className="glass animate-in space-y-5 rounded-3xl p-5 sm:p-6">
-          {error ? <Notice tone="critical">{error}</Notice> : null}
+          {error ? <Notice tone="critical">{say(error)}</Notice> : null}
 
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">Entrar com</span>
+            <span className="text-sm font-medium">{t("Sign in with", "Entrar com")}</span>
             <Segmented
-              label="Entrar com"
+              label={t("Sign in with", "Entrar com")}
               value={identifierType}
               onChange={setIdentifierType}
               options={[
-                { value: "0", label: "E-mail" },
-                { value: "1", label: "Telemóvel", disabled: true },
+                { value: "0", label: t("E-mail", "E-mail") },
+                { value: "1", label: t("Mobile phone", "Telemóvel"), disabled: true },
               ]}
             />
           </div>
 
-          <Field id="username" label={phone ? "Telemóvel" : "E-mail"}>
+          <Field id="username" label={phone ? t("Mobile phone", "Telemóvel") : t("E-mail", "E-mail")}>
             <input
               id="username"
               type={phone ? "tel" : "email"}
@@ -137,12 +144,12 @@ export function LoginForm() {
               value={username}
               disabled={busy}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder={phone ? "912 345 678" : "nome@exemplo.com"}
+              placeholder={phone ? "912 345 678" : t("name@example.com", "nome@exemplo.com")}
               className={INPUT}
             />
           </Field>
 
-          <Field id="password" label="Palavra-passe">
+          <Field id="password" label={t("Password", "Palavra-passe")}>
             <div className="relative">
               <input
                 id="password"
@@ -159,25 +166,25 @@ export function LoginForm() {
                 onClick={() => setShow((s) => !s)}
                 className="absolute inset-y-0 right-2 my-auto h-8 rounded-lg px-2 text-xs font-medium text-ink-2 hover:text-ink"
               >
-                {show ? "Esconder" : "Mostrar"}
+                {show ? t("Hide", "Esconder") : t("Show", "Mostrar")}
               </button>
             </div>
           </Field>
 
           <fieldset className="space-y-4 border-t border-line pt-5">
-            <legend className="sr-only">Região da conta</legend>
-            <p className="-mt-1 text-xs text-ink-2">Conta BYD de Portugal. Estes valores estão fixos.</p>
-            <Field id="region" label="Região do servidor BYD">
+            <legend className="sr-only">{t("Account region", "Região da conta")}</legend>
+            <p className="-mt-1 text-xs text-ink-2">{t("BYD account from Portugal. These values are fixed.", "Conta BYD de Portugal. Estes valores estão fixos.")}</p>
+            <Field id="region" label={t("BYD server region", "Região do servidor BYD")}>
               <select id="region" value={region} disabled onChange={(e) => setRegion(e.target.value)} className={INPUT}>
                 {REGION_OPTIONS.map((r) => (
                   <option key={r.value} value={r.value}>
-                    {r.label}
+                    {t(r.label)}
                   </option>
                 ))}
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field id="country" label="Código do país">
+              <Field id="country" label={t("Country code", "Código do país")}>
                 <input
                   id="country"
                   value={country}
@@ -188,7 +195,7 @@ export function LoginForm() {
                   className={`${INPUT} uppercase`}
                 />
               </Field>
-              <Field id="language" label="Idioma da conta">
+              <Field id="language" label={t("Account language", "Idioma da conta")}>
                 <input
                   id="language"
                   value={language}
@@ -200,7 +207,7 @@ export function LoginForm() {
                 />
               </Field>
             </div>
-            <Field id="timeZone" label="Fuso horário">
+            <Field id="timeZone" label={t("Time zone", "Fuso horário")}>
               <input
                 id="timeZone"
                 list="time-zones"
@@ -223,13 +230,13 @@ export function LoginForm() {
             disabled={busy}
             className="h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-70"
           >
-            {busy ? "A verificar com a BYD…" : "Entrar"}
+            {busy ? t("Checking with BYD…", "A verificar com a BYD…") : t("Sign in", "Entrar")}
           </button>
         </form>
 
         <p className="mt-5 flex items-center justify-center gap-2 px-1 text-xs text-ink-3">
           <IconLock size={14} className="shrink-0" />
-          <span>{exposed ? "Esta ligação não está cifrada. Usa o endereço https:// do painel." : "Os teus dados estão seguros."}</span>
+          <span>{exposed ? t("This connection is not encrypted. Use the dashboard's https:// address.", "Esta ligação não está cifrada. Usa o endereço https:// do painel.") : t("Your data is safe.", "Os teus dados estão seguros.")}</span>
         </p>
         <footer className="mt-5 px-1 text-center text-xs text-ink-3">
           <Disclaimer />

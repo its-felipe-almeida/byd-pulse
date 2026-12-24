@@ -164,7 +164,8 @@ option {
   border-radius: calc(26 * var(--u));
 }
 .sidebar a,
-.sidebar button {
+.sidebar button,
+.sidebar .lang {
   position: relative;
   display: grid;
   place-items: center;
@@ -175,9 +176,35 @@ option {
   opacity: 1;
 }
 .sidebar a:hover,
-.sidebar button:hover {
+.sidebar button:hover,
+.sidebar .lang:hover {
   opacity: 1;
   transform: translateY(calc(-1 * var(--u)));
+}
+/* The browser's own list lies invisible over the icon. */
+.lang span {
+  text-transform: uppercase;
+}
+.lang select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  appearance: none;
+  opacity: 0;
+  /* Below 16px, iPhones zoom the page when a field is touched. */
+  font-size: 16px;
+}
+.lang option {
+  color: #111;
+  background: #fff;
+}
+.lang:has(select:focus-visible) {
+  opacity: 1;
+  border-radius: calc(12 * var(--u));
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 .pip {
   position: absolute;
@@ -231,11 +258,13 @@ option {
   }
   .sidebar nav {
     display: flex;
-    /* One share per icon, so "Sair" is as wide as the others. */
-    flex: var(--icons, 4);
+    /* One share per icon, so the language and "Sair" are as wide as the others. */
+    /* The 6px are the margins of each of its icons, which the others have outside their share. */
+    flex: var(--icons, 4) var(--icons, 4) calc(var(--icons, 4) * 6px);
   }
   .sidebar nav a,
-  .sidebar button {
+  .sidebar button,
+  .sidebar .lang {
     flex: 1;
     gap: 4px;
     font-size: 11px;
@@ -259,18 +288,31 @@ option {
     white-space: nowrap;
   }
   .sidebar nav a,
-  .sidebar button {
+  .sidebar button,
+  .sidebar .lang {
     height: 46px;
     margin: 0 3px;
     border-radius: 16px;
     transition: background 0.2s, opacity 0.2s;
+  }
+  /* Icon and letters side by side would not fit: the letters go under a smaller icon. */
+  .sidebar .lang {
+    gap: 1px;
+    align-content: center;
+    font-size: 10px;
+    line-height: 1;
+  }
+  .sidebar .lang svg {
+    width: 19px;
+    height: 19px;
   }
   .sidebar a[aria-current="page"] {
     background: rgba(255, 255, 255, 0.18);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   }
   .sidebar a:not([aria-current="page"]),
-  .sidebar button {
+  .sidebar button,
+  .sidebar .lang {
     opacity: 0.72;
   }
 }
@@ -294,12 +336,18 @@ option {
     margin-top: calc(57.5 * var(--u));
   }
   .sidebar nav svg,
+  .sidebar .lang svg,
   .sidebar button svg {
     width: calc(23 * var(--u));
     height: calc(23 * var(--u));
   }
-  .sidebar button {
+  .sidebar .lang {
     margin-top: auto;
+    margin-bottom: calc(26 * var(--u));
+    gap: calc(3 * var(--u));
+    font-size: calc(11.5 * var(--u));
+    font-weight: 600;
+    line-height: 1;
   }
   .sidebar .label {
     position: absolute;

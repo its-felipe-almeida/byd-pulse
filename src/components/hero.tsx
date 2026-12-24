@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
-import { chargeLimit, chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
+import { chargeLimit, chargeStatus, num, str } from "@/lib/format";
+import type { I18n } from "@/lib/i18n";
+import type { Pair } from "@/lib/i18n/lang";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
 import { ChargeSimulator } from "./charge-simulator";
 import { useAdminHint } from "./nav";
 import { IconAlert, IconBattery, IconBolt, IconCar, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
+import { useI18n } from "./language";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
-const hhmm = (t: number) => new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
 
 /** The numbers the first screen shows, read from the raw BYD payloads. */
 function readState(data: VehicleOverview | null) {
@@ -46,12 +48,13 @@ export type NextChip = { text: string; warning?: boolean; check?: boolean };
 /** What the doors, tyres and systems say, summed up by the dashboard. */
 export type Summary = { locked: boolean | null; ok: string[]; warnings: string[] };
 
-function headline(s: State, locked: boolean | null, done: string | null): [string, string] {
-  if (s.speed !== null && s.speed > 0) return ["Em viagem", `a ${fmt(s.speed, "km/h", 0)}`];
-  if (s.charging) return ["A carregar", done ? `até ${done}` : s.power !== null ? `a ${fmt(s.power, s.powerUnit)}` : "neste momento"];
-  if (s.status === "plugged") return ["Estacionado", "e ligado à corrente"];
-  if (s.status === "scheduled") return ["Estacionado", "com carga agendada"];
-  return ["Estacionado", locked === null ? "e sem carregar" : locked ? "e trancado" : "e destrancado"];
+/** The two lines of the headline. `done` is the second one of a charge whose end is known. */
+function headline(s: State, locked: boolean | null, done: string | null, { t, fmt }: I18n): [string, string] {
+  if (s.speed !== null && s.speed > 0) return [t("On the road", "Em viagem"), t(`at ${fmt(s.speed, "km/h", 0)}`, `a ${fmt(s.speed, "km/h", 0)}`)];
+  if (s.charging) return [t("Charging", "A carregar"), done ? done : s.power !== null ? t(`at ${fmt(s.power, s.powerUnit)}`, `a ${fmt(s.power, s.powerUnit)}`) : t("right now", "neste momento")];
+  if (s.status === "plugged") return [t("Parked", "Estacionado"), t("and plugged in", "e ligado à corrente")];
+  if (s.status === "scheduled") return [t("Parked", "Estacionado"), t("charge scheduled", "com carga agendada")];
+  return [t("Parked", "Estacionado"), locked === null ? t("and not charging", "e sem carregar") : locked ? t("and locked", "e trancado") : t("and unlocked", "e destrancado")];
 }
 
 /** First screen of the "Agora" page: the car's state in words, its battery over time and four cards. */
@@ -76,47 +79,49 @@ export function Hero({
   onCheck: () => void;
   /** Modo Viagem is on: said here so that nobody forgets it. */
   travelling: boolean;
-  error: string | null;
+  error: string | Pair | null;
   onRetry: () => void;
 }) {
+  const loc = useI18n();
+  const { fmt, say, t, timeAgo } = loc;
   const s = readState(data);
   const admin = useAdminHint();
   const charge = useChargeView(data, report);
-  const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge)) : error ? ["Sem dados", "do carro"] : ["A ligar", "ao teu carro"];
+  const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge, loc), loc) : error ? [t("No data", "Sem dados"), t("from the car", "do carro")] : [t("Connecting", "A ligar"), t("to your car", "ao teu carro")];
   const first = data ? 0.1 : 0.56;
   const facts = [
     summary.ok.length ? `${summary.ok.join(", ")}.` : null,
-    s.inside !== null ? `Interior a ${fmt(s.inside, "°C", 0)}.` : null,
+    s.inside !== null ? t(`Cabin at ${fmt(s.inside, "°C", 0)}.`, `Interior a ${fmt(s.inside, "°C", 0)}.`) : null,
   ].filter(Boolean);
   const trip = report?.trips[0];
   const kmToday = report ? (report.days.find((x) => x.key === dayKey(new Date()))?.km ?? 0) : 0;
   const metrics = [
-    { icon: <IconBolt />, label: "Potência de carga", v: s.power !== null ? fmt(s.power, s.powerUnit) : null },
-    { icon: <IconGauge />, label: "Depósito", v: s.fuelPct !== null ? fmt(s.fuelPct, "%", 0) : null },
-    { icon: <IconThermo />, label: "Temperatura interior", v: s.inside !== null ? fmt(s.inside, "°C", 0) : null },
+    { icon: <IconBolt />, label: t("Charging power", "Potência de carga"), v: s.power !== null ? fmt(s.power, s.powerUnit) : null },
+    { icon: <IconGauge />, label: t("Fuel tank", "Depósito"), v: s.fuelPct !== null ? fmt(s.fuelPct, "%", 0) : null },
+    { icon: <IconThermo />, label: t("Cabin temperature", "Temperatura interior"), v: s.inside !== null ? fmt(s.inside, "°C", 0) : null },
   ]
     .filter((m) => m.v)
     .slice(0, s.range !== null ? 2 : 3);
 
   return (
-    <section aria-label="Estado atual do carro" className="stage">
+    <section aria-label={t("Current state of the car", "Estado atual do carro")} className="stage">
       <div className="hero">
         <div className="flex flex-wrap gap-2">
           {travelling ? (
-            <Link href="/settings" className="chip chip-travel a-rise" style={d(0.4)} data-testid="travel-note" title="Não há leituras automáticas. Carrega para abrires as Definições e desligares o Modo Viagem.">
+            <Link href="/settings" className="chip chip-travel a-rise" style={d(0.4)} data-testid="travel-note" title={t("There are no automatic readings. Press to open Settings and turn Travel Mode off.", "Não há leituras automáticas. Carrega para abrires as Definições e desligares o Modo Viagem.")}>
               <IconCar size={17} />
-              Modo Viagem ligado: só Atualizar lê o carro
+              {t("Travel Mode on: only Refresh reads the car", "Modo Viagem ligado: só Atualizar lê o carro")}
             </Link>
           ) : null}
           <span className="chip sheen a-wipe-right tabular" style={d(0.44)}>
-            {loading ? "A contactar o carro…" : reading ? reading : "Estado do carro"}
+            {loading ? t("Contacting the car…", "A contactar o carro…") : reading ? reading : t("State of the car", "Estado do carro")}
           </span>
           {!next || loading ? null : next.check ? (
-            <button onClick={onCheck} className="chip a-rise tabular" style={d(0.47)} title="Mostra a leitura automática que já deve ter sido feita. Não contacta o carro.">
+            <button onClick={onCheck} className="chip a-rise tabular" style={d(0.47)} title={t("Shows the automatic reading that should already be done. Doesn't contact the car.", "Mostra a leitura automática que já deve ter sido feita. Não contacta o carro.")}>
               {next.text}
             </button>
           ) : next.warning && admin ? (
-            <Link href="/admin" className="chip a-rise" style={d(0.47)} title="Ver o motivo na Administração">
+            <Link href="/admin" className="chip a-rise" style={d(0.47)} title={t("See why in Administration", "Ver o motivo na Administração")}>
               <IconAlert size={15} className="text-warning" />
               {next.text}
             </Link>
@@ -149,15 +154,15 @@ export function Hero({
           <div role="alert" className="blurb a-rise">
             <p>
               <IconAlert size={16} className="mr-1.5 inline align-[-3px] text-critical" />
-              Não foi possível obter os dados. {error}
+              {t("The data couldn't be read.", "Não foi possível obter os dados.")} {say(error)}
             </p>
             <button onClick={onRetry} className="mt-1 font-semibold underline underline-offset-4">
-              Tentar de novo
+              {t("Try again", "Tentar de novo")}
             </button>
           </div>
         ) : (
           <p key={data ? "data" : "wait"} className="blurb a-wipe-down" style={d(data ? 0.4 : 0.9)}>
-            {data ? facts.join(" ") : "O carro pode demorar até 30 segundos a responder."}
+            {data ? facts.join(" ") : t("The car can take up to 30 seconds to answer.", "O carro pode demorar até 30 segundos a responder.")}
           </p>
         )}
         {error ? null : <ChargeEta view={charge} delay={0.55} />}
@@ -170,7 +175,7 @@ export function Hero({
       <div className="rail">
         <section className="lcard big sheen a-card order-2 desk:order-none" style={d(0.8)}>
           <div className="flex items-center justify-between text-[calc(17*var(--u))] font-medium">
-            <h2>{s.range !== null ? "Autonomia" : "Bateria"}</h2>
+            <h2>{s.range !== null ? t("Range", "Autonomia") : t("Battery", "Bateria")}</h2>
             {s.charging ? <IconBolt size={20} /> : s.status === "plugged" ? <IconPlug size={20} /> : <IconBattery size={20} />}
           </div>
           {/* The range leads; the battery takes its place only when the car sends no range. */}
@@ -184,7 +189,7 @@ export function Hero({
             </div>
           ) : null}
           <ul className="flex min-h-[calc(20*var(--u))] justify-between text-[calc(14.5*var(--u))] font-medium">
-            {s.range !== null && s.soc !== null ? <li className="tabular whitespace-nowrap">{fmt(s.soc, "%", 0)} de bateria</li> : null}
+            {s.range !== null && s.soc !== null ? <li className="tabular whitespace-nowrap">{t(`${fmt(s.soc, "%", 0)} battery`, `${fmt(s.soc, "%", 0)} de bateria`)}</li> : null}
             {metrics.map((m) => (
               <li key={m.label} title={m.label} className="tabular flex items-center gap-[calc(6*var(--u))] whitespace-nowrap [&_svg]:h-[calc(17*var(--u))] [&_svg]:w-[calc(17*var(--u))]">
                 {m.icon}
@@ -197,9 +202,9 @@ export function Hero({
         <RowCard
           href="/history"
           delay={0.92}
-          small="Última viagem"
-          title={trip ? dayAndTime(trip.start) : "Sem viagens"}
-          sub={trip ? timeAgo(trip.end) : "Aparecem aqui depois de conduzires"}
+          small={t("Last trip", "Última viagem")}
+          title={trip ? dayAndTime(trip.start, loc) : t("No trips", "Sem viagens")}
+          sub={trip ? timeAgo(trip.end) : t("They appear here after you drive", "Aparecem aqui depois de conduzires")}
           value={trip ? fmt(trip.km, "", trip.km < 100 ? 1 : 0) : null}
           unit="km"
           icon={<IconRoute />}
@@ -207,9 +212,9 @@ export function Hero({
         <RowCard
           href="/history"
           delay={1.03}
-          small="Consumo"
-          title="Últimos 50 km"
-          sub={s.lifetime !== null ? `Média geral ${fmt(s.lifetime)}` : "Média da BYD"}
+          small={t("Consumption", "Consumo")}
+          title={t("Last 50 km", "Últimos 50 km")}
+          sub={s.lifetime !== null ? t(`Overall average ${fmt(s.lifetime)}`, `Média geral ${fmt(s.lifetime)}`) : t("BYD's average", "Média da BYD")}
           value={s.last50 !== null ? fmt(s.last50) : null}
           unit="kWh/100km"
           icon={<IconLeaf />}
@@ -217,9 +222,9 @@ export function Hero({
         <RowCard
           href="#details"
           delay={1.14}
-          small="Viatura"
-          title="Quilómetros"
-          sub={kmToday ? `Hoje ${fmt(kmToday, "km")}` : "Sem viagens hoje"}
+          small={t("Vehicle", "Viatura")}
+          title={t("Mileage", "Quilómetros")}
+          sub={kmToday ? t(`Today ${fmt(kmToday, "km")}`, `Hoje ${fmt(kmToday, "km")}`) : t("No trips today", "Sem viagens hoje")}
           value={s.odometer !== null ? fmt(s.odometer, "", 0) : null}
           unit="km"
           icon={<IconOdometer />}
@@ -231,7 +236,7 @@ export function Hero({
         className="a-rise absolute bottom-[calc(36*var(--u))] left-[calc(126*var(--u))] hidden items-center gap-2 text-[calc(14*var(--u))] font-medium [text-shadow:0_0_12px_rgba(4,16,24,.8)] hover:underline desk:flex"
         style={d(2.4)}
       >
-        Ver todos os detalhes <IconChevron size={16} />
+        {t("See all details", "Ver todos os detalhes")} <IconChevron size={16} />
       </a>
     </section>
   );
@@ -247,12 +252,12 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function dayAndTime(t: number): string {
-  const day = new Date(t).toDateString();
+function dayAndTime(at: number, { t, time, date }: I18n): string {
+  const day = new Date(at).toDateString();
   const y = new Date();
   y.setDate(y.getDate() - 1);
-  const label = day === new Date().toDateString() ? "Hoje" : day === y.toDateString() ? "Ontem" : new Date(t).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" });
-  return `${label}, ${hhmm(t)}`;
+  const label = day === new Date().toDateString() ? t("Today", "Hoje") : day === y.toDateString() ? t("Yesterday", "Ontem") : date(at, { day: "2-digit", month: "2-digit" });
+  return `${label}, ${time(at)}`;
 }
 
 function RowCard({ href, delay, small, title, sub, value, unit, icon }: { href: string; delay: number; small: string; title: string; sub: string; value: string | null; unit: string; icon: ReactNode }) {
@@ -314,6 +319,8 @@ function smooth(p: { x: number; y: number }[]): string {
  * Six ticks share the width: level on top, the curve, then the day or the time.
  */
 function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; soc: number | null; readAt: number | null }) {
+  const loc = useI18n();
+  const { fmt, t } = loc;
   const id = useId();
   const [box, { w, h }] = useSize();
   /** The reading under the mouse or finger, by its time. */
@@ -353,7 +360,7 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
   if (!view)
     return (
       <div className="forecast">
-        <p className="lcard px-5 py-4 text-sm">{report ? "O gráfico da bateria aparece depois de algumas leituras do carro." : "A carregar o histórico da bateria…"}</p>
+        <p className="lcard px-5 py-4 text-sm">{report ? t("The battery chart appears after a few readings of the car.", "O gráfico da bateria aparece depois de algumas leituras do carro.") : t("Loading the battery history…", "A carregar o histórico da bateria…")}</p>
       </div>
     );
 
@@ -365,7 +372,7 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
   const line = w ? smooth(view.line.map((p) => ({ x: x(p.t), y: y(p.soc) }))) : "";
   // The "short" weekday is still the whole word in pt-PT ("segunda"), too wide for six labels on a phone.
   const weekday = (t: number, long: boolean) => {
-    const name = new Date(t).toLocaleDateString("pt-PT", { weekday: "long" }).replace("-feira", "");
+    const name = loc.date(t, { weekday: "long" }).replace("-feira", "");
     return long ? name : name.slice(0, 3);
   };
   const label = (t: number, long: boolean) =>
@@ -373,7 +380,7 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
       ? weekday(t, long)
       : view.end - view.start > DAY
         ? `${weekday(t, long)} ${new Date(t).getHours()}h`
-        : hhmm(t);
+        : loc.time(t);
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const t = view.start + ((e.clientX - e.currentTarget.getBoundingClientRect().left) / w) * (view.end - view.start);
@@ -385,12 +392,12 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
   const trip = during(report?.trips);
 
   return (
-    <section className="forecast" aria-label="Bateria ao longo do tempo">
+    <section className="forecast" aria-label={t("Battery over time", "Bateria ao longo do tempo")}>
       <ol className="temps">
         {view.ticks.map((k, i) => (
           <li key={i} className="tabular a-rise" style={d(0.2 + i * 0.07)}>
             {fmt(k.soc, "", 0)}%
-            {k.charged ? <IconBolt aria-hidden={false} aria-label="Carregou" /> : k.drove ? <IconRoute aria-hidden={false} aria-label="Viagem" /> : null}
+            {k.charged ? <IconBolt aria-hidden={false} aria-label={t("Charged", "Carregou")} /> : k.drove ? <IconRoute aria-hidden={false} aria-label={t("Trip", "Viagem")} /> : null}
           </li>
         ))}
       </ol>
@@ -404,7 +411,7 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
       >
         <div ref={box} className="h-full">
           {w ? (
-            <svg width={w} height={h} className="block overflow-visible" role="img" aria-label={`Bateria: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`}>
+            <svg width={w} height={h} className="block overflow-visible" role="img" aria-label={t(`Battery: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`, `Bateria: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`)}>
               <defs>
                 <linearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1="0" x2={w} y1="0" y2="0">
                   <stop stopColor="#fff" stopOpacity="0.55" />
@@ -439,10 +446,10 @@ function SocForecast({ report, soc, readAt }: { report: HistoryReport | null; so
         {point ? (
           <div className="wave-tip pop tabular" role="status" style={{ left: `clamp(var(--tip) / 2, ${x(point.t).toFixed(1)}px, 100% - var(--tip) / 2)` }}>
             <span className="block text-ink-2">
-              {new Date(point.t).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "short" }).replace("-feira", "").replace(".", "")}, {hhmm(point.t)}
+              {loc.date(point.t, { weekday: "long", day: "numeric", month: "short" }).replace("-feira", "").replace(".", "")}, {loc.time(point.t)}
             </span>
             <span className="block text-base font-semibold">{fmt(point.soc, "", 0)}%</span>
-            {charge ? <span className="block">A carregar: de {fmt(charge.socStart, "", 0)}% a {fmt(charge.socEnd, "", 0)}%</span> : trip ? <span className="block">Em viagem: {fmt(trip.km, "km")}</span> : null}
+            {charge ? <span className="block">{t(`Charging: from ${fmt(charge.socStart, "", 0)}% to ${fmt(charge.socEnd, "", 0)}%`, `A carregar: de ${fmt(charge.socStart, "", 0)}% a ${fmt(charge.socEnd, "", 0)}%`)}</span> : trip ? <span className="block">{t(`On the road: ${fmt(trip.km, "km")}`, `Em viagem: ${fmt(trip.km, "km")}`)}</span> : null}
           </div>
         ) : null}
       </div>

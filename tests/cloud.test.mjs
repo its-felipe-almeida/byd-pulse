@@ -102,7 +102,7 @@ test("the script sends the data encrypted, once, and stops the dashboard here", 
   const res = await local.request("/login");
   await local.stop();
   assert.equal(res.status, 503);
-  assert.match(res.text, /nuvem/);
+  assert.match(res.text, /cloud/);
 });
 
 test("both servers have the data and the saved password, without asking BYD", { skip }, async () => {

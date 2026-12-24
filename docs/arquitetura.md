@@ -78,6 +78,7 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`src/lib/users/upgrade.ts`](../src/lib/users/upgrade.ts) | Passa os dados da versão de um só utilizador para o dono |
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Cria, verifica e termina sessões |
 | [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Nome do cookie `byd_admin`, que só mostra o ícone da Administração no menu |
+| [`src/lib/i18n/server-text.ts`](../src/lib/i18n/server-text.ts) | Tradução dos textos que o servidor escreve. Vê [Línguas](#línguas) |
 | [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limita as tentativas de login |
 | [`src/lib/security/`](../src/lib/security) | `request.ts` verifica a origem e o tamanho dos pedidos, `files.ts` as permissões dos ficheiros, `secret.ts` cifra palavras-passe e sessões da BYD |
 | [`scripts/secure.mjs`](../scripts/secure.mjs) | Servidor HTTPS à frente do Next.js. Vê [HTTPS](https.md) |
@@ -117,6 +118,8 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 | [`login-form.tsx`](../src/components/login-form.tsx) | Formulário de login |
 | [`live.tsx`](../src/components/live.tsx) | Ligação em tempo real, painel de eventos e nomes legíveis dos campos |
 | [`nav.tsx`](../src/components/nav.tsx) | Barra lateral, cabeçalho, rodapé e redirecionamento quando a sessão termina |
+| [`language.tsx`](../src/components/language.tsx) | Língua da página, seletores e título do separador |
+| [`message-page.tsx`](../src/components/message-page.tsx) | Página não encontrada e erro inesperado |
 | [`analytics.tsx`](../src/components/analytics.tsx) | Pergunta do consentimento e contagem das páginas |
 | [`maps-button.tsx`](../src/components/maps-button.tsx) | Botão que abre o Google Maps |
 | [`trip-map.tsx`](../src/components/trip-map.tsx) | Mapa sem biblioteca externa |
@@ -127,7 +130,24 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 
 [`src/lib/analytics/`](../src/lib/analytics) corre só no browser: `events.ts` tem a lista do que pode ser enviado ao [Firebase Analytics](analytics.md) e `track.ts` envia.
 
-[`src/lib/format.ts`](../src/lib/format.ts) é usado dos dois lados. Converte os valores da BYD em números, datas e textos, e concentra o significado dos códigos, por exemplo porta aberta ou trancada.
+[`src/lib/format.ts`](../src/lib/format.ts) é usado dos dois lados. Converte os valores da BYD em números e datas e interpreta o estado da carga. O que depende da língua, como datas por extenso, preços e o nome de cada código (porta aberta ou trancada), está em [`src/lib/i18n/index.ts`](../src/lib/i18n/index.ts).
+
+### Línguas
+
+**Todo o texto que uma pessoa lê existe em inglês e em português**, escrito lado a lado:
+
+| Onde | Como |
+|---|---|
+| Num componente | `const { t } = useI18n()` e depois `t("Trips", "Viagens")` |
+| Numa constante fora de um componente | `pair("Trips", "Viagens")`, mostrado com `t(par)` |
+| No servidor: erros e eventos | Só em português, com a tradução em `TEXTS`, no `server-text.ts`. A página mostra-o com `say(texto)` |
+| Datas, números e preços | `fmt`, `fmtDate`, `money`, `time`, `date` e `decimal`, do `useI18n()`. Nunca uma língua fixa |
+
+O servidor escreve só em português porque parte desses textos fica gravada: os eventos e o último erro de cada pessoa. São traduzidos ao mostrar, por isso nada do que está gravado muda, e os antigos também aparecem em inglês.
+
+A língua está no cookie `byd_lang`, que o layout lê antes de desenhar a página: ela já chega na língua certa. O inglês é britânico (dia antes do mês e 24 horas). A lógica nunca compara textos mostrados: usa os códigos da BYD, não palavras como «Aberta».
+
+`tests/i18n.test.mjs` falha se um texto estiver só numa das línguas, se as duas versões tiverem valores diferentes ou se um texto do servidor não tiver tradução.
 
 ## Como circulam os dados
 
@@ -177,7 +197,7 @@ Foram tomadas por razões concretas. Convém não as desfazer sem querer.
 | A hora de cada leitura é a do carro | A hora de receção pode ser muito posterior |
 | Só entram no histórico leituras que mudam algo, ou uma por hora | Mantém o ficheiro pequeno |
 | As respostas em bruto ficam em disco e fora da memória | Permitem diagnosticar viagens antigas sem pesar no servidor |
-| O texto da interface é português de Portugal e os endereços são em inglês | Os endereços antigos em português são redirecionados em `next.config.ts` |
+| A interface está em inglês, por omissão, e em português de Portugal. Os endereços são em inglês | Os endereços antigos em português são redirecionados em `next.config.ts` |
 | Só entra quem o dono autoriza | Uma conta BYD válida não chega: qualquer pessoa na rede poderia ter uma |
 | Um `users.json` danificado fecha o painel | Lido como vazio, deixaria o próximo a entrar ficar dono |
 | O Analytics só envia valores de uma lista fixa, e só depois do consentimento | O painel tem posições, matrículas e e-mails, que não podem ir para a Google |
@@ -200,7 +220,7 @@ Para acrescentar uma fotografia: escurece-a, coloca-a em `src/assets/backgrounds
 npm run dev      # servidor de desenvolvimento
 npm run lint     # ESLint
 npm run build    # compila e verifica os tipos
-npm test         # depois do build: pessoas, passagem de dados, preços e estimativa da carga
+npm test         # depois do build: pessoas, passagem de dados, preços, estimativa da carga e línguas
 ```
 
 Os testes, em `tests/`, precisam de Node.js 22.18 ou mais recente e do `openssl`. Usam uma BYD a fingir e pastas temporárias: nunca contactam a BYD nem tocam em `data/`. Os do modo Vercel (`cloud.test.mjs`) são saltados, a não ser que indiques um PostgreSQL com PostgREST: as variáveis estão no início do ficheiro. Antes de publicar, corre os três.
@@ -211,9 +231,11 @@ O projeto usa Next.js 16, com diferenças em relação a versões anteriores. Co
 
 ### Tarefas comuns
 
+**Novo texto:** escreve-o nas duas línguas, como indica [Línguas](#línguas).
+
 **Nova definição:** acrescenta-a em `SETTINGS`, no `schema.ts`, e lê-a com `setting()`, `flag()` ou `numSetting()`, que recebem a pessoa. O campo aparece sozinho em Definições. Marca `restart` se a recolha tiver de reiniciar e `relogin` se mudar a conta.
 
-**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora, com a conta do administrador. Mostra-o no cartão certo em `dashboard.tsx`, junta-o a `SHOWN`, no `visible.ts`, para as outras pessoas também o receberem, e dá-lhe um nome legível em `FIELDS`, no `live.tsx`. Junta-o também ao carro fictício dos testes, em `tests/sample-car.mjs`.
+**Novo campo da BYD:** procura o nome em «Todos os dados», na página Agora, com a conta do administrador. Mostra-o no cartão certo em `dashboard.tsx`, junta-o a `SHOWN`, no `visible.ts`, para as outras pessoas também o receberem, e dá-lhe um nome legível em `FIELDS`, no `live.tsx`, nas duas línguas. Junta-o também ao carro fictício dos testes, em `tests/sample-car.mjs`.
 
 **Novo ficheiro de dados:** grava-o com `writePrivate()` ou `appendPrivate()`, para também ir para a Supabase, e junta-o a `forget()`, no `mirror.ts`, se ficar em memória. Acrescenta-o à lista em [Supabase](supabase.md#pulse_docs).
 

@@ -43,7 +43,7 @@ export const POST = stored(async (req: Request) => {
     const v = field === "country" ? str(field).toUpperCase() : str(field);
     if (!v) continue;
     const def = SETTINGS.find((d) => d.key === key)!;
-    if (def.options && !def.options.some((o) => o.value === v)) return Response.json({ error: `Valor inválido em "${def.label}".` }, { status: 400 });
+    if (def.options && !def.options.some((o) => o.value === v)) return Response.json({ error: `Valor inválido em "${def.label.pt}".` }, { status: 400 });
     if (key === "BYD_COUNTRY_CODE" && !/^[A-Z]{2}$/.test(v)) return Response.json({ error: "O código do país tem duas letras, por exemplo PT." }, { status: 400 });
     if (key === "BYD_LANGUAGE" && !/^[a-z]{2}(-[A-Za-z]{2})?$/.test(v)) return Response.json({ error: "Idioma inválido, por exemplo pt." }, { status: 400 });
     if (key === "BYD_TIME_ZONE") {

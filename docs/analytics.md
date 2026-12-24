@@ -48,7 +48,7 @@ O Google Analytics guarda cookies que não são necessários ao painel, por isso
 
 ## O que é enviado
 
-Cada evento leva também a página, com um título e um endereço fixos, sem parâmetros. A lista está em [`events.ts`](../src/lib/analytics/events.ts).
+Cada evento leva também a página, com um título e um endereço fixos, sem parâmetros. O título e os valores são os mesmos nas duas línguas do painel, para os relatórios não se dividirem. A lista está em [`events.ts`](../src/lib/analytics/events.ts).
 
 | Evento | Quando | Parâmetros |
 |---|---|---|

@@ -91,7 +91,7 @@ export async function applySettings(
   if (travelling !== wasTravelling) noteTravel(uid, travelling);
   if (restart) restartCollector(uid);
   if (changed.length) {
-    const names = defs.filter((d) => d.kind !== "secret").map((d) => (d.key === "BYD_TRAVEL_MODE" ? `Modo Viagem ${travelling ? "ligado" : "desligado"}` : d.label));
+    const names = defs.filter((d) => d.kind !== "secret").map((d) => (d.key === "BYD_TRAVEL_MODE" ? travelling ? "Modo Viagem ligado" : "Modo Viagem desligado" : d.label.pt));
     if (defs.some((d) => d.kind === "secret")) names.push("palavra-passe");
     record(uid, { vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names.join(", ")}` });
   }

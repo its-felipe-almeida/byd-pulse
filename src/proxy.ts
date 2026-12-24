@@ -2,12 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pullDocs } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
+import { LANG_COOKIE, asLang } from "@/lib/i18n/lang";
+import { serverText } from "@/lib/i18n/server-text";
 import { ADMIN_HINT } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
 /** Pages and files anyone may open: the login page and what it needs. /api/cron asks for its own secret. */
-const PUBLIC = [/^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
+const PUBLIC = [/^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
 
 function basicPassword(header: string): string | null {
   if (!header.startsWith("Basic ")) return null;
@@ -23,14 +25,16 @@ function basicPassword(header: string): string | null {
  * through the browser are refused here, for every route.
  */
 export async function proxy(request: NextRequest) {
-  if (!hostAllowed(request.headers)) return new NextResponse("Endereço não permitido", { status: 421 });
+  // Answers read as they are, without a page to translate them.
+  const say = (text: string) => serverText(asLang(request.cookies.get(LANG_COOKIE)?.value), text);
+  if (!hostAllowed(request.headers)) return new NextResponse(say("Endereço não permitido"), { status: 421 });
 
   const basic = process.env.DASHBOARD_PASSWORD;
   // The cron job uses the same header for its own secret.
   if (basic && request.nextUrl.pathname !== "/api/cron") {
     const given = basicPassword(request.headers.get("authorization") ?? "");
     if (given === null || !sameSecret(given, basic)) {
-      return new NextResponse("Autenticação necessária", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="BYD Pulse"' } });
+      return new NextResponse(say("Autenticação necessária"), { status: 401, headers: { "WWW-Authenticate": 'Basic realm="BYD Pulse"' } });
     }
   }
 
@@ -48,7 +52,7 @@ export async function proxy(request: NextRequest) {
   if (cloudError || (!CLOUD && !server.ready)) {
     const problem = cloudError ?? server.problem ?? "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
     if (isApi) return NextResponse.json({ error: problem }, { status: 503 });
-    return new NextResponse(problem, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return new NextResponse(say(problem), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   const reads = request.method === "GET" || request.method === "HEAD";
   if ((isApi && crossSite(request.headers)) || (!reads && !sameOrigin(request.headers))) {

@@ -1,3 +1,5 @@
+import { LOCALE, pair, type Lang } from "../i18n/lang.ts";
+
 /**
  * When a charge in progress reaches 80 % and 100 %, and how long one would take if it started now. Pure calculation:
  * it only uses readings the dashboard already has, never asks for new ones. See docs/historico.md, "Estimativa da carga".
@@ -264,14 +266,14 @@ export function duration(ms: number): string {
 const parts = (t: number, timeZone?: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 
 /** "18:32" today, with the day otherwise. Rounded to 5 min: more would look more exact than it is. */
-export function clock(at: number, now: number, timeZone?: string): { time: string; day: string | null } {
+export function clock(at: number, now: number, lang: Lang, timeZone?: string): { time: string; day: string | null } {
   const t = Math.round(at / (5 * MIN)) * 5 * MIN;
-  const time = new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone });
+  const time = new Date(t).toLocaleTimeString(LOCALE[lang], { hour: "2-digit", minute: "2-digit", timeZone });
   const today = parts(now, timeZone);
   const key = parts(t, timeZone);
   if (key === today) return { time, day: null };
   const days = Math.round((Date.parse(key) - Date.parse(today)) / (24 * HOUR));
-  if (days === 1) return { time, day: "amanhã" };
-  if (days === -1) return { time, day: "ontem" };
-  return { time, day: new Date(t).toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", timeZone }).replace(".", "") };
+  if (days === 1) return { time, day: pair("tomorrow", "amanhã")[lang] };
+  if (days === -1) return { time, day: pair("yesterday", "ontem")[lang] };
+  return { time, day: new Date(t).toLocaleDateString(LOCALE[lang], { weekday: "short", day: "numeric", timeZone }).replace(".", "") };
 }

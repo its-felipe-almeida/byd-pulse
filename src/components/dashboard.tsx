@@ -4,26 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
-import {
-  CHARGE_LABEL,
-  DOOR,
-  LOCK,
-  WINDOW,
-  bydMinutesLeft,
-  cablePlugged,
-  chargeStatus,
-  fmt,
-  fmtDate,
-  normalizeUnit,
-  num,
-  seatLevel,
-  sentry,
-  steeringHeat,
-  str,
-  timeAgo,
-  tireUnit,
-  toDate,
-} from "@/lib/format";
+import { CHARGE_LABEL, bydMinutesLeft, cablePlugged, chargeStatus, normalizeUnit, num, str, tireUnit, toDate } from "@/lib/format";
 import { DistributionBar } from "./charts";
 import {
   IconAlert,
@@ -55,7 +36,10 @@ import { TripMap } from "./trip-map";
 import { Hero, type NextChip, type Summary } from "./hero";
 import type { LiveEvent } from "@/lib/live/types";
 import { TRAVEL_NOTE } from "@/lib/settings/schema";
+import { i18n, problem, type I18n } from "@/lib/i18n";
+import { pair, type Pair } from "@/lib/i18n/lang";
 import type { HistoryReport, NextReading } from "@/lib/history/types";
+import { useI18n } from "./language";
 
 type VehiclesResponse = { vehicles: Json[]; error?: string; loginPausedUntil?: number | null; travelMode?: boolean };
 
@@ -90,11 +74,13 @@ let openDecided = false;
 const LOOK_AFTER_MS = [20_000, 40_000, 70_000, 110_000, 185_000];
 
 export function Dashboard() {
+  const loc = useI18n();
+  const { t } = loc;
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
   const [vin, setVin] = useState<string | null>(null);
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | Pair | null>(null);
   const [report, setReport] = useState<HistoryReport | null>(null);
   const [reportKey, setReportKey] = useState(0);
   const [pausedUntil, setPausedUntil] = useState<number | null>(null);
@@ -119,7 +105,7 @@ export function Dashboard() {
       })
       .catch((e: Error) => {
         track("load_error", { page: "home" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, []);
 
@@ -152,7 +138,7 @@ export function Dashboard() {
       } catch (e) {
         const timeout = (e as Error).name === "TimeoutError";
         track("car_refresh", { trigger, result: timeout ? "timeout" : "error" });
-        setError(timeout ? "O carro não respondeu a tempo." : (e as Error).message);
+        setError(timeout ? "O carro não respondeu a tempo." : problem(e));
       } finally {
         setLoading(false);
         reading.current = false;
@@ -194,7 +180,10 @@ export function Dashboard() {
         if (pausedNow) {
           if (!have)
             setError(
-              `A BYD recusou o último login. O painel não contacta a BYD até às ${new Date(pausedUntil ?? 0).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}; depois carrega em Atualizar.`,
+              pair(
+                `BYD refused the last login. The dashboard doesn't contact BYD until ${i18n("en").time(pausedUntil ?? 0)}; after that, press Refresh.`,
+                `A BYD recusou o último login. O painel não contacta a BYD até às ${i18n("pt").time(pausedUntil ?? 0)}; depois carrega em Atualizar.`,
+              ),
             );
           return;
         }
@@ -314,7 +303,8 @@ export function Dashboard() {
 
   const noCars = vehicles !== null && !vehicles.length;
   const vehicle = data?.vehicle ?? vehicles?.find((v) => v.vin === vin) ?? null;
-  const name = str(vehicle?.autoAlias) ?? str(vehicle?.outModelType) ?? str(vehicle?.modelName) ?? "O meu carro";
+  const { time } = loc;
+  const name = str(vehicle?.autoAlias) ?? str(vehicle?.outModelType) ?? str(vehicle?.modelName) ?? t("My car", "O meu carro");
   const model = str(vehicle?.outModelType) ?? str(vehicle?.modelName);
   const plate = str(vehicle?.autoPlate);
 
@@ -331,11 +321,11 @@ export function Dashboard() {
             ["BYD Pulse", model !== name ? model : null].filter(Boolean).join(" · ")
           )
         }
-        title={vehicle ? name : "O teu carro"}
+        title={vehicle ? name : t("Your car", "O teu carro")}
       >
         <VehicleSelect vehicles={vehicles} vin={vin} onChange={setVin} />
         {allData ? (
-          <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title="Pesquisar em todos os dados" aria-label="Pesquisar em todos os dados">
+          <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title={t("Search all data", "Pesquisar em todos os dados")} aria-label={t("Search all data", "Pesquisar em todos os dados")}>
             <IconSearch size={21} />
           </button>
         ) : null}
@@ -346,12 +336,12 @@ export function Dashboard() {
           disabled={loading || !vin || paused}
           title={
             paused
-              ? `O login na BYD está em pausa até às ${new Date(pausedUntil ?? 0).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`
+              ? t(`BYD login is paused until ${time(pausedUntil ?? 0)}`, `O login na BYD está em pausa até às ${time(pausedUntil ?? 0)}`)
               : stale
-                ? "A última verificação tem mais de 10 minutos. Carrega para pedir dados novos ao carro."
-                : "Atualizar: pede dados novos ao carro. Cada atualização acorda o carro."
+                ? t("The last check is more than 10 minutes old. Press to ask the car for new data.", "A última verificação tem mais de 10 minutos. Carrega para pedir dados novos ao carro.")
+                : t("Refresh: asks the car for new data. Each refresh wakes the car up.", "Atualizar: pede dados novos ao carro. Cada atualização acorda o carro.")
           }
-          aria-label={loading ? "A contactar o carro" : stale ? "Atualizar: a última verificação tem mais de 10 minutos" : "Atualizar"}
+          aria-label={loading ? t("Contacting the car", "A contactar o carro") : stale ? t("Refresh: the last check is more than 10 minutes old", "Atualizar: a última verificação tem mais de 10 minutos") : t("Refresh", "Atualizar")}
           className={`tool disabled:cursor-not-allowed ${stale ? "tool-stale" : ""}`}
         >
           <IconRefresh size={21} className={loading ? "animate-spin" : ""} />
@@ -361,11 +351,11 @@ export function Dashboard() {
       {noCars ? null : (
         <Hero
           data={data}
-          summary={summarize(data?.realtime ?? null)}
+          summary={summarize(data?.realtime ?? null, loc)}
           loading={loading}
-          reading={data ? readingTime(data) : null}
+          reading={data ? readingTime(data, loc) : null}
           report={report}
-          next={report ? nextReading(report.collector.next, now) : null}
+          next={report ? nextReading(report.collector.next, now, loc) : null}
           onCheck={() => {
             void peek();
             setReportKey((k) => k + 1);
@@ -379,8 +369,8 @@ export function Dashboard() {
       <main id="details" className={`page details mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-6 desk:max-w-none ${noCars ? "page-top pt-8" : "pt-6"}`}>
         {noCars ? (
           <Card>
-            <EmptyState icon={<IconCar />} title="Nenhum veículo nesta conta">
-              Confirme que o e-mail em BYD_USERNAME é o mesmo da app BYD e que o carro aparece lá.
+            <EmptyState icon={<IconCar />} title={t("No vehicle in this account", "Nenhum veículo nesta conta")}>
+              {t("Check that you signed in with the same e-mail as in the BYD app and that the car appears there.", "Confirme que o e-mail em BYD_USERNAME é o mesmo da app BYD e que o carro aparece lá.")}
             </EmptyState>
           </Card>
         ) : null}
@@ -397,15 +387,16 @@ function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 function Overview({ data, searches }: { data: OverviewResponse; searches: number }) {
+  const { t } = useI18n();
   const rt = data.realtime;
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <SectionTitle>Localização e consumo</SectionTitle>
+      <SectionTitle>{t("Location and consumption", "Localização e consumo")}</SectionTitle>
       <LocationCard gps={data.gps} error={data.errors.gps} />
       <ConsumptionCard energy={data.energy} rt={rt} error={data.errors.energy} />
       <DistributionCard energy={data.energy} />
 
-      <SectionTitle>Estado do veículo</SectionTitle>
+      <SectionTitle>{t("Vehicle state", "Estado do veículo")}</SectionTitle>
       <SecurityCard rt={rt} />
       <TiresCard rt={rt} />
       <ClimateCard rt={rt} />
@@ -413,7 +404,7 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
       <ChargingCard ch={data.charging} rt={rt} error={data.errors.charging} />
       <NotificationsCard items={data.notifications} error={data.errors.notifications} />
 
-      <SectionTitle>Veículo</SectionTitle>
+      <SectionTitle>{t("Vehicle", "Veículo")}</SectionTitle>
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
       <VehicleCard vehicle={data.vehicle} />
       {data.allData ? (
@@ -426,33 +417,45 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
   );
 }
 
+// BYD's codes: doors 1 open, 0 closed; locks 2 locked, 1 unlocked; windows 2 open, 1 closed. Any other says nothing.
+const OPEN_DOOR = 1;
+const LOCKED = 2;
+const UNLOCKED = 1;
+const OPEN_WINDOW = 2;
+const isDoorState = (v: unknown) => v === 0 || v === 1;
+const isLockState = (v: unknown) => v === 1 || v === 2;
+const isWindowState = isLockState;
+/** Seat and steering wheel heating: 1 is off. */
+const isOff = (v: unknown) => Number(v) === 1;
+
 /** Doors, tyres and systems in a few words for the first screen: what is fine, and what needs a look. */
-function summarize(rt: Json | null): Summary {
+function summarize(rt: Json | null, { t }: I18n): Summary {
   const ok: string[] = [];
   const warnings: string[] = [];
   if (!rt) return { locked: null, ok, warnings };
-  const locks = DOORS.map(([, , k]) => LOCK(rt[k])).filter(Boolean);
-  const locked = locks.length ? locks.every((l) => l === "Trancada") : null;
-  if (locked === false) warnings.push("Destrancado");
-  const doors = [...DOORS.map(([, k]) => DOOR(rt[k])), DOOR(rt.backCover ?? rt.trunkLid), DOOR(rt.forehold)].filter(Boolean);
-  const windows = WINDOWS.map(([, k]) => WINDOW(rt[k])).filter(Boolean);
+  const locks = DOORS.map(([, , k]) => rt[k]).filter(isLockState);
+  const locked = locks.length ? locks.every((l) => l === LOCKED) : null;
+  if (locked === false) warnings.push(t("Unlocked", "Destrancado"));
+  const doors = [...DOORS.map(([, k]) => rt[k]), rt.backCover ?? rt.trunkLid, rt.forehold].filter(isDoorState);
+  const windows = WINDOWS.map(([, k]) => rt[k]).filter(isWindowState);
   const openings = [...doors, ...windows];
-  const openDoors = doors.filter((s) => s === "Aberta").length;
-  const openWindows = windows.filter((s) => s === "Aberta").length;
-  if (openDoors) warnings.push(openDoors === 1 ? "1 porta aberta" : `${openDoors} portas abertas`);
-  if (openWindows) warnings.push(openWindows === 1 ? "1 vidro aberto" : `${openWindows} vidros abertos`);
-  if (openings.length && !openDoors && !openWindows) ok.push("portas e vidros fechados");
+  const openDoors = doors.filter((v) => v === OPEN_DOOR).length;
+  const openWindows = windows.filter((v) => v === OPEN_WINDOW).length;
+  if (openDoors) warnings.push(openDoors === 1 ? t("1 door open", "1 porta aberta") : t(`${openDoors} doors open`, `${openDoors} portas abertas`));
+  if (openWindows) warnings.push(openWindows === 1 ? t("1 window open", "1 vidro aberto") : t(`${openWindows} windows open`, `${openWindows} vidros abertos`));
+  if (openings.length && !openDoors && !openWindows) ok.push(t("doors and windows closed", "portas e vidros fechados"));
   const tpms = num(rt.tirepressureSystem, { negativeIsNull: true });
-  if (tpms !== null) (tpms > 0 ? warnings : ok).push(tpms > 0 ? "Alerta nos pneus" : "pneus sem alertas");
+  if (tpms !== null) (tpms > 0 ? warnings : ok).push(tpms > 0 ? t("Tyre alert", "Alerta nos pneus") : t("no tyre alerts", "pneus sem alertas"));
   const systems = SYSTEMS.filter(([, k]) => k !== "tirepressureSystem").map(([, k]) => num(rt[k], { negativeIsNull: true })).filter((v) => v !== null);
   const alerts = systems.filter((v) => v > 0).length;
-  if (alerts) warnings.push(`${alerts} ${alerts === 1 ? "alerta" : "alertas"} de sistema`);
-  else if (systems.length) ok.push("sistemas sem alertas");
+  if (alerts) warnings.push(t(`${alerts} system ${alerts === 1 ? "alert" : "alerts"}`, `${alerts} ${alerts === 1 ? "alerta" : "alertas"} de sistema`));
+  else if (systems.length) ok.push(t("no system alerts", "sistemas sem alertas"));
   if (ok.length) ok[0] = ok[0][0].toUpperCase() + ok[0].slice(1);
   return { locked, ok, warnings };
 }
 
 function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json | null; error?: string }) {
+  const { fmt, t } = useI18n();
   const cum = (energy?.cumulativeEnergyConsumption ?? {}) as Json;
   const near = (energy?.nearestEnergyConsumption ?? {}) as Json;
   const lifetime = num(cum.avgEvConsumption) ?? num(rt?.totalEnergy);
@@ -463,29 +466,29 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
   const max = Math.max(lifetime ?? 0, last50 ?? 0) || 1;
   return (
     <Card
-      title="Consumo"
+      title={t("Consumption", "Consumo")}
       icon={<IconLeaf size={16} />}
-      subtitle="Médias calculadas pela BYD"
+      subtitle={t("Averages worked out by BYD", "Médias calculadas pela BYD")}
       error={error}
       className="md:col-span-2"
       action={
         <Link href="/history" className="text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
-          Ver por viagem →
+          {t("See by trip →", "Ver por viagem →")}
         </Link>
       }
     >
       <div className="grid gap-6 sm:grid-cols-[1fr_1.1fr] sm:items-center">
         <div className="grid grid-cols-2 gap-4">
-          <Stat label="Média geral" value={fmt(lifetime)} unit={unit} size="lg" />
-          <Stat label="Últimos 50 km" value={fmt(last50)} unit={normalizeUnit(near.evUnit) || "kWh/100km"} size="lg" />
-          <Stat label="Energia nos últimos 50 km" value={fmt(num(near.evConsumption))} unit={normalizeUnit(near.evValueUnit) || "kWh"} />
-          {oil !== null ? <Stat label="Média de combustível" value={fmt(oil)} unit={normalizeUnit(cum.oilUnit)} /> : null}
+          <Stat label={t("Overall average", "Média geral")} value={fmt(lifetime)} unit={unit} size="lg" />
+          <Stat label={t("Last 50 km", "Últimos 50 km")} value={fmt(last50)} unit={normalizeUnit(near.evUnit) || "kWh/100km"} size="lg" />
+          <Stat label={t("Energy in the last 50 km", "Energia nos últimos 50 km")} value={fmt(num(near.evConsumption))} unit={normalizeUnit(near.evValueUnit) || "kWh"} />
+          {oil !== null ? <Stat label={t("Average fuel use", "Média de combustível")} value={fmt(oil)} unit={normalizeUnit(cum.oilUnit)} /> : null}
         </div>
         {lifetime !== null && last50 !== null ? (
           <div className="rounded-xl bg-surface-2 p-4">
             {[
-              { label: "Últimos 50 km", v: last50, color: "var(--series-1)" },
-              { label: "Média geral", v: lifetime, color: "var(--axis)" },
+              { label: t("Last 50 km", "Últimos 50 km"), v: last50, color: "var(--series-1)" },
+              { label: t("Overall average", "Média geral"), v: lifetime, color: "var(--axis)" },
             ].map((b) => (
               <div key={b.label} className="mb-3 last:mb-0">
                 <div className="mb-1.5 flex justify-between text-xs">
@@ -501,7 +504,11 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
               <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-2">
                 {delta < 0 ? <IconCheck size={14} className="text-good" /> : <IconAlert size={14} className="text-warning" />}
                 <span>
-                  Nos últimos 50 km gastou <span className="font-semibold text-ink">{fmt(Math.abs(delta), "%", 0)} {delta < 0 ? "menos" : "mais"}</span> do que a sua média.
+                  {t("In the last 50 km you used", "Nos últimos 50 km gastou")}{" "}
+                  <span className="font-semibold text-ink">
+                    {fmt(Math.abs(delta), "%", 0)} {delta < 0 ? t("less", "menos") : t("more", "mais")}
+                  </span>{" "}
+                  {t("than your average.", "do que a sua média.")}
                 </span>
               </p>
             ) : null}
@@ -513,12 +520,13 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
 }
 
 function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
+  const { t, timeAgo } = useI18n();
   const lat = num(gps?.latitude);
   const lon = num(gps?.longitude);
   const valid = lat !== null && lon !== null && !(lat === 0 && lon === 0);
   return (
     <Card
-      title="Localização"
+      title={t("Location", "Localização")}
       icon={<IconPin size={16} />}
       className="md:col-span-2 xl:col-span-1"
       subtitle={gps ? `GPS ${timeAgo(gps.gpsTimeStamp ?? gps.time)}` : undefined}
@@ -545,8 +553,8 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
           </div>
         </div>
       ) : (
-        <EmptyState icon={<IconPin />} title="Localização indisponível">
-          O carro ainda não enviou a posição GPS.
+        <EmptyState icon={<IconPin />} title={t("Location unavailable", "Localização indisponível")}>
+          {t("The car hasn't sent its GPS position yet.", "O carro ainda não enviou a posição GPS.")}
         </EmptyState>
       )}
     </Card>
@@ -554,92 +562,95 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
 }
 
 function DistributionCard({ energy }: { energy: Json | null }) {
+  const { t } = useI18n();
   const near = (energy?.nearestEnergyConsumption ?? {}) as Json;
   const parts = [
-    { label: "Tração", value: num(near.driveDistribution) ?? 0 },
-    { label: "Climatização", value: num(near.airDistribution) ?? 0 },
-    { label: "Eletrónica", value: num(near.electDistribution) ?? 0 },
-    { label: "Outros", value: num(near.otherDistribution) ?? 0 },
+    { label: t("Driving", "Tração"), value: num(near.driveDistribution) ?? 0 },
+    { label: t("Climate", "Climatização"), value: num(near.airDistribution) ?? 0 },
+    { label: t("Electronics", "Eletrónica"), value: num(near.electDistribution) ?? 0 },
+    { label: t("Other", "Outros"), value: num(near.otherDistribution) ?? 0 },
   ];
   return (
-    <Card title="Para onde foi a energia" icon={<IconPie size={16} />} subtitle="Últimos 50 km" className="md:col-span-2 xl:col-span-3">
+    <Card title={t("Where the energy went", "Para onde foi a energia")} icon={<IconPie size={16} />} subtitle={t("Last 50 km", "Últimos 50 km")} className="md:col-span-2 xl:col-span-3">
       <DistributionBar parts={parts} />
     </Card>
   );
 }
 
-const DOORS: [string, string, string][] = [
-  ["Frente esq.", "leftFrontDoor", "leftFrontDoorLock"],
-  ["Frente dir.", "rightFrontDoor", "rightFrontDoorLock"],
-  ["Trás esq.", "leftRearDoor", "leftRearDoorLock"],
-  ["Trás dir.", "rightRearDoor", "rightRearDoorLock"],
+const DOORS: [Pair, string, string][] = [
+  [pair("Front left", "Frente esq."), "leftFrontDoor", "leftFrontDoorLock"],
+  [pair("Front right", "Frente dir."), "rightFrontDoor", "rightFrontDoorLock"],
+  [pair("Rear left", "Trás esq."), "leftRearDoor", "leftRearDoorLock"],
+  [pair("Rear right", "Trás dir."), "rightRearDoor", "rightRearDoorLock"],
 ];
-const WINDOWS: [string, string][] = [
-  ["frente esq.", "leftFrontWindow"],
-  ["frente dir.", "rightFrontWindow"],
-  ["trás esq.", "leftRearWindow"],
-  ["trás dir.", "rightRearWindow"],
-  ["teto de abrir", "skylight"],
+const WINDOWS: [Pair, string][] = [
+  [pair("front left", "frente esq."), "leftFrontWindow"],
+  [pair("front right", "frente dir."), "rightFrontWindow"],
+  [pair("rear left", "trás esq."), "leftRearWindow"],
+  [pair("rear right", "trás dir."), "rightRearWindow"],
+  [pair("sunroof", "teto de abrir"), "skylight"],
 ];
-const SYSTEMS: [string, string][] = [
-  ["Sistema de propulsão", "powerSystem"],
-  ["Travões ABS", "abs"],
-  ["Controlo de estabilidade (ESP)", "esp"],
-  ["Direção assistida (EPS)", "eps"],
-  ["Airbags (SRS)", "srs"],
-  ["Revisão necessária (SVS)", "svs"],
-  ["Temperatura do arrefecimento", "ect"],
-  ["Pressão dos pneus", "tirepressureSystem"],
+const SYSTEMS: [Pair, string][] = [
+  [pair("Drive system", "Sistema de propulsão"), "powerSystem"],
+  [pair("ABS brakes", "Travões ABS"), "abs"],
+  [pair("Stability control (ESP)", "Controlo de estabilidade (ESP)"), "esp"],
+  [pair("Power steering (EPS)", "Direção assistida (EPS)"), "eps"],
+  [pair("Airbags (SRS)", "Airbags (SRS)"), "srs"],
+  [pair("Service needed (SVS)", "Revisão necessária (SVS)"), "svs"],
+  [pair("Coolant temperature", "Temperatura do arrefecimento"), "ect"],
+  [pair("Tyre pressure", "Pressão dos pneus"), "tirepressureSystem"],
 ];
 
 function SecurityCard({ rt }: { rt: Json | null }) {
-  const locks = DOORS.map(([, , l]) => LOCK(rt?.[l])).filter(Boolean);
-  const allLocked = locks.length > 0 && locks.every((l) => l === "Trancada");
-  const trunk = DOOR(rt?.backCover ?? rt?.trunkLid);
-  const hood = DOOR(rt?.forehold);
-  const sentryLabel = sentry(rt?.sentryStatus);
-  const windows = WINDOWS.map(([label, k]) => ({ label, s: WINDOW(rt?.[k]) })).filter((w) => w.s);
-  const openWindows = windows.filter((w) => w.s === "Aberta");
+  const loc = useI18n();
+  const { t } = loc;
+  const locks = DOORS.map(([, , l]) => rt?.[l]).filter(isLockState);
+  const allLocked = locks.length > 0 && locks.every((l) => l === LOCKED);
+  const trunk = rt?.backCover ?? rt?.trunkLid;
+  const hood = rt?.forehold;
+  const sentryLabel = loc.sentry(rt?.sentryStatus);
+  const windows = WINDOWS.map(([label, k]) => ({ label, state: rt?.[k] })).filter((w) => isWindowState(w.state));
+  const openWindows = windows.filter((w) => w.state === OPEN_WINDOW);
   return (
     <Card
-      title="Portas e fechos"
+      title={t("Doors and locks", "Portas e fechos")}
       icon={allLocked ? <IconLock size={16} /> : <IconUnlock size={16} />}
-      action={locks.length ? allLocked ? <Pill tone="good">Trancado</Pill> : <Pill tone="warning">Destrancado</Pill> : null}
+      action={locks.length ? allLocked ? <Pill tone="good">{t("Locked", "Trancado")}</Pill> : <Pill tone="warning">{t("Unlocked", "Destrancado")}</Pill> : null}
     >
       <div className="mb-3 grid grid-cols-2 gap-2">
         {DOORS.map(([label, d, l]) => {
-          const door = DOOR(rt?.[d]);
-          const lock = LOCK(rt?.[l]);
-          const bad = door === "Aberta" || lock === "Destrancada";
+          const door = loc.door(rt?.[d]);
+          const lock = rt?.[l];
+          const bad = rt?.[d] === OPEN_DOOR || lock === UNLOCKED;
           return (
             <div key={d} className={`rounded-xl p-3 ring-1 ring-inset ${bad ? "bg-warning/10 ring-warning/30" : "bg-surface-2 ring-line"}`}>
-              <div className="text-xs text-ink-2">{label}</div>
+              <div className="text-xs text-ink-2">{t(label)}</div>
               <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
-                {lock === "Destrancada" ? <IconUnlock size={14} className="text-warning" /> : lock ? <IconLock size={14} className="text-good" /> : null}
+                {lock === UNLOCKED ? <IconUnlock size={14} className="text-warning" /> : lock === LOCKED ? <IconLock size={14} className="text-good" /> : null}
                 {door ?? "—"}
               </div>
             </div>
           );
         })}
       </div>
-      <Row label="Porta-bagagens">
-        <Pill tone={trunk === "Aberta" ? "warning" : trunk ? "good" : "neutral"}>{trunk ?? "—"}</Pill>
+      <Row label={t("Boot", "Porta-bagagens")}>
+        <Pill tone={trunk === OPEN_DOOR ? "warning" : isDoorState(trunk) ? "good" : "neutral"}>{loc.door(trunk) ?? "—"}</Pill>
       </Row>
-      <Row label="Capô">
-        <Pill tone={hood === "Aberta" ? "warning" : hood ? "good" : "neutral"}>{hood ?? "—"}</Pill>
+      <Row label={t("Bonnet", "Capô")}>
+        <Pill tone={hood === OPEN_DOOR ? "warning" : isDoorState(hood) ? "good" : "neutral"}>{loc.door(hood) ?? "—"}</Pill>
       </Row>
       {windows.length ? (
-        <Row label="Vidros">
+        <Row label={t("Windows", "Vidros")}>
           {openWindows.length ? (
-            <Pill tone="warning">Aberto: {openWindows.map((w) => w.label).join(", ")}</Pill>
+            <Pill tone="warning">{t("Open:", "Aberto:")} {openWindows.map((w) => t(w.label)).join(", ")}</Pill>
           ) : (
-            <Pill tone="good">Todos fechados</Pill>
+            <Pill tone="good">{t("All closed", "Todos fechados")}</Pill>
           )}
         </Row>
       ) : null}
       {sentryLabel ? (
-        <Row label="Modo sentinela">
-          <Pill tone={sentryLabel === "Ativo" ? "accent" : "neutral"}>{sentryLabel}</Pill>
+        <Row label={t("Sentry mode", "Modo sentinela")}>
+          <Pill tone={num(rt?.sentryStatus) === 2 ? "accent" : "neutral"}>{sentryLabel}</Pill>
         </Row>
       ) : null}
     </Card>
@@ -647,6 +658,7 @@ function SecurityCard({ rt }: { rt: Json | null }) {
 }
 
 function Tire({ label, x, unit, align }: { label: string; x: { v: number | null; warn: boolean }; unit: string; align: "left" | "right" }) {
+  const { fmt, t } = useI18n();
   return (
     <div className={`rounded-xl p-3 ring-1 ring-inset ${x.warn ? "bg-warning/10 ring-warning/40" : "bg-surface-2 ring-line"} ${align === "right" ? "text-right" : ""}`}>
       <div className="text-xs text-ink-2">{label}</div>
@@ -656,7 +668,7 @@ function Tire({ label, x, unit, align }: { label: string; x: { v: number | null;
       </div>
       {x.warn ? (
         <div className={`mt-0.5 flex items-center gap-1 text-xs font-medium text-warning ${align === "right" ? "justify-end" : ""}`}>
-          <IconAlert size={12} /> Verificar
+          <IconAlert size={12} /> {t("Check", "Verificar")}
         </div>
       ) : null}
     </div>
@@ -678,13 +690,14 @@ function CarTop() {
 }
 
 function TiresCard({ rt }: { rt: Json | null }) {
+  const { t } = useI18n();
   const unit = tireUnit(rt?.tirePressUnit);
   const tire = (k: string, status: string) => {
     const v = num(rt?.[k]);
     const s = num(rt?.[status], { negativeIsNull: true });
     return { v: v && v > 0 ? v : null, warn: s !== null && s > 0 };
   };
-  const t = {
+  const tires = {
     lf: tire("leftFrontTirepressure", "leftFrontTireStatus"),
     rf: tire("rightFrontTirepressure", "rightFrontTireStatus"),
     lr: tire("leftRearTirepressure", "leftRearTireStatus"),
@@ -694,80 +707,80 @@ function TiresCard({ rt }: { rt: Json | null }) {
   const leak = num(rt?.rapidTireLeak, { negativeIsNull: true });
   return (
     <Card
-      title="Pneus"
+      title={t("Tyres", "Pneus")}
       icon={<IconTire size={16} />}
-      action={system === null ? null : system > 0 || (leak ?? 0) > 0 ? <Pill tone="warning">Alerta TPMS</Pill> : <Pill tone="good">Normal</Pill>}
+      action={system === null ? null : system > 0 || (leak ?? 0) > 0 ? <Pill tone="warning">{t("TPMS alert", "Alerta TPMS")}</Pill> : <Pill tone="good">{t("Normal", "Normal")}</Pill>}
     >
       <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3">
-        <Tire label="Frente esq." x={t.lf} unit={unit} align="left" />
+        <Tire label={t("Front left", "Frente esq.")} x={tires.lf} unit={unit} align="left" />
         <div className="row-span-2 flex h-full items-center justify-center">
           <CarTop />
         </div>
-        <Tire label="Frente dir." x={t.rf} unit={unit} align="right" />
-        <Tire label="Trás esq." x={t.lr} unit={unit} align="left" />
-        <Tire label="Trás dir." x={t.rr} unit={unit} align="right" />
+        <Tire label={t("Front right", "Frente dir.")} x={tires.rf} unit={unit} align="right" />
+        <Tire label={t("Rear left", "Trás esq.")} x={tires.lr} unit={unit} align="left" />
+        <Tire label={t("Rear right", "Trás dir.")} x={tires.rr} unit={unit} align="right" />
       </div>
     </Card>
   );
 }
 
 function ClimateCard({ rt }: { rt: Json | null }) {
+  const loc = useI18n();
+  const { fmt, t } = loc;
   const inside = num(rt?.tempInCar);
   const set = num(rt?.mainSettingTempNew);
   const ac = num(rt?.airRunState);
   const seats: [string, string, string][] = [
-    ["Banco do condutor", "mainSeatHeatState", "mainSeatVentilationState"],
-    ["Banco do passageiro", "copilotSeatHeatState", "copilotSeatVentilationState"],
-    ["Banco traseiro esq.", "lrSeatHeatState", "lrSeatVentilationState"],
-    ["Banco traseiro dir.", "rrSeatHeatState", "rrSeatVentilationState"],
+    [t("Driver's seat", "Banco do condutor"), "mainSeatHeatState", "mainSeatVentilationState"],
+    [t("Passenger's seat", "Banco do passageiro"), "copilotSeatHeatState", "copilotSeatVentilationState"],
+    [t("Rear left seat", "Banco traseiro esq."), "lrSeatHeatState", "lrSeatVentilationState"],
+    [t("Rear right seat", "Banco traseiro dir."), "rrSeatHeatState", "rrSeatVentilationState"],
   ];
-  const wheel = steeringHeat(rt?.stearingWheelHeatState ?? rt?.steeringWheelHeatState);
+  const wheelState = rt?.stearingWheelHeatState ?? rt?.steeringWheelHeatState;
+  const wheel = loc.steeringHeat(wheelState);
   return (
     <Card
-      title="Climatização"
+      title={t("Climate", "Climatização")}
       icon={<IconFan size={16} />}
-      action={ac === 1 ? <Pill tone="good">A/C ligado</Pill> : ac === 2 ? <Pill tone="neutral">A/C desligado</Pill> : null}
+      action={ac === 1 ? <Pill tone="good">{t("A/C on", "A/C ligado")}</Pill> : ac === 2 ? <Pill tone="neutral">{t("A/C off", "A/C desligado")}</Pill> : null}
     >
       <div className="mb-3 grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-surface-2 p-3 ring-1 ring-inset ring-line">
-          <Stat icon={<IconThermo size={14} />} label="Interior" value={fmt(inside, "", 0)} unit="°C" size="lg" />
+          <Stat icon={<IconThermo size={14} />} label={t("Cabin", "Interior")} value={fmt(inside, "", 0)} unit="°C" size="lg" />
         </div>
         <div className="rounded-xl bg-surface-2 p-3 ring-1 ring-inset ring-line">
-          <Stat icon={<IconFan size={14} />} label="Definida" value={fmt(set, "", 0)} unit="°C" size="lg" />
+          <Stat icon={<IconFan size={14} />} label={t("Set to", "Definida")} value={fmt(set, "", 0)} unit="°C" size="lg" />
         </div>
       </div>
       {seats.map(([label, h, v]) => {
-        const heat = seatLevel(rt?.[h]);
-        const vent = seatLevel(rt?.[v]);
+        const heat = loc.seatLevel(rt?.[h]);
+        const vent = loc.seatLevel(rt?.[v]);
         if (!heat && !vent) return null;
+        const on = [
+          heat && !isOff(rt?.[h]) ? t(`Heating ${heat.toLowerCase()}`, `Aquecimento ${heat.toLowerCase()}`) : null,
+          vent && !isOff(rt?.[v]) ? t(`Ventilation ${vent.toLowerCase()}`, `Ventilação ${vent.toLowerCase()}`) : null,
+        ].filter(Boolean);
         return (
-          <Row key={label} label={label}>
-            {heat === "Desligado" && vent === "Desligado" ? (
-              <span className="text-ink-2">Desligado</span>
-            ) : (
-              <>
-                {heat && heat !== "Desligado" ? `Aquecimento ${heat.toLowerCase()}` : null}
-                {heat && heat !== "Desligado" && vent && vent !== "Desligado" ? " · " : null}
-                {vent && vent !== "Desligado" ? `Ventilação ${vent.toLowerCase()}` : null}
-              </>
-            )}
+          <Row key={h} label={label}>
+            {on.length ? on.join(" · ") : <span className="text-ink-2">{t("Off", "Desligado")}</span>}
           </Row>
         );
       })}
-      {wheel ? <Row label="Volante aquecido">{wheel === "Desligado" ? <span className="text-ink-2">Desligado</span> : wheel}</Row> : null}
+      {wheel ? <Row label={t("Heated steering wheel", "Volante aquecido")}>{isOff(wheelState) ? <span className="text-ink-2">{wheel}</span> : wheel}</Row> : null}
     </Card>
   );
 }
 
 function SystemsCard({ rt }: { rt: Json | null }) {
+  const { t } = useI18n();
   const epb = num(rt?.epb);
-  const items = SYSTEMS.map(([label, k]) => ({ label, v: num(rt?.[k], { negativeIsNull: true }) })).filter((i) => i.v !== null);
+  const items = SYSTEMS.map(([label, k]) => ({ label: t(label), v: num(rt?.[k], { negativeIsNull: true }) })).filter((i) => i.v !== null);
   const alerts = items.filter((i) => i.v !== 0);
   return (
     <Card
-      title="Sistemas e alertas"
+      title={t("Systems and alerts", "Sistemas e alertas")}
       icon={<IconShield size={16} />}
-      action={items.length ? alerts.length ? <Pill tone="critical">{alerts.length} com alerta</Pill> : <Pill tone="good">Tudo OK</Pill> : null}
+      action={items.length ? alerts.length ? <Pill tone="critical">{t(alerts.length === 1 ? "1 alert" : `${alerts.length} alerts`, `${alerts.length} com alerta`)}</Pill> : <Pill tone="good">{t("All OK", "Tudo OK")}</Pill> : null}
     >
       {items.length ? (
         <ul className="grid gap-x-4 sm:grid-cols-1">
@@ -785,21 +798,22 @@ function SystemsCard({ rt }: { rt: Json | null }) {
                 )}
                 <span className={i.v === 0 ? "" : "font-medium text-ink"}>{i.label}</span>
               </span>
-              <span className={`text-xs font-medium ${i.v === 0 ? "text-ink-3" : "text-critical"}`}>{i.v === 0 ? "OK" : `Alerta (${i.v})`}</span>
+              <span className={`text-xs font-medium ${i.v === 0 ? "text-ink-3" : "text-critical"}`}>{i.v === 0 ? "OK" : t(`Alert (${i.v})`, `Alerta (${i.v})`)}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <EmptyState icon={<IconShield />} title="Sem dados de diagnóstico" />
+        <EmptyState icon={<IconShield />} title={t("No diagnostic data", "Sem dados de diagnóstico")} />
       )}
-      {epb !== null && epb >= 0 ? <Row label="Travão de estacionamento">{epb === 1 ? "Engatado" : "Solto"}</Row> : null}
-      {num(rt?.batteryHeatState) ? <Row label="Aquecimento da bateria">Ligado</Row> : null}
-      {num(rt?.upgradeStatus, { negativeIsNull: true }) ? <Row label="Atualização de software">Em curso</Row> : null}
+      {epb !== null && epb >= 0 ? <Row label={t("Parking brake", "Travão de estacionamento")}>{epb === 1 ? t("Engaged", "Engatado") : t("Released", "Solto")}</Row> : null}
+      {num(rt?.batteryHeatState) ? <Row label={t("Battery heating", "Aquecimento da bateria")}>{t("On", "Ligado")}</Row> : null}
+      {num(rt?.upgradeStatus, { negativeIsNull: true }) ? <Row label={t("Software update", "Atualização de software")}>{t("In progress", "Em curso")}</Row> : null}
     </Card>
   );
 }
 
 function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; error?: string }) {
+  const { fmt, fmtDate, t } = useI18n();
   const status = chargeStatus(rt, ch);
   const bookingOn = num(rt?.bookingChargeState) === 1;
   const startH = num(rt?.bookingChargingHour ?? rt?.chargeStartTimeHour, { negativeIsNull: true });
@@ -808,35 +822,36 @@ function ChargingCard({ ch, rt, error }: { ch: Json | null; rt: Json | null; err
   const left = bydMinutesLeft(rt, ch);
   return (
     <Card
-      title="Carregamento"
+      title={t("Charging", "Carregamento")}
       icon={<IconPlug size={16} />}
       error={error}
-      action={<Pill tone={status === "charging" ? "good" : "neutral"}>{CHARGE_LABEL[status]}</Pill>}
+      action={<Pill tone={status === "charging" ? "good" : "neutral"}>{t(CHARGE_LABEL[status])}</Pill>}
     >
-      <Row label="Cabo">{plugged === true ? "Ligado" : plugged === false ? "Desligado" : "—"}</Row>
-      <Row label="Bateria (módulo de carga)">{fmt(num(ch?.soc, { negativeIsNull: true }), "%")}</Row>
-      <Row label="Tempo até carga completa (BYD)">
+      <Row label={t("Cable", "Cabo")}>{plugged === true ? t("On", "Ligado") : plugged === false ? t("Off", "Desligado") : "—"}</Row>
+      <Row label={t("Battery (charging module)", "Bateria (módulo de carga)")}>{fmt(num(ch?.soc, { negativeIsNull: true }), "%")}</Row>
+      <Row label={t("Time to full charge (BYD)", "Tempo até carga completa (BYD)")}>
         {status === "charging" && left !== null ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")} min` : "—"}
       </Row>
-      <Row label="Carga agendada">
-        {bookingOn && startH !== null ? `Às ${String(startH).padStart(2, "0")}:${String(startM ?? 0).padStart(2, "0")}` : "Não"}
+      <Row label={t("Scheduled charge", "Carga agendada")}>
+        {bookingOn && startH !== null ? t(`At ${String(startH).padStart(2, "0")}:${String(startM ?? 0).padStart(2, "0")}`, `Às ${String(startH).padStart(2, "0")}:${String(startM ?? 0).padStart(2, "0")}`) : t("No", "Não")}
       </Row>
-      <Row label="Atualizado">{fmtDate(ch?.updateTime ?? ch?.time)}</Row>
+      <Row label={t("Updated", "Atualizado")}>{fmtDate(ch?.updateTime ?? ch?.time)}</Row>
     </Card>
   );
 }
 
 function NotificationsCard({ items, error }: { items: Json[] | null; error?: string }) {
+  const { t, timeAgo } = useI18n();
   const sorted = [...(items ?? [])].sort((a, b) => (toDate(b.pushTime)?.getTime() ?? 0) - (toDate(a.pushTime)?.getTime() ?? 0));
   return (
-    <Card title="Eventos recentes" icon={<IconBell size={16} />} subtitle="Mensagens por ler da app BYD" error={error}>
+    <Card title={t("Recent events", "Eventos recentes")} icon={<IconBell size={16} />} subtitle={t("Unread messages from the BYD app", "Mensagens por ler da app BYD")} error={error}>
       {sorted.length ? (
         <ol className="scroll-thin relative max-h-80 space-y-4 overflow-auto pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-line">
           {sorted.map((m, i) => (
             <li key={String(m.pushId ?? m.messageId ?? i)} className="relative text-sm">
               <span className={`absolute -left-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-[#24343d] ${i === 0 ? "bg-accent" : "bg-surface-3"}`} />
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium">{str(m.title ?? m.messageTitle) ?? "Mensagem"}</span>
+                <span className="font-medium">{str(m.title ?? m.messageTitle) ?? t("Message", "Mensagem")}</span>
                 <span className="tabular shrink-0 text-xs text-ink-3">{timeAgo(m.pushTime)}</span>
               </div>
               <div className="mt-0.5 text-ink-2">{str(m.content ?? m.messageContent) ?? ""}</div>
@@ -844,8 +859,8 @@ function NotificationsCard({ items, error }: { items: Json[] | null; error?: str
           ))}
         </ol>
       ) : (
-        <EmptyState icon={<IconBell />} title="Sem mensagens por ler">
-          As mensagens já abertas na app do telemóvel não aparecem aqui.
+        <EmptyState icon={<IconBell />} title={t("No unread messages", "Sem mensagens por ler")}>
+          {t("Messages already opened in the phone's app don't appear here.", "As mensagens já abertas na app do telemóvel não aparecem aqui.")}
         </EmptyState>
       )}
     </Card>
@@ -853,8 +868,9 @@ function NotificationsCard({ items, error }: { items: Json[] | null; error?: str
 }
 
 function MaintenanceCard({ records, error }: { records: Json[] | null; error?: string }) {
+  const { fmt, fmtDate, t } = useI18n();
   return (
-    <Card title="Manutenção" icon={<IconWrench size={16} />} subtitle="Revisões registadas na BYD" error={error}>
+    <Card title={t("Maintenance", "Manutenção")} icon={<IconWrench size={16} />} subtitle={t("Services recorded by BYD", "Revisões registadas na BYD")} error={error}>
       {records && records.length ? (
         <ul className="space-y-2">
           {records.map((r, i) => (
@@ -873,63 +889,66 @@ function MaintenanceCard({ records, error }: { records: Json[] | null; error?: s
           ))}
         </ul>
       ) : (
-        <EmptyState icon={<IconWrench />} title="Sem revisões registadas" />
+        <EmptyState icon={<IconWrench />} title={t("No services recorded", "Sem revisões registadas")} />
       )}
     </Card>
   );
 }
 
 function VehicleCard({ vehicle }: { vehicle: Json }) {
-  const energy = ({ 0: "Elétrico (BEV)", 1: "Combustão", 2: "Híbrido plug-in (DM-i)" } as Record<number, string>)[Number(vehicle.energyType)];
+  const { fmt, fmtDate, t } = useI18n();
+  const energy = ({ 0: t("Electric (BEV)", "Elétrico (BEV)"), 1: t("Combustion", "Combustão"), 2: t("Plug-in hybrid (DM-i)", "Híbrido plug-in (DM-i)") } as Record<number, string>)[Number(vehicle.energyType)];
   return (
-    <Card title="Ficha do veículo" icon={<IconCar size={16} />} className="xl:col-span-2">
+    <Card title={t("Vehicle details", "Ficha do veículo")} icon={<IconCar size={16} />} className="xl:col-span-2">
       <div className="grid gap-x-8 sm:grid-cols-2">
         {str(vehicle.picMainUrl) ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={String(vehicle.picMainUrl)} alt="Fotografia do veículo" className="mb-3 w-full rounded-xl object-contain sm:col-span-2" />
+          <img src={String(vehicle.picMainUrl)} alt={t("Photo of the vehicle", "Fotografia do veículo")} className="mb-3 w-full rounded-xl object-contain sm:col-span-2" />
         ) : null}
         <div>
-          <Row label="Modelo">{str(vehicle.outModelType) ?? str(vehicle.modelName) ?? "—"}</Row>
-          <Row label="Marca">{str(vehicle.brandName) ?? "BYD"}</Row>
-          <Row label="Matrícula">
+          <Row label={t("Model", "Modelo")}>{str(vehicle.outModelType) ?? str(vehicle.modelName) ?? "—"}</Row>
+          <Row label={t("Brand", "Marca")}>{str(vehicle.brandName) ?? "BYD"}</Row>
+          <Row label={t("Number plate", "Matrícula")}>
             <span className="private-text">{str(vehicle.autoPlate) ?? "—"}</span>
           </Row>
-          <Row label="Tipo">{energy ?? "—"}</Row>
+          <Row label={t("Type", "Tipo")}>{energy ?? "—"}</Row>
         </div>
         <div>
-          <Row label="VIN">
+          <Row label={t("VIN", "VIN")}>
             <span className="private-text font-mono text-xs">{String(vehicle.vin)}</span>
           </Row>
-          <Row label="Data de compra">
+          <Row label={t("Purchase date", "Data de compra")}>
             <span className="private-text">{fmtDate(vehicle.autoBoughtTime)}</span>
           </Row>
-          <Row label="Versão T-Box">{str(vehicle.tboxVersion) ?? "—"}</Row>
-          <Row label="Conta-quilómetros">{fmt(num(vehicle.totalMileage), "km", 0)}</Row>
+          <Row label={t("T-Box version", "Versão T-Box")}>{str(vehicle.tboxVersion) ?? "—"}</Row>
+          <Row label={t("Odometer", "Conta-quilómetros")}>{fmt(num(vehicle.totalMileage), "km", 0)}</Row>
         </div>
       </div>
     </Card>
   );
 }
 
-function clockOf(at: number, seconds = true): string {
+const clockFor = (loc: I18n) => (at: number, seconds = true): string => {
   const d = new Date(at);
-  const clock = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
+  const clock = seconds ? loc.seconds(at) : loc.time(at);
   const today = new Date().toDateString() === d.toDateString();
-  return today ? clock : `${d.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" })}, ${clock}`;
-}
+  return today ? clock : `${loc.date(at, { day: "2-digit", month: "2-digit" })}, ${clock}`;
+};
 
 /**
  * When the dashboard last asked the car, and, if older, when the car itself produced the data.
  * A parked, sleeping car often answers with its last report, so the two can differ by minutes.
  */
-function readingTime(data: OverviewResponse): string {
+function readingTime(data: OverviewResponse, loc: I18n): string {
+  const { t } = loc;
+  const clockOf = clockFor(loc);
   const raw = Number(data.realtime?.time);
   const car0 = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : null;
   const car = Math.max(car0 ?? 0, data.liveAt ?? 0) || null;
   const checked = data.saved ? null : (data.readAt ?? data.fetchedAt);
-  if (!checked) return `Dados do carro das ${clockOf(car ?? data.fetchedAt)}`;
-  if (car && checked - car > 90_000) return `Verificado às ${clockOf(checked)} · dados do carro das ${clockOf(car, false)}`;
-  return `Última leitura às ${clockOf(Math.max(checked, car ?? 0))}`;
+  if (!checked) return t(`Car data from ${clockOf(car ?? data.fetchedAt)}`, `Dados do carro das ${clockOf(car ?? data.fetchedAt)}`);
+  if (car && checked - car > 90_000) return t(`Checked at ${clockOf(checked)} · car data from ${clockOf(car, false)}`, `Verificado às ${clockOf(checked)} · dados do carro das ${clockOf(car, false)}`);
+  return t(`Last reading at ${clockOf(Math.max(checked, car ?? 0))}`, `Última leitura às ${clockOf(Math.max(checked, car ?? 0))}`);
 }
 
 /** The server stops counting a cron call as still reading after 3 minutes; the last look comes just after that. */
@@ -939,13 +958,15 @@ const READING_MS = 200_000;
  * When the car is read by itself again. When that time passes the page looks at the server's copy a few times
  * (LOOK_AFTER_MS); if the reading still did not show up, it offers to look again (never at the car).
  */
-function nextReading(next: NextReading, now: number): NextChip | null {
+function nextReading(next: NextReading, now: number, loc: I18n): NextChip | null {
+  const { t } = loc;
+  const clockOf = clockFor(loc);
   if (!now) return null;
   if (next.state === "travel") return null; // the hero has its own notice
-  if (next.state === "off") return { text: "Leitura automática desligada" };
-  if (next.state === "paused") return { text: "Leitura automática em pausa", warning: true };
-  if (next.state === "stopped" || next.at === null) return { text: "Leitura automática parada", warning: true };
-  if (next.at > now) return { text: `Próxima leitura ≈ ${clockOf(next.at, false)}` };
-  if (now - next.at < READING_MS) return { text: "Leitura automática em curso" };
-  return { text: `Ver a leitura das ${clockOf(next.at, false)}`, check: true };
+  if (next.state === "off") return { text: t("Automatic reading off", "Leitura automática desligada") };
+  if (next.state === "paused") return { text: t("Automatic reading paused", "Leitura automática em pausa"), warning: true };
+  if (next.state === "stopped" || next.at === null) return { text: t("Automatic reading stopped", "Leitura automática parada"), warning: true };
+  if (next.at > now) return { text: t(`Next reading ≈ ${clockOf(next.at, false)}`, `Próxima leitura ≈ ${clockOf(next.at, false)}`) };
+  if (now - next.at < READING_MS) return { text: t("Automatic reading in progress", "Leitura automática em curso") };
+  return { text: t(`See the reading from ${clockOf(next.at, false)}`, `Ver a leitura das ${clockOf(next.at, false)}`), check: true };
 }

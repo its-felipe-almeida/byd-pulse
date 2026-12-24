@@ -1,3 +1,4 @@
+import { pair, type Pair as Text } from "../i18n/lang.ts";
 import type { FieldChange, LiveEvent } from "./types";
 
 /**
@@ -7,15 +8,17 @@ import type { FieldChange, LiveEvent } from "./types";
 interface Pair {
   hour: string;
   minute: string;
-  label: string;
+  label: Text;
   /** "clock": a time of day (23:30). "left": a duration (8 h 51 min). */
   kind: "clock" | "left";
 }
+const TO_FULL = pair("Time to full charge", "Tempo até carga completa");
+const CHARGE_START = pair("Scheduled charge start", "Início da carga agendada");
 const PAIRS: Pair[] = [
-  { hour: "fullHour", minute: "fullMinute", label: "Tempo até carga completa", kind: "left" },
-  { hour: "remainingHours", minute: "remainingMinutes", label: "Tempo até carga completa", kind: "left" },
-  { hour: "bookingChargingHour", minute: "bookingChargingMinute", label: "Início da carga agendada", kind: "clock" },
-  { hour: "chargeStartTimeHour", minute: "chargeStartTimeMin", label: "Início da carga agendada", kind: "clock" },
+  { hour: "fullHour", minute: "fullMinute", label: TO_FULL, kind: "left" },
+  { hour: "remainingHours", minute: "remainingMinutes", label: TO_FULL, kind: "left" },
+  { hour: "bookingChargingHour", minute: "bookingChargingMinute", label: CHARGE_START, kind: "clock" },
+  { hour: "chargeStartTimeHour", minute: "chargeStartTimeMin", label: CHARGE_START, kind: "clock" },
 ];
 const PAIR_OF = new Map(PAIRS.flatMap((p) => [[p.hour, p] as const, [p.minute, p] as const]));
 
@@ -73,7 +76,7 @@ function show(kind: Pair["kind"], hour: unknown, minute: unknown): string {
 /** One row of the change list: the fields it covers, and the text when it is a time in two halves. */
 export interface ChangeRow {
   change: FieldChange;
-  text?: { label: string; from: string; to: string };
+  text?: { label: Text; from: string; to: string };
 }
 
 /** The changes as people read them: the two halves of a time become one row. */

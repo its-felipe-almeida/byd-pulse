@@ -297,12 +297,13 @@ export async function getOverview(uid: UserId, vin: string, force = false): Prom
   }
   const data = { ...(await pending), readAt: Date.now() };
   keep(uid, vin, Date.now(), data);
+  const failed = Object.keys(data.errors);
   record(uid, {
     vin,
     source: "refresh",
     event: "refresh",
-    summary: `Leitura completa do carro${Object.keys(data.errors).length ? ` (com falhas: ${Object.keys(data.errors).join(", ")})` : ""}`,
-    level: Object.keys(data.errors).length ? "warning" : "info",
+    summary: failed.length ? `Leitura completa do carro (com falhas: ${failed.join(", ")})` : "Leitura completa do carro",
+    level: failed.length ? "warning" : "info",
     patch: { realtime: data.realtime ?? undefined, charging: data.charging ?? undefined },
   });
   return { ...data, cached: false };

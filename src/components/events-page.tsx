@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { LiveEvent } from "@/lib/live/types";
-import { fmt } from "@/lib/format";
+import { problem } from "@/lib/i18n";
 import { IconBell, IconSearch } from "./icons";
 import { EVENT_TITLE, ORIGIN, STALE_NOTE, eventTitle, EventItem, OriginTag, StatusDot, originOf, type Origin, dayLabel, headline, describeChanges, liveLabel, useLive } from "./live";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
+import { useI18n } from "./language";
 
 type Period = "1d" | "7d" | "30d" | "all";
 const PERIOD_MS: Record<Period, number> = { "1d": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, all: 0 };
@@ -20,6 +21,8 @@ const SELECT =
 
 /** Full event log with filters: every BYD push, check, refresh and connection event the server stored. */
 export function EventsPage() {
+  const loc = useI18n();
+  const { fmt, say, t } = loc;
   const [vehicles, setVehicles] = useState<Json[] | null>(null);
   const [vin, setVin] = useState<string | null>(null);
   const [stored, setStored] = useState<LiveEvent[] | null>(null);
@@ -45,7 +48,7 @@ export function EventsPage() {
       })
       .catch((e: Error) => {
         track("load_error", { page: "events" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, []);
 
@@ -61,7 +64,7 @@ export function EventsPage() {
       })
       .catch((e: Error) => {
         track("load_error", { page: "events" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, [vin, period]);
 
@@ -81,7 +84,7 @@ export function EventsPage() {
       if (onlyChanges && !e.changes.length) return false;
       if (onlyErrors && e.level === "info") return false;
       if (q) {
-        const text = [headline(e), e.summary, e.event, EVENT_TITLE[e.event], eventTitle(e), ...describeChanges(e.changes).flatMap((d) => [d.label, d.from, d.to]), ...e.changes.map((c) => c.key)]
+        const text = [headline(e, loc), e.summary && loc.say(e.summary), e.event, EVENT_TITLE[e.event] && loc.t(EVENT_TITLE[e.event]), eventTitle(e, loc), ...describeChanges(e.changes, loc).flatMap((d) => [d.label, d.from, d.to]), ...e.changes.map((c) => c.key)]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -90,7 +93,7 @@ export function EventsPage() {
       return true;
     });
     return list.reverse();
-  }, [stored, source, type, onlyChanges, onlyErrors, q]);
+  }, [stored, source, type, onlyChanges, onlyErrors, q, loc]);
 
   const counts = useMemo(() => {
     const all = stored ?? [];
@@ -120,7 +123,7 @@ export function EventsPage() {
     const blob = new Blob([JSON.stringify(hide ? maskJson(filtered) : filtered, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `eventos-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${t("events", "eventos")}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -133,10 +136,10 @@ export function EventsPage() {
       <main className="page page-top mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Eventos</h1>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Events", "Eventos")}</h1>
             <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-2">
               <StatusDot status={live.status} />
-              {liveLabel(live.status)} · tudo o que o servidor recebeu do carro e da BYD
+              {liveLabel(live.status, loc)} · {t("everything the server received from the car and from BYD", "tudo o que o servidor recebeu do carro e da BYD")}
             </p>
           </div>
           <button
@@ -144,19 +147,19 @@ export function EventsPage() {
             disabled={!filtered.length}
             className="h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-50"
           >
-            Exportar JSON
+            {t("Export JSON", "Exportar JSON")}
           </button>
         </div>
 
         <div className="mb-4">
-          <Notice tone="neutral">{STALE_NOTE}</Notice>
+          <Notice tone="neutral">{t(STALE_NOTE)}</Notice>
           <dl className="glass mt-3 grid gap-2 rounded-2xl p-4 text-xs sm:grid-cols-3">
             {(["request", "byd", "panel"] as Origin[]).map((k) => (
               <div key={k} className="flex items-start gap-2">
                 <dt className="shrink-0 pt-px">
                   <OriginTag origin={k} />
                 </dt>
-                <dd className="text-ink-2">{ORIGIN[k].hint}</dd>
+                <dd className="text-ink-2">{t(ORIGIN[k].hint)}</dd>
               </div>
             ))}
           </dl>
@@ -164,17 +167,17 @@ export function EventsPage() {
 
         {error ? (
           <Notice tone="critical">
-            <span className="font-medium">Não foi possível carregar os eventos.</span> <span className="text-ink-2">{error}</span>
+            <span className="font-medium">{t("The events couldn't be loaded.", "Não foi possível carregar os eventos.")}</span> <span className="text-ink-2">{say(error)}</span>
           </Notice>
         ) : null}
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
-            { label: "Eventos", v: counts.total, on: () => reset() },
-            { label: "Pedidos ao carro", v: counts.requests, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("request")) },
-            { label: "Da BYD", v: counts.byd, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("byd")) },
-            { label: "Com alterações", v: counts.changes, on: () => (track("events_filter", { filter: "changes" }), reset(), setOnlyChanges(true)) },
-            { label: "Erros e alertas", v: counts.errors, on: () => (track("events_filter", { filter: "errors" }), reset(), setOnlyErrors(true)) },
+            { label: t("Events", "Eventos"), v: counts.total, on: () => reset() },
+            { label: t("Requests to the car", "Pedidos ao carro"), v: counts.requests, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("request")) },
+            { label: t("From BYD", "Da BYD"), v: counts.byd, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("byd")) },
+            { label: t("With changes", "Com alterações"), v: counts.changes, on: () => (track("events_filter", { filter: "changes" }), reset(), setOnlyChanges(true)) },
+            { label: t("Errors and alerts", "Erros e alertas"), v: counts.errors, on: () => (track("events_filter", { filter: "errors" }), reset(), setOnlyErrors(true)) },
           ].map((k) => (
             <button key={k.label} onClick={k.on} className="glass relative rounded-2xl p-4 text-left transition hover:bg-surface-3">
               <div className="text-xs font-medium text-ink-2">{k.label}</div>
@@ -186,7 +189,7 @@ export function EventsPage() {
         <section className="pop sticky top-0 z-20 -mx-4 mb-4 px-4 py-3 sm:top-3 sm:mx-0 sm:rounded-2xl">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <label className="relative flex-1">
-              <span className="sr-only">Pesquisar eventos</span>
+              <span className="sr-only">{t("Search events", "Pesquisar eventos")}</span>
               <IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
               <input
                 value={query}
@@ -195,12 +198,12 @@ export function EventsPage() {
                   setQuery(e.target.value);
                   setShown(PAGE);
                 }}
-                placeholder="Pesquisar (ex.: trancado, porta, bateria, vehicleInfo)…"
+                placeholder={t("Search (e.g. locked, door, battery, vehicleInfo)…", "Pesquisar (ex.: trancado, porta, bateria, vehicleInfo)…")}
                 className="h-10 w-full rounded-lg bg-surface-1 pl-9 pr-3 text-sm outline-none ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent"
               />
             </label>
             <Segmented
-              label="Período"
+              label={t("Period", "Período")}
               value={period}
               onChange={(v) => {
                 track("events_filter", { filter: "period" });
@@ -208,49 +211,49 @@ export function EventsPage() {
                 setShown(PAGE);
               }}
               options={[
-                { value: "1d", label: "24 h" },
-                { value: "7d", label: "7 dias" },
-                { value: "30d", label: "30 dias" },
-                { value: "all", label: "Tudo" },
+                { value: "1d", label: t("24 h", "24 h") },
+                { value: "7d", label: t("7 days", "7 dias") },
+                { value: "30d", label: t("30 days", "30 dias") },
+                { value: "all", label: t("All", "Tudo") },
               ]}
             />
           </div>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <select aria-label="Origem" value={source} onChange={(e) => (track("events_filter", { filter: "source" }), setSource(e.target.value), setShown(PAGE))} className={SELECT}>
-              <option value="all">Todas as origens</option>
+            <select aria-label={t("Source", "Origem")} value={source} onChange={(e) => (track("events_filter", { filter: "source" }), setSource(e.target.value), setShown(PAGE))} className={SELECT}>
+              <option value="all">{t("All sources", "Todas as origens")}</option>
               {(["request", "byd", "panel"] as Origin[]).map((k) => (
                 <option key={k} value={k}>
-                  {ORIGIN[k].label}
+                  {t(ORIGIN[k].label)}
                 </option>
               ))}
             </select>
-            <select aria-label="Tipo de evento" value={type} onChange={(e) => (track("events_filter", { filter: "type" }), setType(e.target.value), setShown(PAGE))} className={SELECT}>
-              <option value="all">Todos os tipos</option>
-              {types.map((t) => (
-                <option key={t} value={t}>
-                  {EVENT_TITLE[t] ? `${EVENT_TITLE[t]} (${t})` : t}
+            <select aria-label={t("Event type", "Tipo de evento")} value={type} onChange={(e) => (track("events_filter", { filter: "type" }), setType(e.target.value), setShown(PAGE))} className={SELECT}>
+              <option value="all">{t("All types", "Todos os tipos")}</option>
+              {types.map((id) => (
+                <option key={id} value={id}>
+                  {EVENT_TITLE[id] ? `${t(EVENT_TITLE[id])} (${id})` : id}
                 </option>
               ))}
             </select>
             <div className="flex flex-wrap gap-2">
               <Toggle on={onlyChanges} onClick={() => (track("events_filter", { filter: "changes" }), setOnlyChanges((v) => !v), setShown(PAGE))}>
-                Só com alterações
+                {t("Only with changes", "Só com alterações")}
               </Toggle>
               <Toggle on={onlyErrors} onClick={() => (track("events_filter", { filter: "errors" }), setOnlyErrors((v) => !v), setShown(PAGE))}>
-                Só erros e alertas
+                {t("Only errors and alerts", "Só erros e alertas")}
               </Toggle>
             </div>
             {filtersOn ? (
               <button onClick={reset} className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2 sm:ml-auto">
-                Limpar filtros
+                {t("Clear filters", "Limpar filtros")}
               </button>
             ) : null}
           </div>
         </section>
 
         <p className="mb-2 px-1 text-xs text-ink-2">
-          {stored ? `${fmt(filtered.length, "", 0)} de ${fmt(stored.length, "", 0)} eventos` : "A carregar…"}
-          {truncated ? " · a mostrar os 5000 mais recentes deste período" : ""}
+          {stored ? t(`${fmt(filtered.length, "", 0)} of ${fmt(stored.length, "", 0)} events`, `${fmt(filtered.length, "", 0)} de ${fmt(stored.length, "", 0)} eventos`) : t("Loading…", "A carregar…")}
+          {truncated ? t(" · showing the 5000 most recent of this period", " · a mostrar os 5000 mais recentes deste período") : ""}
         </p>
 
         {!stored && !error ? <SkeletonCard lines={8} /> : null}
@@ -259,8 +262,8 @@ export function EventsPage() {
             {page.length ? (
               <ol>
                 {page.map((ev, i) => {
-                  const day = dayLabel(ev.at);
-                  const header = i === 0 || dayLabel(page[i - 1].at) !== day ? day : null;
+                  const day = dayLabel(ev.at, loc);
+                  const header = i === 0 || dayLabel(page[i - 1].at, loc) !== day ? day : null;
                   return (
                     <li key={ev.id}>
                       {header ? <div className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-3 first-letter:uppercase">{header}</div> : null}
@@ -270,14 +273,14 @@ export function EventsPage() {
                 })}
               </ol>
             ) : (
-              <EmptyState icon={<IconBell />} title={filtersOn ? "Nenhum evento com estes filtros" : "Ainda sem eventos neste período"}>
-                {filtersOn ? "Experimente limpar os filtros ou escolher um período maior." : "Os eventos aparecem aqui assim que o servidor recebe algo do carro."}
+              <EmptyState icon={<IconBell />} title={filtersOn ? t("No events with these filters", "Nenhum evento com estes filtros") : t("No events in this period yet", "Ainda sem eventos neste período")}>
+                {filtersOn ? t("Try clearing the filters or choosing a longer period.", "Experimente limpar os filtros ou escolher um período maior.") : t("Events appear here as soon as the server receives something from the car.", "Os eventos aparecem aqui assim que o servidor recebe algo do carro.")}
               </EmptyState>
             )}
             {filtered.length > shown ? (
               <div className="border-t border-line py-3 text-center">
                 <button onClick={() => setShown((n) => n + PAGE)} className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2">
-                  Mostrar mais {Math.min(PAGE, filtered.length - shown)} ({fmt(filtered.length - shown, "", 0)} por ver)
+                  {t(`Show ${Math.min(PAGE, filtered.length - shown)} more (${fmt(filtered.length - shown, "", 0)} left)`, `Mostrar mais ${Math.min(PAGE, filtered.length - shown)} (${fmt(filtered.length - shown, "", 0)} por ver)`)}
                 </button>
               </div>
             ) : null}

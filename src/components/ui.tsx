@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useI18n } from "./language";
 import { IconAlert, IconCheck, IconInfo, IconX } from "./icons";
 
 export function Card({
@@ -17,6 +18,7 @@ export function Card({
   title?: string;
   subtitle?: ReactNode;
   icon?: ReactNode;
+  /** As the server sent it. */
   error?: string;
   children: ReactNode;
   className?: string;
@@ -25,6 +27,7 @@ export function Card({
   wideAction?: boolean;
   padded?: boolean;
 }) {
+  const { say } = useI18n();
   return (
     <section
       className={`glass animate-in relative flex flex-col rounded-3xl ${padded ? "p-5" : ""} ${className}`}
@@ -47,7 +50,7 @@ export function Card({
       ) : null}
       {error ? (
         <div className={padded ? "" : "px-5"}>
-          <Notice tone="serious">{error}</Notice>
+          <Notice tone="serious">{say(error)}</Notice>
         </div>
       ) : null}
       {children}

@@ -32,7 +32,7 @@ Definida na página de login.
 | `BYD_PASSWORD_BASE64` | vazio | Só no `.env.local`. Alternativa em base64, com prioridade sobre `BYD_PASSWORD` do mesmo ficheiro |
 | `BYD_REGION` | `br` | Servidor da BYD. O login grava `eu` |
 | `BYD_COUNTRY_CODE` | `BR` | País, duas letras. O login grava `PT` |
-| `BYD_LANGUAGE` | `pt` | Idioma da conta |
+| `BYD_LANGUAGE` | `pt` | Idioma da conta BYD. A [língua das páginas](utilizacao.md#idioma) é outra escolha, de cada browser |
 | `BYD_TIME_ZONE` | ver nota | Fuso horário. O login grava `Europe/Lisbon` |
 | `BYD_IDENTIFIER_TYPE` | `0` | `0` para e-mail, `1` para telemóvel |
 

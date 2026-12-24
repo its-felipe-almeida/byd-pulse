@@ -8,9 +8,12 @@ import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { changeRows } from "@/lib/live/pairs";
 import type { FieldChange, LiveEvent } from "@/lib/live/types";
-import { DOOR, LOCK, WINDOW, fmt, num, powerGear, seatLevel, sentry, timeAgo } from "@/lib/format";
+import { num } from "@/lib/format";
+import type { I18n } from "@/lib/i18n";
+import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconBell, IconChevron, IconX } from "./icons";
 import { Segmented } from "./ui";
+import { useI18n } from "./language";
 
 export type LiveStatus = "connecting" | "open" | "snapshot" | "closed";
 
@@ -81,85 +84,92 @@ export function useLive(vin: string | null, onLive?: (ev: LiveEvent) => void) {
 
 // ------------------------------------------------------------ field labels
 
-type Fmt = (v: unknown) => string | null;
-const onOff: Fmt = (v) => ({ 1: "Ligado", 2: "Desligado" } as Record<number, string>)[Number(v)] ?? null;
-const unit = (u: string, d?: number): Fmt => (v) => (num(v) === null ? null : fmt(num(v), u, d));
+/** The value of a field in words, or null to show it as it came. */
+type Fmt = (v: unknown, i: I18n) => string | null;
+const DOOR: Fmt = (v, i) => i.door(v);
+const LOCK: Fmt = (v, i) => i.lock(v);
+const WINDOW: Fmt = (v, i) => i.window(v);
+const SEAT: Fmt = (v, i) => i.seatLevel(v);
+const CHARGE: Fmt = (v, { t }) => ({ 1: t("Charging", "A carregar"), 0: t("Stopped", "Parado"), 15: t("Stopped", "Parado"), 9: t("Scheduled", "Agendado") } as Record<number, string>)[Number(v)] ?? String(v);
+const onOff: Fmt = (v, { t }) => ({ 1: t("On", "Ligado"), 2: t("Off", "Desligado") } as Record<number, string>)[Number(v)] ?? null;
+const unit = (u: string, d?: number): Fmt => (v, i) => (num(v) === null ? null : i.fmt(num(v), u, d));
 
-const FIELDS: Record<string, [string, Fmt?]> = {
-  leftFrontDoorLock: ["Fecho porta frente esq.", LOCK],
-  rightFrontDoorLock: ["Fecho porta frente dir.", LOCK],
-  leftRearDoorLock: ["Fecho porta trás esq.", LOCK],
-  rightRearDoorLock: ["Fecho porta trás dir.", LOCK],
-  leftFrontDoor: ["Porta frente esq.", DOOR],
-  rightFrontDoor: ["Porta frente dir.", DOOR],
-  leftRearDoor: ["Porta trás esq.", DOOR],
-  rightRearDoor: ["Porta trás dir.", DOOR],
-  backCover: ["Porta-bagagens", DOOR],
-  trunkLid: ["Porta-bagagens", DOOR],
-  forehold: ["Capô", DOOR],
-  leftFrontWindow: ["Vidro frente esq.", WINDOW],
-  rightFrontWindow: ["Vidro frente dir.", WINDOW],
-  leftRearWindow: ["Vidro trás esq.", WINDOW],
-  rightRearWindow: ["Vidro trás dir.", WINDOW],
-  skylight: ["Teto de abrir", WINDOW],
-  elecPercent: ["Bateria", unit("%", 0)],
-  powerBattery: ["Bateria", unit("%", 0)],
-  soc: ["Bateria (carga)", unit("%", 0)],
-  enduranceMileage: ["Autonomia", unit("km", 0)],
-  evEndurance: ["Autonomia elétrica", unit("km", 0)],
-  oilEndurance: ["Autonomia combustível", unit("km", 0)],
-  totalMileage: ["Conta-quilómetros", unit("km", 0)],
-  speed: ["Velocidade", unit("km/h", 0)],
-  tempInCar: ["Temperatura interior", unit("°C", 0)],
-  mainSettingTempNew: ["Temperatura definida", unit("°C", 0)],
-  airRunState: ["Ar condicionado", onOff],
-  chargingState: ["Estado de carga", (v) => ({ 1: "A carregar", 0: "Parado", 15: "Parado", 9: "Agendado" } as Record<number, string>)[Number(v)] ?? String(v)],
-  chargeState: ["Estado de carga", (v) => ({ 1: "A carregar", 0: "Parado", 15: "Parado", 9: "Agendado" } as Record<number, string>)[Number(v)] ?? String(v)],
-  connectState: ["Sinal de ligação (não indica o cabo)", (v) => ({ 1: "1", 0: "0" } as Record<number, string>)[Number(v)] ?? String(v)],
-  chargePower: ["Potência de carga", unit("kW")],
-  onlineState: ["Ligação do carro", (v) => (Number(v) > 0 ? "Online" : "Em repouso")],
-  powerGear: ["Ignição", (v) => powerGear(v)],
-  sentryStatus: ["Modo sentinela", (v) => sentry(v)],
-  mainSeatHeatState: ["Aquecimento banco condutor", (v) => seatLevel(v)],
-  mainSeatVentilationState: ["Ventilação banco condutor", (v) => seatLevel(v)],
-  copilotSeatHeatState: ["Aquecimento banco passageiro", (v) => seatLevel(v)],
-  copilotSeatVentilationState: ["Ventilação banco passageiro", (v) => seatLevel(v)],
-  leftFrontTirepressure: ["Pneu frente esq.", unit("")],
-  rightFrontTirepressure: ["Pneu frente dir.", unit("")],
-  leftRearTirepressure: ["Pneu trás esq.", unit("")],
-  rightRearTirepressure: ["Pneu trás dir.", unit("")],
-  tirepressureSystem: ["Sistema de pressão dos pneus", (v) => (Number(v) > 0 ? "Alerta" : "OK")],
-  epb: ["Travão de estacionamento", (v) => (Number(v) === 1 ? "Engatado" : "Solto")],
+const FIELDS: Record<string, [Pair, Fmt?]> = {
+  leftFrontDoorLock: [pair("Front left door lock", "Fecho porta frente esq."), LOCK],
+  rightFrontDoorLock: [pair("Front right door lock", "Fecho porta frente dir."), LOCK],
+  leftRearDoorLock: [pair("Rear left door lock", "Fecho porta trás esq."), LOCK],
+  rightRearDoorLock: [pair("Rear right door lock", "Fecho porta trás dir."), LOCK],
+  leftFrontDoor: [pair("Front left door", "Porta frente esq."), DOOR],
+  rightFrontDoor: [pair("Front right door", "Porta frente dir."), DOOR],
+  leftRearDoor: [pair("Rear left door", "Porta trás esq."), DOOR],
+  rightRearDoor: [pair("Rear right door", "Porta trás dir."), DOOR],
+  backCover: [pair("Boot", "Porta-bagagens"), DOOR],
+  trunkLid: [pair("Boot", "Porta-bagagens"), DOOR],
+  forehold: [pair("Bonnet", "Capô"), DOOR],
+  leftFrontWindow: [pair("Front left window", "Vidro frente esq."), WINDOW],
+  rightFrontWindow: [pair("Front right window", "Vidro frente dir."), WINDOW],
+  leftRearWindow: [pair("Rear left window", "Vidro trás esq."), WINDOW],
+  rightRearWindow: [pair("Rear right window", "Vidro trás dir."), WINDOW],
+  skylight: [pair("Sunroof", "Teto de abrir"), WINDOW],
+  elecPercent: [pair("Battery", "Bateria"), unit("%", 0)],
+  powerBattery: [pair("Battery", "Bateria"), unit("%", 0)],
+  soc: [pair("Battery (charging)", "Bateria (carga)"), unit("%", 0)],
+  enduranceMileage: [pair("Range", "Autonomia"), unit("km", 0)],
+  evEndurance: [pair("Electric range", "Autonomia elétrica"), unit("km", 0)],
+  oilEndurance: [pair("Fuel range", "Autonomia combustível"), unit("km", 0)],
+  totalMileage: [pair("Odometer", "Conta-quilómetros"), unit("km", 0)],
+  speed: [pair("Speed", "Velocidade"), unit("km/h", 0)],
+  tempInCar: [pair("Cabin temperature", "Temperatura interior"), unit("°C", 0)],
+  mainSettingTempNew: [pair("Set temperature", "Temperatura definida"), unit("°C", 0)],
+  airRunState: [pair("Air conditioning", "Ar condicionado"), onOff],
+  chargingState: [pair("Charging state", "Estado de carga"), CHARGE],
+  chargeState: [pair("Charging state", "Estado de carga"), CHARGE],
+  connectState: [pair("Connection signal (doesn't tell about the cable)", "Sinal de ligação (não indica o cabo)"), (v) => ({ 1: "1", 0: "0" } as Record<number, string>)[Number(v)] ?? String(v)],
+  chargePower: [pair("Charging power", "Potência de carga"), unit("kW")],
+  onlineState: [pair("Car's connection", "Ligação do carro"), (v, { t }) => (Number(v) > 0 ? t("Online", "Online") : t("Asleep", "Em repouso"))],
+  powerGear: [pair("Ignition", "Ignição"), (v, i) => i.powerGear(v)],
+  sentryStatus: [pair("Sentry mode", "Modo sentinela"), (v, i) => i.sentry(v)],
+  mainSeatHeatState: [pair("Driver's seat heating", "Aquecimento banco condutor"), SEAT],
+  mainSeatVentilationState: [pair("Driver's seat ventilation", "Ventilação banco condutor"), SEAT],
+  copilotSeatHeatState: [pair("Passenger's seat heating", "Aquecimento banco passageiro"), SEAT],
+  copilotSeatVentilationState: [pair("Passenger's seat ventilation", "Ventilação banco passageiro"), SEAT],
+  leftFrontTirepressure: [pair("Front left tyre", "Pneu frente esq."), unit("")],
+  rightFrontTirepressure: [pair("Front right tyre", "Pneu frente dir."), unit("")],
+  leftRearTirepressure: [pair("Rear left tyre", "Pneu trás esq."), unit("")],
+  rightRearTirepressure: [pair("Rear right tyre", "Pneu trás dir."), unit("")],
+  tirepressureSystem: [pair("Tyre pressure system", "Sistema de pressão dos pneus"), (v, { t }) => (Number(v) > 0 ? t("Alert", "Alerta") : "OK")],
+  epb: [pair("Parking brake", "Travão de estacionamento"), (v, { t }) => (Number(v) === 1 ? t("Engaged", "Engatado") : t("Released", "Solto"))],
 };
 
-function describeChange(c: FieldChange): { label: string; from: string; to: string } {
-  const [label, f] = FIELDS[c.key] ?? [c.key];
-  const show = (v: unknown) => (f ? f(v) : null) ?? (v === null || v === undefined ? "—" : String(v));
-  return { label, from: show(c.from), to: show(c.to) };
+function describeChange(c: FieldChange, i: I18n): { label: string; from: string; to: string } {
+  const [label, f] = FIELDS[c.key] ?? [];
+  const show = (v: unknown) => (f ? f(v, i) : null) ?? (v === null || v === undefined ? "—" : String(v));
+  return { label: label ? i.t(label) : c.key, from: show(c.from), to: show(c.to) };
 }
 
 /** The changes of an event as listed: hours and minutes of the same time in one row. */
-export function describeChanges(changes: FieldChange[]) {
-  return changeRows(changes).map(({ change, text }) => ({ id: `${change.section}.${change.key}`, key: change.key, ...(text ?? describeChange(change)) }));
+export function describeChanges(changes: FieldChange[], i: I18n) {
+  return changeRows(changes).map(({ change, text }) => ({ id: `${change.section}.${change.key}`, key: change.key, ...(text ? { ...text, label: i.t(text.label) } : describeChange(change, i)) }));
 }
 
 /** Shown wherever events are listed: BYD only reports state when asked. */
 export const STALE_NOTE =
-  "Os eventos vêm de consultas periódicas ao carro. Alterações que acontecem entre duas consultas (por exemplo, abrir e fechar uma porta em poucos minutos) podem não aparecer, e o estado mostrado pode estar desatualizado.";
+  pair("Events come from periodic checks of the car. Changes that happen between two checks (for example, opening and closing a door within a few minutes) may not appear, and the state shown may be out of date.", "Os eventos vêm de consultas periódicas ao carro. Alterações que acontecem entre duas consultas (por exemplo, abrir e fechar uma porta em poucos minutos) podem não aparecer, e o estado mostrado pode estar desatualizado.");
 
-export const EVENT_TITLE: Record<string, string> = {
-  auto: "Verificação automática",
-  vehicleInfo: "Estado do veículo",
-  vehicleStatusPush: "Alteração de estado",
-  smartCharge: "Carregamento",
-  remoteControl: "Comando remoto ou localização",
-  poll: "Consulta periódica ao carro",
-  refresh: "Leitura completa",
-  history: "Histórico atualizado",
-  "mqtt-connected": "Ligação em tempo real",
-  "mqtt-error": "Erro na ligação em tempo real",
-  "poll-error": "Falha na consulta",
-  encrypted: "Mensagem cifrada",
+export const EVENT_TITLE: Record<string, Pair> = {
+  auto: pair("Automatic check", "Verificação automática"),
+  vehicleInfo: pair("Vehicle state", "Estado do veículo"),
+  vehicleStatusPush: pair("State change", "Alteração de estado"),
+  smartCharge: pair("Charging", "Carregamento"),
+  remoteControl: pair("Remote command or location", "Comando remoto ou localização"),
+  poll: pair("Periodic check of the car", "Consulta periódica ao carro"),
+  refresh: pair("Full reading", "Leitura completa"),
+  history: pair("History updated", "Histórico atualizado"),
+  "mqtt-connected": pair("Real-time connection", "Ligação em tempo real"),
+  "mqtt-error": pair("Real-time connection error", "Erro na ligação em tempo real"),
+  "poll-error": pair("Check failed", "Falha na consulta"),
+  encrypted: pair("Encrypted message", "Mensagem cifrada"),
+  settings: pair("Settings", "Definições"),
 };
 
 /** True when a remoteControl push is only BYD's reply to our location request, not a command. */
@@ -171,13 +181,13 @@ function isLocationReply(ev: LiveEvent): boolean {
 }
 
 /** Type label of an event, e.g. "Estado do veículo". */
-export function eventTitle(ev: LiveEvent): string {
-  if (isLocationReply(ev)) return "Localização recebida";
-  if (ev.event === "remoteControl") return "Comando remoto";
-  return EVENT_TITLE[ev.event] ?? ev.event;
+export function eventTitle(ev: LiveEvent, { t }: I18n): string {
+  if (isLocationReply(ev)) return t("Location received", "Localização recebida");
+  if (ev.event === "remoteControl") return t("Remote command", "Comando remoto");
+  return EVENT_TITLE[ev.event] ? t(EVENT_TITLE[ev.event]) : ev.event;
 }
 
-export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", poll: "Consulta automática", refresh: "Leitura pedida", system: "Sistema" };
+export const SOURCE: Record<LiveEvent["source"], Pair> = { mqtt: pair("BYD push", "BYD push"), poll: pair("Automatic check", "Consulta automática"), refresh: pair("Requested reading", "Leitura pedida"), system: pair("System", "Sistema") };
 
 /**
  * Who an event came from. Only the dashboard's own requests (background poll, page open, Atualizar) make the BYD
@@ -185,20 +195,20 @@ export const SOURCE: Record<LiveEvent["source"], string> = { mqtt: "BYD push", p
  * A cached answer is never logged as a request (getOverview records only real fetches).
  */
 export type Origin = "request" | "byd" | "panel";
-export const ORIGIN: Record<Origin, { label: string; hint: string; cls: string }> = {
+export const ORIGIN: Record<Origin, { label: Pair; hint: Pair; cls: string }> = {
   request: {
-    label: "Pedido ao carro",
-    hint: "O painel pediu dados à nuvem da BYD, que contacta o carro. Pode acordá-lo e gastar um pouco da bateria de 12 V.",
+    label: pair("Request to the car", "Pedido ao carro"),
+    hint: pair("The dashboard asked BYD's cloud for data, and the cloud contacts the car. It may wake it up and use a little of the 12 V battery.", "O painel pediu dados à nuvem da BYD, que contacta o carro. Pode acordá-lo e gastar um pouco da bateria de 12 V."),
     cls: "bg-[rgba(246,183,60,0.16)] text-[#f6c25a] ring-1 ring-inset ring-[rgba(246,183,60,0.35)]",
   },
   byd: {
-    label: "Da BYD",
-    hint: "Enviado pela nuvem da BYD, normalmente em resposta a um pedido do painel. Não é um pedido novo ao carro.",
+    label: pair("From BYD", "Da BYD"),
+    hint: pair("Sent by BYD's cloud, usually in reply to a request from the dashboard. It isn't a new request to the car.", "Enviado pela nuvem da BYD, normalmente em resposta a um pedido do painel. Não é um pedido novo ao carro."),
     cls: "bg-[rgba(90,170,255,0.16)] text-[#8cc4ff] ring-1 ring-inset ring-[rgba(90,170,255,0.35)]",
   },
   panel: {
-    label: "Do painel",
-    hint: "Registo interno do painel (histórico, definições, ligação). Não contacta a BYD.",
+    label: pair("From the dashboard", "Do painel"),
+    hint: pair("The dashboard's own log (history, settings, connection). Doesn't contact BYD.", "Registo interno do painel (histórico, definições, ligação). Não contacta a BYD."),
     cls: "bg-surface-2 text-ink-2 ring-1 ring-inset ring-line",
   },
 };
@@ -210,41 +220,39 @@ export function originOf(ev: LiveEvent): Origin {
 }
 
 export function OriginTag({ ev, origin }: { ev?: LiveEvent; origin?: Origin }) {
+  const { t } = useI18n();
   const o = ORIGIN[origin ?? (ev ? originOf(ev) : "panel")];
   return (
-    <span title={o.hint} className={`rounded px-1.5 py-px text-[11px] font-semibold ${o.cls}`}>
-      {o.label}
+    <span title={t(o.hint)} className={`rounded px-1.5 py-px text-[11px] font-semibold ${o.cls}`}>
+      {t(o.label)}
     </span>
   );
 }
 
 /** A short sentence for the toast and the log, e.g. "Carro trancado". */
-export function headline(ev: LiveEvent): string {
+export function headline(ev: LiveEvent, i: I18n): string {
+  const { t, say } = i;
   const locks = ev.changes.filter((c) => /DoorLock$/.test(c.key));
-  if (locks.length && locks.every((c) => Number(c.to) === 2)) return "Carro trancado";
-  if (locks.length && locks.every((c) => Number(c.to) === 1)) return "Carro destrancado";
+  if (locks.length && locks.every((c) => Number(c.to) === 2)) return t("Car locked", "Carro trancado");
+  if (locks.length && locks.every((c) => Number(c.to) === 1)) return t("Car unlocked", "Carro destrancado");
   if (ev.changes.length) {
-    const [d, ...rest] = describeChanges(ev.changes);
+    const [d, ...rest] = describeChanges(ev.changes, i);
     const more = rest.length;
     return `${d.label}: ${d.to}${more > 0 ? ` (+${more})` : ""}`;
   }
-  return ev.summary ?? eventTitle(ev);
+  return ev.summary ? say(ev.summary) : eventTitle(ev, i);
 }
 
 // ------------------------------------------------------------ UI
 
-function clock(t: number) {
-  return new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
-export function dayLabel(t: number) {
-  const d = new Date(t);
+export function dayLabel(at: number, { t, date }: I18n) {
+  const d = new Date(at);
   const today = new Date();
   const y = new Date();
   y.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return "Hoje";
-  if (d.toDateString() === y.toDateString()) return "Ontem";
-  return d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
+  if (d.toDateString() === today.toDateString()) return t("Today", "Hoje");
+  if (d.toDateString() === y.toDateString()) return t("Yesterday", "Ontem");
+  return date(at, { weekday: "long", day: "numeric", month: "long" });
 }
 
 export function StatusDot({ status }: { status: LiveStatus }) {
@@ -257,12 +265,14 @@ export function StatusDot({ status }: { status: LiveStatus }) {
   );
 }
 
-export function liveLabel(status: LiveStatus) {
-  return status === "open" ? "Ao vivo" : status === "snapshot" ? "Atualizado ao abrir" : status === "connecting" ? "A ligar…" : "Sem ligação";
+export function liveLabel(status: LiveStatus, { t }: I18n) {
+  return status === "open" ? t("Live", "Ao vivo") : status === "snapshot" ? t("Updated on opening", "Atualizado ao abrir") : status === "connecting" ? t("Connecting…", "A ligar…") : t("No connection", "Sem ligação");
 }
 
 /** Header button + slide-over panel with every event the server received. */
 export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEvent[]; status: LiveStatus; backlogMax?: number }) {
+  const loc = useI18n();
+  const { t } = loc;
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(0);
   const last = events.length ? events[events.length - 1].id : 0;
@@ -279,8 +289,8 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
           setOpen(true);
         }}
         className="tool"
-        aria-label={`Eventos ao vivo (${liveLabel(status)})${unseen ? `, ${unseen} novos` : ""}`}
-        title="Eventos ao vivo"
+        aria-label={`${t("Live events", "Eventos ao vivo")} (${liveLabel(status, loc)})${unseen ? t(`, ${unseen} new`, `, ${unseen} novos`) : ""}`}
+        title={t("Live events", "Eventos ao vivo")}
       >
         <IconBell size={21} />
         <span className="absolute bottom-[18%] right-[18%]">
@@ -299,6 +309,8 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
 }
 
 function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status: LiveStatus; onClose: () => void }) {
+  const loc = useI18n();
+  const { t } = loc;
   const [filter, setFilter] = useState<"all" | "changes" | "byd">("all");
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -313,40 +325,40 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
   const list = useMemo(() => {
     const f = events.filter((e) => (filter === "changes" ? e.changes.length > 0 : filter === "byd" ? e.source === "mqtt" : true));
     return [...f].reverse().slice(0, 100).map((ev, i, arr) => {
-      const day = dayLabel(ev.at);
-      return { ev, header: i === 0 || dayLabel(arr[i - 1].at) !== day ? day : null };
+      const day = dayLabel(ev.at, loc);
+      return { ev, header: i === 0 || dayLabel(arr[i - 1].at, loc) !== day ? day : null };
     });
-  }, [events, filter]);
+  }, [events, filter, loc]);
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Eventos ao vivo">
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("Live events", "Eventos ao vivo")}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <aside className="pop animate-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line shadow-pop">
         <header className="border-b border-line px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold">Eventos ao vivo</h2>
+              <h2 className="text-base font-semibold">{t("Live events", "Eventos ao vivo")}</h2>
               <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-2">
                 <StatusDot status={status} />
-                {liveLabel(status)} · {events.length} {events.length === 1 ? "evento" : "eventos"}
+                {liveLabel(status, loc)} · {events.length} {events.length === 1 ? t("event", "evento") : t("events", "eventos")}
               </p>
             </div>
-            <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line hover:bg-surface-2" aria-label="Fechar">
+            <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 ring-1 ring-inset ring-line hover:bg-surface-2" aria-label={t("Close", "Fechar")}>
               <IconX size={16} />
             </button>
           </div>
-          <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-ink-2">{STALE_NOTE}</p>
+          <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-ink-2">{t(STALE_NOTE)}</p>
           <div className="mt-4">
             <Segmented
-              label="Filtro"
+              label={t("Filter", "Filtro")}
               value={filter}
               onChange={(v) => {
                 track("live_events_filter", { filter: v });
                 setFilter(v);
               }}
               options={[
-                { value: "all", label: "Todos" },
-                { value: "changes", label: "Com alterações" },
-                { value: "byd", label: "Só da BYD" },
+                { value: "all", label: t("All", "Todos") },
+                { value: "changes", label: t("With changes", "Com alterações") },
+                { value: "byd", label: t("Only from BYD", "Só da BYD") },
               ]}
             />
           </div>
@@ -369,9 +381,9 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
             </ol>
           ) : (
             <div className="py-16 text-center text-sm text-ink-2">
-              Ainda não chegaram eventos.
+              {t("No events have arrived yet.", "Ainda não chegaram eventos.")}
               <br />
-              <span className="text-xs text-ink-3">Tranque ou destranque o carro, ou aguarde pela próxima consulta.</span>
+              <span className="text-xs text-ink-3">{t("Lock or unlock the car, or wait for the next check.", "Tranque ou destranque o carro, ou aguarde pela próxima consulta.")}</span>
             </div>
           )}
         </div>
@@ -381,9 +393,9 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
             onClick={onClose}
             className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-surface-2 text-sm font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-3"
           >
-            Ver todos os eventos e filtrar →
+            {t("See and filter all events →", "Ver todos os eventos e filtrar →")}
           </Link>
-          <p className="mt-2 text-center text-[11px] text-ink-3">Aqui aparecem os 100 mais recentes.</p>
+          <p className="mt-2 text-center text-[11px] text-ink-3">{t("The 100 most recent appear here.", "Aqui aparecem os 100 mais recentes.")}</p>
         </footer>
       </aside>
     </div>
@@ -391,6 +403,8 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
 }
 
 export function EventItem({ ev }: { ev: LiveEvent }) {
+  const loc = useI18n();
+  const { say, seconds, t, timeAgo } = loc;
   const [raw, setRaw] = useState(false);
   const hide = usePrivate();
   const tone = ev.level === "error" ? "text-critical" : ev.level === "warning" ? "text-warning" : "text-ink";
@@ -400,24 +414,24 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
       <span className={`absolute left-0 top-[18px] h-2 w-2 rounded-full ${dot}`} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className={`text-sm font-medium ${tone}`}>{headline(ev)}</div>
+          <div className={`text-sm font-medium ${tone}`}>{headline(ev, loc)}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
-            <span>{eventTitle(ev)}</span>
+            <span>{eventTitle(ev, loc)}</span>
             <span>·</span>
             <OriginTag ev={ev} />
-            {ev.source === "poll" || ev.source === "refresh" ? <span>{SOURCE[ev.source]}</span> : null}
+            {ev.source === "poll" || ev.source === "refresh" ? <span>{t(SOURCE[ev.source])}</span> : null}
             {EVENT_TITLE[ev.event] && ev.source === "mqtt" ? <span className="font-mono">{ev.event}</span> : null}
           </div>
         </div>
-        <span className="tabular shrink-0 text-right text-xs text-ink-2" title={new Date(ev.at).toLocaleString("pt-PT")}>
-          {clock(ev.at)}
+        <span className="tabular shrink-0 text-right text-xs text-ink-2" title={new Date(ev.at).toLocaleString(loc.locale)}>
+          {seconds(ev.at)}
           <span className="block text-[11px] text-ink-3">{timeAgo(ev.at)}</span>
         </span>
       </div>
-      {ev.summary && ev.changes.length ? <p className="mt-1 text-xs text-ink-2">{ev.summary}</p> : null}
+      {ev.summary && ev.changes.length ? <p className="mt-1 text-xs text-ink-2">{say(ev.summary)}</p> : null}
       {ev.changes.length ? (
         <ul className="mt-2 space-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
-          {describeChanges(ev.changes).map((d) => {
+          {describeChanges(ev.changes, loc).map((d) => {
             return (
               <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-ink-2">{d.label}</span>
@@ -433,7 +447,7 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
       {ev.raw !== undefined ? (
         <div className="mt-2">
           <button onClick={() => setRaw((r) => !r)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline pointer-coarse:py-2" aria-expanded={raw}>
-            {raw ? "Esconder dados" : "Ver dados recebidos"}
+            {raw ? t("Hide data", "Esconder dados") : t("See received data", "Ver dados recebidos")}
             <IconChevron size={12} className={raw ? "rotate-180" : ""} />
           </button>
           {raw ? (
@@ -449,6 +463,8 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
 
 /** A small toast in the corner for changes that arrive while the page is open. */
 export function LiveToast({ ev, onDone }: { ev: LiveEvent | null; onDone: () => void }) {
+  const loc = useI18n();
+  const { seconds, t } = loc;
   useEffect(() => {
     if (!ev) return;
     const id = setTimeout(onDone, 5000);
@@ -463,8 +479,8 @@ export function LiveToast({ ev, onDone }: { ev: LiveEvent | null; onDone: () => 
           <IconBell size={16} />
         </span>
         <div className="min-w-0">
-          <div className="truncate font-medium">{headline(shown)}</div>
-          <div className="text-xs text-ink-2">Atualizado · {clock(shown.at)}</div>
+          <div className="truncate font-medium">{headline(shown, loc)}</div>
+          <div className="text-xs text-ink-2">{t("Updated", "Atualizado")} · {seconds(shown.at)}</div>
         </div>
       </div>
     </div>

@@ -3,17 +3,19 @@
 import { useMemo, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
+import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconChevron, IconData, IconSearch } from "./icons";
 import { isSensitive } from "./sensitive";
+import { useI18n } from "./language";
 
-const SECTIONS: [keyof VehicleOverview, string][] = [
-  ["realtime", "Telemetria em tempo real"],
-  ["charging", "Carregamento"],
-  ["energy", "Consumo de energia"],
-  ["gps", "GPS"],
-  ["vehicle", "Registo do veículo"],
-  ["maintenance", "Manutenção"],
-  ["notifications", "Mensagens"],
+const SECTIONS: [keyof VehicleOverview, Pair][] = [
+  ["realtime", pair("Real-time telemetry", "Telemetria em tempo real")],
+  ["charging", pair("Charging", "Carregamento")],
+  ["energy", pair("Energy consumption", "Consumo de energia")],
+  ["gps", pair("GPS", "GPS")],
+  ["vehicle", pair("Vehicle record", "Registo do veículo")],
+  ["maintenance", pair("Maintenance", "Manutenção")],
+  ["notifications", pair("Messages", "Mensagens")],
 ];
 
 function flatten(value: unknown, prefix = "", out: [string, string][] = []): [string, string][] {
@@ -32,6 +34,7 @@ function flatten(value: unknown, prefix = "", out: [string, string][] = []): [st
 
 /** Every field the BYD cloud returned, searchable. Only the administrator receives them (lib/byd/visible.ts). */
 export function RawData({ data, startOpen = false }: { data: VehicleOverview; startOpen?: boolean }) {
+  const { say, t } = useI18n();
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
   const rows = useMemo(
@@ -62,8 +65,8 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
             <IconData size={16} />
           </span>
           <div>
-            <h2 className="text-[15px] font-semibold leading-tight">Todos os dados</h2>
-            <p className="mt-1 text-xs text-ink-2">{total} campos em bruto devolvidos pela nuvem da BYD, para diagnóstico</p>
+            <h2 className="text-[15px] font-semibold leading-tight">{t("All data", "Todos os dados")}</h2>
+            <p className="mt-1 text-xs text-ink-2">{t(`${total} raw fields returned by BYD's cloud, for diagnosis`, `${total} campos em bruto devolvidos pela nuvem da BYD, para diagnóstico`)}</p>
           </div>
         </div>
         <IconChevron className={`shrink-0 text-ink-2 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -71,12 +74,12 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
       {open ? (
         <div className="border-t border-line p-5">
           <label className="relative mb-4 block">
-            <span className="sr-only">Filtrar campos</span>
+            <span className="sr-only">{t("Filter fields", "Filtrar campos")}</span>
             <IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filtrar campos (ex.: tire, temp, charge)…"
+              placeholder={t("Filter fields (e.g. tire, temp, charge)…", "Filtrar campos (ex.: tire, temp, charge)…")}
               className="h-10 w-full rounded-lg bg-surface-2 pl-9 pr-3 text-sm outline-none ring-1 ring-inset ring-line transition focus:ring-2 focus:ring-accent"
             />
           </label>
@@ -84,7 +87,7 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
             <div className="mb-4 rounded-lg bg-serious/10 p-3 text-xs text-serious ring-1 ring-inset ring-serious/30">
               {Object.entries(data.errors).map(([k, v]) => (
                 <div key={k}>
-                  {k}: {v}
+                  {k}: {say(v)}
                 </div>
               ))}
             </div>
@@ -96,7 +99,7 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
               return (
                 <div key={section.key}>
                   <h3 className="mb-2 flex items-center justify-between text-sm font-semibold">
-                    {section.label}
+                    {t(section.label)}
                     <span className="text-xs font-normal text-ink-3">{filtered.length}</span>
                   </h3>
                   <div className="scroll-thin max-h-96 overflow-auto rounded-xl ring-1 ring-inset ring-line">

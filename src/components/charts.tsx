@@ -2,19 +2,20 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { PeriodStats } from "@/lib/history/types";
-import { fmt } from "@/lib/format";
+import { useI18n } from "./language";
 
 const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 
 // ------------------------------------------------------- energy distribution bar
 
 export function DistributionBar({ parts }: { parts: { label: string; value: number }[] }) {
+  const { fmt, t } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (!total) return <p className="text-sm text-ink-2">Sem dados de distribuição.</p>;
+  if (!total) return <p className="text-sm text-ink-2">{t("No distribution data.", "Sem dados de distribuição.")}</p>;
   return (
     <div>
-      <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label="Distribuição do consumo de energia">
+      <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={t("Where the energy was used", "Distribuição do consumo de energia")}>
         {parts.map((p, i) =>
           p.value > 0 ? (
             <div
@@ -67,6 +68,7 @@ function useWidth(fallback: number) {
 export type DailyMetric = "km" | "kwhUsed";
 
 export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats[]; keys: string[]; metric: DailyMetric; currency: string }) {
+  const { date, fmt, money, t } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(720);
   const byKey = new Map(days.map((d) => [d.key, d]));
@@ -76,8 +78,8 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
     const dt = new Date(Date.UTC(yy, mm - 1, dd));
     list.push({
       key,
-      label: keys.length <= 7 ? dt.toLocaleDateString("pt-PT", { weekday: "short", timeZone: "UTC" }).replace(".", "") : `${dd}/${mm}`,
-      long: dt.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+      label: keys.length <= 7 ? date(dt, { weekday: "short", timeZone: "UTC" }).replace(".", "") : `${dd}/${mm}`,
+      long: date(dt, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
       d: byKey.get(key) ?? null,
     });
   }
@@ -100,12 +102,12 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
   const labelEvery = list.length <= 7 ? 1 : W < 480 ? 10 : 5;
   return (
     <div className="relative" ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${metric === "km" ? "Quilómetros percorridos" : "Energia gasta"} por dia`}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--grid)" strokeDasharray={t === 0 ? undefined : "2 4"} />
-            <text x={pad.l - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--text-secondary)" className="tabular">
-              {fmt(t, "", t % 1 ? 1 : 0)}
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={metric === "km" ? t("Kilometres driven per day", "Quilómetros percorridos por dia") : t("Energy used per day", "Energia gasta por dia")}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--grid)" strokeDasharray={v === 0 ? undefined : "2 4"} />
+            <text x={pad.l - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--text-secondary)" className="tabular">
+              {fmt(v, "", v % 1 ? 1 : 0)}
             </text>
           </g>
         ))}
@@ -131,7 +133,7 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
           <g>
             <line x1={pad.l} x2={W - pad.r} y1={y(avg)} y2={y(avg)} stroke="var(--text-secondary)" strokeDasharray="5 4" strokeWidth={1.25} />
             <text x={W - pad.r} y={y(avg) - 6} textAnchor="end" fontSize={10.5} fill="var(--text-secondary)" className="tabular">
-              média {fmt(avg, unit)}
+              {t(`average ${fmt(avg, unit)}`, `média ${fmt(avg, unit)}`)}
             </text>
           </g>
         ) : null}
@@ -149,13 +151,13 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
       {h && hover !== null ? (
         <Tooltip leftPct={((pad.l + step * hover + step / 2) / W) * 100}>
           <div className="mb-1 font-medium first-letter:uppercase">{h.long}</div>
-          <TipRow label="Distância" value={fmt(h.d?.km ?? 0, "km")} strong={metric === "km"} />
-          <TipRow label="Energia gasta" value={fmt(h.d?.kwhUsed ?? 0, "kWh")} strong={metric === "kwhUsed"} />
-          {h.d?.kwhCharged ? <TipRow label="Carregado" value={fmt(h.d.kwhCharged, "kWh")} /> : null}
-          {h.d?.trips ? <TipRow label="Viagens" value={String(h.d.trips)} /> : null}
+          <TipRow label={t("Distance", "Distância")} value={fmt(h.d?.km ?? 0, "km")} strong={metric === "km"} />
+          <TipRow label={t("Energy used", "Energia gasta")} value={fmt(h.d?.kwhUsed ?? 0, "kWh")} strong={metric === "kwhUsed"} />
+          {h.d?.kwhCharged ? <TipRow label={t("Charged", "Carregado")} value={fmt(h.d.kwhCharged, "kWh")} /> : null}
+          {h.d?.trips ? <TipRow label={t("Trips", "Viagens")} value={String(h.d.trips)} /> : null}
           {/* The day's trips, each at its own price or the default; left out when no price is known. */}
           {h.d?.cost != null ? (
-            <TipRow label="Custo" value={new Intl.NumberFormat("pt-PT", { style: "currency", currency }).format(h.d.cost)} />
+            <TipRow label={t("Cost", "Custo")} value={money(h.d.cost, currency)} />
           ) : null}
         </Tooltip>
       ) : null}
@@ -187,11 +189,13 @@ function TipRow({ label, value, strong }: { label: string; value: string; strong
 // ----------------------------------------------------------- battery level line
 
 export function SocChart({ series }: { series: { t: number; soc: number }[] }) {
+  const loc = useI18n();
+  const { t } = loc;
   const gid = useId();
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(1160);
-  if (series.length < 2) return <p className="py-8 text-center text-sm text-ink-2">Ainda não há leituras suficientes.</p>;
+  if (series.length < 2) return <p className="py-8 text-center text-sm text-ink-2">{t("There aren't enough readings yet.", "Ainda não há leituras suficientes.")}</p>;
   const H = 220;
   const pad = { l: 36, r: 8, t: 12, b: 26 };
   const t0 = series[0].t;
@@ -221,7 +225,7 @@ export function SocChart({ series }: { series: { t: number; soc: number }[] }) {
   const hp = hover !== null ? series[hover] : null;
   return (
     <div className="relative" ref={box}>
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Nível da bateria nos últimos 14 dias" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t("Battery level over the last 14 days", "Nível da bateria nos últimos 14 dias")} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <defs>
           <linearGradient id={`a${gid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--series-3)" stopOpacity="0.28" />
@@ -255,7 +259,7 @@ export function SocChart({ series }: { series: { t: number; soc: number }[] }) {
       {hp ? (
         <Tooltip leftPct={(x(hp.t) / W) * 100}>
           <div className="mb-0.5 text-ink-2">
-            {new Date(hp.t).toLocaleString("pt-PT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            {new Date(hp.t).toLocaleString(loc.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
           </div>
           <div className="tabular text-sm font-semibold">{hp.soc}%</div>
         </Tooltip>

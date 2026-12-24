@@ -49,7 +49,14 @@ export function verdict(status: number, body: unknown, config: Config): Verdict 
 export async function checkFirebase(origin: string, config: Config, missing: string[]): Promise<FirebaseCheck> {
   const done = (v: Verdict): FirebaseCheck => ({ ...v, checkedAt: Date.now() });
   if (missing.length === 4) return done({ state: "off", problem: null });
-  if (missing.length) return done({ state: "error", problem: `${missing.length === 1 ? "Falta" : "Faltam"} ${missing.join(", ")}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.` });
+  if (missing.length) {
+    const names = missing.join(", ");
+    const problem =
+      missing.length === 1
+        ? `Falta ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`
+        : `Faltam ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`;
+    return done({ state: "error", problem });
+  }
   try {
     const res = await fetch(`https://firebase.googleapis.com/v1alpha/projects/-/apps/${encodeURIComponent(config.appId!)}/webConfig`, {
       // The address is for keys limited to this dashboard.

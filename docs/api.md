@@ -4,8 +4,8 @@ Rotas usadas pelas páginas do painel e pelo cron-job.org. Não são uma API pú
 
 ## Regras comuns
 
-- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login` e `GET /api/cron`. A pessoa é sempre a do cookie: nenhum parâmetro permite indicar outra. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
-- Os erros têm a forma `{"error": "mensagem"}`. Falhas ao falar com a BYD usam `502`.
+- Todas exigem o cookie `byd_session`, exceto `POST /api/auth/login`, `POST /api/language` e `GET /api/cron`. A pessoa é sempre a do cookie: nenhum parâmetro permite indicar outra. Sem sessão respondem `401` com `{"error": "…", "login": true}`.
+- Os erros têm a forma `{"error": "mensagem"}`, sempre em português. São as páginas que os [traduzem](arquitetura.md#línguas). Falhas ao falar com a BYD usam `502`.
 - Todos os pedidos que não sejam `GET` exigem que o cabeçalho `Origin` seja o do próprio painel. Pedidos feitos por outros sites, incluindo `GET`, respondem `403`.
 - `[vin]` é o número do veículo, tal como vem em `/api/vehicles`. Um carro que não é da conta de quem pede responde `404`.
 - Enquanto os dados não estiverem prontos (depois de uma atualização, ou com `data/users.json` danificado), tudo responde `503` com o motivo. Na Vercel, também quando a Supabase falha ou faltam variáveis.
@@ -16,6 +16,7 @@ Rotas usadas pelas páginas do painel e pelo cron-job.org. Não são uma API pú
 |---|---|---|
 | `POST /api/auth/login` | Entrar | Se os dados da conta mudaram |
 | `POST /api/auth/logout` | Sair | Não |
+| `POST /api/language` | Guardar a língua deste browser | Não |
 | `GET /api/vehicles` | Lista de carros | Se a cópia em memória tiver mais de uma hora. Na Vercel usa a cópia guardada |
 | `GET /api/vehicles/[vin]` | Leitura completa | Sim, salvo cache |
 | `POST /api/vehicles/[vin]/realtime` | Leitura leve, sem uso atual | Sim. Na Vercel, não |
@@ -53,6 +54,10 @@ Responde `{"ok": true}` e define o cookie, `400` se for recusado ou `429` com te
 ### `POST /api/auth/logout`
 
 Termina a sessão no servidor, não só no browser. Corpo opcional: `{"everywhere": true}` termina todas as sessões dessa pessoa. `{"forget": true}` faz o mesmo e apaga as credenciais guardadas. A página só usa a primeira forma, sem corpo.
+
+### `POST /api/language`
+
+`{"lang": "en"}` ou `{"lang": "pt"}`. Define o cookie `byd_lang`, por 400 dias, e responde `{"ok": true}`. Outra língua responde `400`. Não exige sessão, porque a página de login também tem a escolha.
 
 ## Carros
 

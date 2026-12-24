@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { VehicleOverview } from "@/lib/byd/types";
 import { STALE_MS, clock, estimateCharge, type ChargeEstimate } from "@/lib/charging/estimate";
-import { batteryPower, bydMinutesLeft, chargeLimit, chargeStatus, fmt, num } from "@/lib/format";
+import { batteryPower, bydMinutesLeft, chargeLimit, chargeStatus, num } from "@/lib/format";
+import type { I18n } from "@/lib/i18n";
 import type { HistoryReport } from "@/lib/history/types";
+import { useI18n } from "./language";
 
 export interface ChargeView {
   est: ChargeEstimate;
@@ -58,48 +60,50 @@ export function useChargeView(data: VehicleOverview | null, report: HistoryRepor
   return base && now !== null ? { ...base, now } : null;
 }
 
-/** When the charge is expected to end, for the headline ("às 23:40", "amanhã 02:10"); null when unknown or already past. */
-export function doneClock(v: ChargeView | null): string | null {
+/** When the charge is expected to end, for the headline ("até às 23:40", "until tomorrow 02:10"); null when unknown or already past. */
+export function doneClock(v: ChargeView | null, { t, lang }: I18n): string | null {
   if (!v || v.est.kind !== "ok" || v.now - v.readAt > STALE_MS) return null;
   const at = v.est.targets[v.est.targets.length - 1].at;
   if (at === null || at <= v.now) return null;
-  const c = clock(at, v.now);
-  return c.day ? `${c.day} ${c.time}` : `às ${c.time}`;
+  const c = clock(at, v.now, lang);
+  return c.day ? t(`until ${c.day} ${c.time}`, `até ${c.day} ${c.time}`) : t(`until ${c.time}`, `até às ${c.time}`);
 }
 
 /** "80 % às 18:25 · 100 % às 23:20", under the headline while the car charges. */
 export function ChargeEta({ view, delay }: { view: ChargeView | null; delay: number }) {
+  const loc = useI18n();
+  const { fmt, t } = loc;
   if (!view) return null;
   const { est, now, readAt, powerKw } = view;
   const style = { "--d": `${delay}s` } as CSSProperties;
-  const read = hhmm(readAt);
+  const read = loc.time(readAt);
   if (est.kind === "none")
     return (
       <p className="eta-note a-rise" style={style} data-testid="charge-eta">
         {est.reason === "no-power"
-          ? "O carro diz que está a carregar, mas sem potência. Sem hora prevista por agora."
-          : "Ainda não há leituras suficientes para prever a hora dos 80% e dos 100%."}
+          ? t("The car says it is charging, but with no power. No expected time for now.", "O carro diz que está a carregar, mas sem potência. Sem hora prevista por agora.")
+          : t("There aren't enough readings yet to predict the time of 80% and 100%.", "Ainda não há leituras suficientes para prever a hora dos 80% e dos 100%.")}
       </p>
     );
   const stale = now - readAt > STALE_MS;
   const why = est.rough
-    ? "O ritmo está a variar, a hora ainda pode mudar bastante."
+    ? t("The pace is changing, so the time may still change a lot.", "O ritmo está a variar, a hora ainda pode mudar bastante.")
     : est.fast
-      ? "Em carga rápida, a parte final depende do posto e da temperatura."
+      ? t("In fast charging, the last part depends on the charger and the temperature.", "Em carga rápida, a parte final depende do posto e da temperatura.")
       : null;
   return (
-    <section className="eta a-rise" style={style} aria-label="Hora estimada da carga" data-testid="charge-eta">
+    <section className="eta a-rise" style={style} aria-label={t("Estimated charging time", "Hora estimada da carga")} data-testid="charge-eta">
       <dl>
-        {est.targets.map((t) => {
-          const c = t.at === null ? null : clock(t.at, now);
-          const past = t.at !== null && t.at <= now;
+        {est.targets.map((goal) => {
+          const c = goal.at === null ? null : clock(goal.at, now, loc.lang);
+          const past = goal.at !== null && goal.at <= now;
           return (
-            <div key={t.soc}>
+            <div key={goal.soc}>
               <dt>
-                {fmt(t.soc, "", 0)}%{est.limited && t.soc !== 80 ? " (limite)" : ""}
+                {fmt(goal.soc, "", 0)}%{est.limited && goal.soc !== 80 ? t(" (limit)", " (limite)") : ""}
               </dt>
               <dd className="tabular">
-                {c === null ? "Atingido" : past ? "A chegar" : `≈ ${c.time}`}
+                {c === null ? t("Reached", "Atingido") : past ? t("Almost there", "A chegar") : `≈ ${c.time}`}
                 {c?.day && !past ? <small>{c.day}</small> : null}
               </dd>
             </div>
@@ -107,11 +111,11 @@ export function ChargeEta({ view, delay }: { view: ChargeView | null; delay: num
         })}
       </dl>
       <p>
-        {stale ? `Estimativa antiga: a última leitura é das ${read}.` : `Estimativa${powerKw !== null ? ` a ${fmt(powerKw, "kW")}` : ""}, com a leitura das ${read}.`}
+        {stale ? t(`Old estimate: the last reading is from ${read}.`, `Estimativa antiga: a última leitura é das ${read}.`) : powerKw !== null
+            ? t(`Estimate at ${fmt(powerKw, "kW")}, from the reading at ${read}.`, `Estimativa a ${fmt(powerKw, "kW")}, com a leitura das ${read}.`)
+            : t(`Estimate from the reading at ${read}.`, `Estimativa, com a leitura das ${read}.`)}
         {why && !stale ? ` ${why}` : null}
       </p>
     </section>
   );
 }
-
-const hhmm = (t: number) => new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });

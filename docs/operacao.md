@@ -90,7 +90,7 @@ Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` (e a ch
 
 ## Segurança e privacidade
 
-- Todas as páginas e rotas exigem sessão, verificada em [`src/proxy.ts`](../src/proxy.ts). Só ficam públicos o login, o manifesto e os ícones.
+- Todas as páginas e rotas exigem sessão, verificada em [`src/proxy.ts`](../src/proxy.ts). Só ficam públicos o login, a escolha da língua, o manifesto e os ícones.
 - O cookie contém uma data de validade e uma assinatura. Não contém credenciais. **Sair** invalida-o no servidor e, no computador, fecha as ligações em tempo real em menos de 20 segundos.
 - A primeira conta a entrar fica dona. Depois só entram as pessoas que o administrador autorizou, cada uma com a sua conta BYD. Um desconhecido com uma conta BYD válida é recusado sem a BYD ser consultada.
 - Cada pessoa só chega ao seu carro, histórico, eventos e definições. O administrador vê os e-mails, a data de entrada, o estado e a hora da última consulta, quantos carros cada pessoa tem e o espaço que o histórico ocupa. Não vê nomes, posições nem leituras dos carros dos outros.

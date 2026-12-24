@@ -143,12 +143,14 @@ test("the estimate moves little from one reading to the next", () => {
 test("times: Lisbon, rounded to 5 min, with the day after midnight", () => {
   const tz = "Europe/Lisbon";
   const t = (s) => Date.parse(s);
-  assert.deepEqual(clock(t("2026-12-23T18:23:40Z"), NOW, tz), { time: "18:25", day: null });
-  assert.deepEqual(clock(t("2026-12-23T23:59:00Z"), NOW, tz), { time: "00:00", day: "amanhã" });
-  assert.deepEqual(clock(t("2026-12-24T02:10:00Z"), NOW, tz), { time: "02:10", day: "amanhã" });
-  assert.match(clock(t("2026-12-25T02:10:00Z"), NOW, tz).day, /sex/);
+  assert.deepEqual(clock(t("2026-12-23T18:23:40Z"), NOW, "pt", tz), { time: "18:25", day: null });
+  assert.deepEqual(clock(t("2026-12-23T23:59:00Z"), NOW, "pt", tz), { time: "00:00", day: "amanhã" });
+  assert.deepEqual(clock(t("2026-12-24T02:10:00Z"), NOW, "pt", tz), { time: "02:10", day: "amanhã" });
+  assert.match(clock(t("2026-12-25T02:10:00Z"), NOW, "pt", tz).day, /sex/);
+  assert.deepEqual(clock(t("2026-12-24T02:10:00Z"), NOW, "en", tz), { time: "02:10", day: "tomorrow" });
+  assert.match(clock(t("2026-12-25T02:10:00Z"), NOW, "en", tz).day, /Fri/);
   // Summer time: 23:30 UTC is already the next day in Lisbon.
-  assert.deepEqual(clock(t("2026-07-10T23:30:00Z"), t("2026-07-10T20:00:00Z"), tz), { time: "00:30", day: "amanhã" });
+  assert.deepEqual(clock(t("2026-07-10T23:30:00Z"), t("2026-07-10T20:00:00Z"), "pt", tz), { time: "00:30", day: "amanhã" });
 });
 
 test("BYD fields: -1 means nothing to report, gl is the battery power in W", () => {

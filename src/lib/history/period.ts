@@ -1,3 +1,4 @@
+import { LOCALE, pair, type Lang } from "../i18n/lang.ts";
 import type { ChargeSession, PeriodStats, Trip } from "./types";
 
 /** A slice of the history: everything, one calendar month or one Monday-to-Sunday week. */
@@ -14,8 +15,14 @@ export interface PeriodInfo {
 
 export type BreakdownKind = "month" | "week" | "day";
 
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const MONTHS: Record<Lang, string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  pt: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"],
+};
+const WEEKDAYS: Record<Lang, string[]> = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  pt: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+};
 
 export function dayKey(t: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
@@ -109,43 +116,43 @@ export function aggregateBy(
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
-// ------------------------------------------------------------ labels (pt-PT)
+// ------------------------------------------------------------ labels
 
 function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function monthLabel(month: string, long = true): string {
+export function monthLabel(month: string, lang: Lang, long = true): string {
   const [y, m] = month.split("-").map(Number);
-  if (!long) return `${MONTHS[m - 1]} ${y}`;
-  return cap(new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("pt-PT", { month: "long", year: "numeric", timeZone: "UTC" }));
+  if (!long) return `${MONTHS[lang][m - 1]} ${y}`;
+  return cap(new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(LOCALE[lang], { month: "long", year: "numeric", timeZone: "UTC" }));
 }
 
 /** "15–21 dez 2026" or "29 dez 2026 – 4 jan 2027". */
-export function weekLabel(monday: string): string {
+export function weekLabel(monday: string, lang: Lang): string {
   const a = toUtc(monday);
   const b = toUtc(addDays(monday, 6));
   const da = a.getUTCDate(), db = b.getUTCDate();
-  const ma = MONTHS[a.getUTCMonth()], mb = MONTHS[b.getUTCMonth()];
+  const ma = MONTHS[lang][a.getUTCMonth()], mb = MONTHS[lang][b.getUTCMonth()];
   if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${da} ${ma} ${a.getUTCFullYear()} – ${db} ${mb} ${b.getUTCFullYear()}`;
   if (ma !== mb) return `${da} ${ma} – ${db} ${mb} ${b.getUTCFullYear()}`;
   return `${da}–${db} ${mb} ${b.getUTCFullYear()}`;
 }
 
 /** "seg, 15 dez". */
-export function dayLabel(key: string): string {
+export function dayLabel(key: string, lang: Lang): string {
   const d = toUtc(key);
-  return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return `${WEEKDAYS[lang][d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`;
 }
 
-export function periodLabel(p: PeriodInfo): string {
-  if (p.kind === "month" && p.from) return monthLabel(p.from.slice(0, 7));
-  if (p.kind === "week" && p.from) return `Semana de ${weekLabel(p.from)}`;
-  return "Todo o histórico";
+export function periodLabel(p: PeriodInfo, lang: Lang): string {
+  if (p.kind === "month" && p.from) return monthLabel(p.from.slice(0, 7), lang);
+  if (p.kind === "week" && p.from) return `${pair("Week of", "Semana de")[lang]} ${weekLabel(p.from, lang)}`;
+  return pair("All history", "Todo o histórico")[lang];
 }
 
-export function breakdownLabel(kind: BreakdownKind, key: string): string {
-  if (kind === "month") return monthLabel(key, false);
-  if (kind === "week") return weekLabel(key);
-  return dayLabel(key);
+export function breakdownLabel(kind: BreakdownKind, key: string, lang: Lang): string {
+  if (kind === "month") return monthLabel(key, lang, false);
+  if (kind === "week") return weekLabel(key, lang);
+  return dayLabel(key, lang);
 }

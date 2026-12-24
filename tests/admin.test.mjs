@@ -32,7 +32,7 @@ test("without BYD_OWNER_EMAIL, the owner opens Administração and nobody else d
   const page = await open(ana);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("set-cookie") ?? "", /byd_admin=1/);
-  assert.match(await page.text(), /Administração/);
+  assert.match(await page.text(), /Administration/);
   // Changing the cookie that shows the icon opens nothing.
   for (const extra of ["", "; byd_admin=1"]) {
     const r = await open(rui, extra);

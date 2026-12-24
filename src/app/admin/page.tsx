@@ -5,8 +5,6 @@ import { currentUser } from "@/lib/auth/session";
 import { pullDocs } from "@/lib/cloud/mirror";
 import { isAdmin } from "@/lib/users/registry";
 
-export const metadata = { title: "Administração" };
-
 /** Nothing of this page is sent before the account is checked. */
 export const instant = false;
 

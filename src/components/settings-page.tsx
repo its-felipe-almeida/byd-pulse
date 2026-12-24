@@ -6,7 +6,10 @@ import { settingName } from "@/lib/analytics/events";
 import { ANALYTICS, setConsent, track } from "@/lib/analytics/track";
 import { useConsent } from "./analytics";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { IconBattery, IconCar, IconChart, IconLock, IconRefresh } from "./icons";
+import { problem } from "@/lib/i18n";
+import { pair, type Pair } from "@/lib/i18n/lang";
+import { LanguageSwitch, useI18n } from "./language";
+import { IconBattery, IconCar, IconChart, IconGlobe, IconLock, IconRefresh } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { Card, Notice, Row, SkeletonCard } from "./ui";
 
@@ -27,7 +30,7 @@ const ICON: Record<string, ReactNode> = {
 const INPUT =
   "h-10 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60";
 
-const SOURCE_LABEL = { page: "Personalizado", env: "Padrão", default: "Padrão" } as const;
+const SOURCE_LABEL = { page: pair("Custom", "Personalizado"), env: pair("Default", "Padrão"), default: pair("Default", "Padrão") } as const;
 
 async function saveSettings(body: { changes: Record<string, string | null> }): Promise<State & { error?: string; changed?: string[] }> {
   const r = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -38,10 +41,11 @@ async function saveSettings(body: { changes: Record<string, string | null> }): P
 
 /** "Definições": every setting the dashboard uses, editable here. Secrets are write-only. */
 export function SettingsPage() {
+  const { say, t } = useI18n();
   const [state, setState] = useState<State | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "good" | "critical" | "neutral"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical" | "neutral"; text: string | Pair } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -53,7 +57,7 @@ export function SettingsPage() {
       })
       .catch((e: Error) => {
         track("load_error", { page: "settings" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, []);
   useEffect(load, [load]);
@@ -70,13 +74,13 @@ export function SettingsPage() {
     try {
       await fn();
     } catch (e) {
-      setNotice({ tone: "critical", text: (e as Error).message });
+      setNotice({ tone: "critical", text: problem(e) });
     } finally {
       setBusy(null);
     }
   };
 
-  const save = (changes: Record<string, string | null>, done: string) =>
+  const save = (changes: Record<string, string | null>, done: string | Pair) =>
     run("save", async () => {
       const count = (result: "success" | "error") => {
         for (const [key, value] of Object.entries(changes)) {
@@ -91,13 +95,13 @@ export function SettingsPage() {
       count("success");
       setState(j);
       setDraft({});
-      setNotice({ tone: "good", text: j.changed?.length ? done : "Nada mudou." });
+      setNotice({ tone: "good", text: j.changed?.length ? done : pair("Nothing changed.", "Nada mudou.") });
     });
 
   const saveDraft = () => {
     const changes = Object.fromEntries(dirty.map((k) => [k, draft[k]]));
     const relogin = dirty.some((k) => SETTINGS.find((d) => d.key === k)?.relogin);
-    void save(changes, relogin ? "Guardado. O login na BYD foi feito de novo com sucesso." : "Guardado e já aplicado.");
+    void save(changes, relogin ? pair("Saved. The BYD login was made again and worked.", "Guardado. O login na BYD foi feito de novo com sucesso.") : pair("Saved and already applied.", "Guardado e já aplicado."));
   };
 
   return (
@@ -105,18 +109,18 @@ export function SettingsPage() {
       <AppHeader current="settings" />
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Definições</h1>
-          <p className="mt-1.5 text-sm text-ink-2">As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Settings", "Definições")}</h1>
+          <p className="mt-1.5 text-sm text-ink-2">{t("Changes are yours only and apply at once, without restarting the server.", "As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.")}</p>
         </div>
 
         {error ? (
           <Notice tone="critical">
-            <span className="font-medium">Não foi possível carregar as definições.</span> <span className="text-ink-2">{error}</span>
+            <span className="font-medium">{t("The settings couldn't be loaded.", "Não foi possível carregar as definições.")}</span> <span className="text-ink-2">{say(error)}</span>
           </Notice>
         ) : null}
         {notice ? (
           <div className="mb-4">
-            <Notice tone={notice.tone}>{notice.text}</Notice>
+            <Notice tone={notice.tone}>{say(notice.text)}</Notice>
           </div>
         ) : null}
 
@@ -129,7 +133,7 @@ export function SettingsPage() {
           <div className="space-y-4">
             <AccountCard state={state} />
             {SECTIONS.map((sec) => (
-              <Card key={sec.id} title={sec.title} subtitle={sec.description} icon={ICON[sec.id]}>
+              <Card key={sec.id} title={t(sec.title)} subtitle={t(sec.description)} icon={ICON[sec.id]}>
                 <div className="divide-y divide-line">
                   {SETTINGS.filter((d) => d.section === sec.id).map((def) => (
                     <Field
@@ -138,7 +142,7 @@ export function SettingsPage() {
                       view={view.get(def.key)}
                       value={draft[def.key] ?? (def.kind === "secret" ? "" : (view.get(def.key)?.value ?? ""))}
                       onChange={(v) => setDraft((d) => ({ ...d, [def.key]: v }))}
-                      onReset={() => void save({ [def.key]: null }, `"${def.label}" voltou ao valor padrão.`)}
+                      onReset={() => void save({ [def.key]: null }, pair(`"${def.label.en}" is back to its default value.`, `"${def.label.pt}" voltou ao valor padrão.`))}
                       disabled={busy !== null}
                       cloud={state.cloud}
                     />
@@ -146,6 +150,7 @@ export function SettingsPage() {
                 </div>
               </Card>
             ))}
+            <LanguageCard />
             <AnalyticsCard />
           </div>
         )}
@@ -155,8 +160,8 @@ export function SettingsPage() {
         <div className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-20 px-3 desk:bottom-4">
           <div className="pop animate-in mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-strong p-3 sm:px-4">
             <span className="text-sm text-ink-2">
-              {dirty.length === 1 ? "1 alteração por guardar" : `${dirty.length} alterações por guardar`}
-              {dirty.some((k) => SETTINGS.find((d) => d.key === k)?.relogin) ? " · vai fazer login na BYD de novo" : ""}
+              {dirty.length === 1 ? t("1 unsaved change", "1 alteração por guardar") : t(`${dirty.length} unsaved changes`, `${dirty.length} alterações por guardar`)}
+              {dirty.some((k) => SETTINGS.find((d) => d.key === k)?.relogin) ? t(" · will sign in to BYD again", " · vai fazer login na BYD de novo") : ""}
             </span>
             <div className="flex gap-2">
               <button
@@ -164,14 +169,14 @@ export function SettingsPage() {
                 disabled={busy !== null}
                 className="h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink"
               >
-                Descartar
+                {t("Discard", "Descartar")}
               </button>
               <button
                 onClick={saveDraft}
                 disabled={busy !== null}
                 className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-60"
               >
-                {busy === "save" ? "A guardar…" : "Guardar alterações"}
+                {busy === "save" ? t("Saving…", "A guardar…") : t("Save changes", "Guardar alterações")}
               </button>
             </div>
           </div>
@@ -199,6 +204,8 @@ function Field({
   cloud: boolean;
   disabled: boolean;
 }) {
+  const loc = useI18n();
+  const { t } = loc;
   const [show, setShow] = useState(false);
   const id = `s-${def.key}`;
   const source = view?.source ?? "default";
@@ -210,7 +217,7 @@ function Field({
       <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`${INPUT} sm:w-64`}>
         {def.options!.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {t(o.label)}
           </option>
         ))}
       </select>
@@ -224,7 +231,7 @@ function Field({
           value={value}
           disabled={disabled}
           autoComplete="new-password"
-          placeholder={view?.isSet ? "•••••••• (definida)" : "Não definida"}
+          placeholder={view?.isSet ? t("•••••••• (set)", "•••••••• (definida)") : t("Not set", "Não definida")}
           onChange={(e) => onChange(e.target.value)}
           className={INPUT}
         />
@@ -232,9 +239,9 @@ function Field({
           type="button"
           onClick={() => setShow((s) => !s)}
           className="h-10 shrink-0 rounded-lg px-2.5 text-xs font-medium text-ink-2 ring-1 ring-inset ring-line hover:text-ink"
-          aria-label={show ? "Esconder" : "Mostrar o que escreveste"}
+          aria-label={show ? t("Hide", "Esconder") : t("Show what you typed", "Mostrar o que escreveste")}
         >
-          {show ? "Esconder" : "Mostrar"}
+          {show ? t("Hide", "Esconder") : t("Show", "Mostrar")}
         </button>
       </div>
     );
@@ -245,11 +252,11 @@ function Field({
           id={id}
           type={def.key === "BYD_USERNAME" ? "email" : "text"}
           inputMode={def.kind === "number" ? (decimalsOf(def.step) > 0 ? "decimal" : "numeric") : undefined}
-          value={def.kind === "number" ? cleanNumber(value, decimalsOf(def.step)) : value}
+          value={def.kind === "number" ? cleanNumber(value, decimalsOf(def.step), loc.decimal) : value}
           disabled={disabled}
-          placeholder={def.placeholder}
+          placeholder={def.placeholder && t(def.placeholder)}
           autoComplete={def.key === "BYD_USERNAME" ? "username" : "off"}
-          onChange={(e) => onChange(def.kind === "number" ? cleanNumber(e.target.value, decimalsOf(def.step)) : e.target.value)}
+          onChange={(e) => onChange(def.kind === "number" ? cleanNumber(e.target.value, decimalsOf(def.step), loc.decimal) : e.target.value)}
           className={`${INPUT} ${def.unit ? "pr-14" : ""}`}
         />
         {def.unit ? <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-ink-3">{def.unit}</span> : null}
@@ -261,18 +268,19 @@ function Field({
     <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0 flex-1">
         <label htmlFor={id} className="text-sm font-medium text-ink">
-          {def.label}
+          {t(def.label)}
         </label>
         {(() => {
-          const cloudHelp = cloud && def.key === "BYD_MQTT" && value === "1" ? "Ligado: durante cada leitura, o painel recebe também os avisos da BYD, como a posição do carro." : undefined;
-          const help = cloudHelp ?? (def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help);
+          const cloudHelp = cloud && def.key === "BYD_MQTT" && value === "1" ? t("On: during each reading, the dashboard also gets BYD's notices, such as the car's position.", "Ligado: durante cada leitura, o painel recebe também os avisos da BYD, como a posição do carro.") : undefined;
+          const text = (def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help);
+          const help = cloudHelp ?? (text && t(text));
           return help ? <p className="mt-0.5 text-xs leading-snug text-ink-2">{help}</p> : null;
         })()}
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-3">
-          <span className={`rounded px-1.5 py-0.5 ${source === "page" ? "bg-accent/10 text-accent" : "bg-surface-2"}`}>{SOURCE_LABEL[source]}</span>
+          <span className={`rounded px-1.5 py-0.5 ${source === "page" ? "bg-accent/10 text-accent" : "bg-surface-2"}`}>{t(SOURCE_LABEL[source])}</span>
           {source === "page" ? (
             <button onClick={onReset} disabled={disabled} className="font-medium text-ink-2 hover:text-ink hover:underline">
-              Repor padrão
+              {t("Reset to default", "Repor padrão")}
             </button>
           ) : null}
         </p>
@@ -282,21 +290,32 @@ function Field({
   );
 }
 
+/** This browser's language. Applies at once, like the button in the menu. */
+function LanguageCard() {
+  const { t } = useI18n();
+  return (
+    <Card title={t("Language", "Idioma")} subtitle={t("Of the pages, only for this browser. Applied at once.", "O das páginas, só para este browser. Aplica-se logo.")} icon={<IconGlobe size={16} />}>
+      <LanguageSwitch />
+    </Card>
+  );
+}
+
 /** This browser's choice about Google Analytics. Applies at once, outside "Guardar alterações". */
 function AnalyticsCard() {
+  const { t } = useI18n();
   const on = useConsent() === "granted";
   if (!ANALYTICS) return null;
   return (
-    <Card title="Privacidade" subtitle="Vale só para este browser e aplica-se logo." icon={<IconChart size={16} />}>
+    <Card title={t("Privacy", "Privacidade")} subtitle={t("Only for this browser, and applied at once.", "Vale só para este browser e aplica-se logo.")} icon={<IconChart size={16} />}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <label htmlFor="s-analytics" className="text-sm font-medium text-ink">
-            Estatísticas de utilização
+            {t("Usage statistics", "Estatísticas de utilização")}
           </label>
           <p className="mt-0.5 text-xs leading-snug text-ink-2">
             {on
-              ? "Ligado: o Google Analytics, que usa cookies, conta as páginas e os botões que usas. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados."
-              : "Desligado: nada é enviado ao Google. Ligado, o Google Analytics, que usa cookies, conta as páginas e os botões que usas, nunca os dados do carro."}
+              ? t("On: Google Analytics, which uses cookies, counts the pages and buttons you use. Your e-mail and the car's data, such as the number plate, the VIN and the location, are never sent.", "Ligado: o Google Analytics, que usa cookies, conta as páginas e os botões que usas. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados.")
+              : t("Off: nothing is sent to Google. When on, Google Analytics, which uses cookies, counts the pages and buttons you use, never the car's data.", "Desligado: nada é enviado ao Google. Ligado, o Google Analytics, que usa cookies, conta as páginas e os botões que usas, nunca os dados do carro.")}
           </p>
         </div>
         <div className="self-start sm:pt-0.5">
@@ -323,20 +342,21 @@ function Switch({ id, on, disabled, onChange }: { id: string; on: boolean; disab
 }
 
 function AccountCard({ state }: { state: State }) {
+  const { t } = useI18n();
   const user = state.settings.find((s) => s.key === "BYD_USERNAME");
   const val = (k: string) => state.settings.find((s) => s.key === k)?.value ?? "";
-  const regionLabel = REGION_OPTIONS.find((r) => r.value === val("BYD_REGION"))?.label ?? val("BYD_REGION");
+  const region = REGION_OPTIONS.find((r) => r.value === val("BYD_REGION"))?.label;
   return (
-    <Card title="Conta" subtitle="Só tu vês o teu carro, o teu histórico e as tuas definições no painel." icon={<IconLock size={16} />}>
+    <Card title={t("Account", "Conta")} subtitle={t("Only you can see your car, your history and your settings in the dashboard.", "Só tu vês o teu carro, o teu histórico e as tuas definições no painel.")} icon={<IconLock size={16} />}>
       <div className="divide-y divide-line text-sm">
-        <Row label="Conta">{user?.value ? <span className="break-all font-medium">{user.value}</span> : "—"}</Row>
-        <Row label="Entrar com">{val("BYD_IDENTIFIER_TYPE") === "1" ? "Telemóvel" : "E-mail"}</Row>
-        <Row label="Região">{regionLabel}</Row>
-        <Row label="País e idioma">
+        <Row label={t("Account", "Conta")}>{user?.value ? <span className="break-all font-medium">{user.value}</span> : "—"}</Row>
+        <Row label={t("Sign in with", "Entrar com")}>{val("BYD_IDENTIFIER_TYPE") === "1" ? t("Mobile phone", "Telemóvel") : t("E-mail", "E-mail")}</Row>
+        <Row label={t("Region", "Região")}>{region ? t(region) : val("BYD_REGION")}</Row>
+        <Row label={t("Country and language", "País e idioma")}>
           {val("BYD_COUNTRY_CODE")} · {val("BYD_LANGUAGE")}
         </Row>
-        <Row label="Fuso horário">{val("BYD_TIME_ZONE")}</Row>
-        <Row label="Acesso">{state.role === "owner" ? "Dono do painel" : "Convidado pelo dono do painel"}</Row>
+        <Row label={t("Time zone", "Fuso horário")}>{val("BYD_TIME_ZONE")}</Row>
+        <Row label={t("Access", "Acesso")}>{state.role === "owner" ? t("Dashboard owner", "Dono do painel") : t("Invited by the dashboard's owner", "Convidado pelo dono do painel")}</Row>
       </div>
     </Card>
   );

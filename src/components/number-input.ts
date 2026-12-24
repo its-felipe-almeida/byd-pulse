@@ -1,8 +1,9 @@
 /**
  * Keeps only what a non-negative number can hold while it is typed or pasted: digits and, when decimals are
- * allowed, one separator (comma or point) followed by at most `decimals` digits. No sign, exponent or letters.
+ * allowed, one separator (comma or point, written as `separator`) followed by at most `decimals` digits. No sign,
+ * exponent or letters.
  */
-export function cleanNumber(raw: string, decimals: number): string {
+export function cleanNumber(raw: string, decimals: number, separator = ","): string {
   let out = "";
   let sep = false;
   let after = 0;
@@ -17,7 +18,7 @@ export function cleanNumber(raw: string, decimals: number): string {
       // A second separator, or any with whole numbers only, ends the number: "12.5" stays 12, not 125.
       if (decimals === 0 || sep) break;
       sep = true;
-      out += out === "" ? "0," : ",";
+      out += out === "" ? `0${separator}` : separator;
     }
   }
   return out;

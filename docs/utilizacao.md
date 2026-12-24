@@ -16,6 +16,16 @@ O rodapé de todas as páginas, incluindo a de login, diz que o BYD Pulse não �
 
 Se mudares a palavra-passe na app da BYD, sai e entra de novo com a nova. O painel confirma-a com a BYD, guarda-a para a recolha automática e termina as tuas sessões abertas com a antiga noutros browsers. As das outras pessoas continuam.
 
+## Idioma
+
+O painel existe em inglês e em português. Abre em inglês até escolheres outra língua, qualquer que seja a do browser. Esta documentação usa os nomes em português.
+
+Podes mudá-la em três sítios: no topo da página de login, no globo do menu, que está em todas as páginas, e no cartão **Idioma** das Definições. A página muda logo, sem recarregar e sem contactar o carro, e as datas, os números e os preços passam para o formato da língua.
+
+A escolha fica guardada neste browser durante 400 dias e mantém-se depois de saíres. Cada pessoa e cada aparelho tem a sua. Apagar os cookies do site volta ao inglês.
+
+Os eventos e erros já guardados também aparecem na língua escolhida. Ficam como a BYD os envia as mensagens da app, as revisões registadas e os textos dos erros dela, que vêm no idioma da conta, e os nomes dos campos em «Todos os dados».
+
 ## Várias pessoas
 
 A primeira conta a entrar fica **dona** do painel. Quem o administra é a conta de `BYD_OWNER_EMAIL` ou, num computador sem essa variável, o dono. Para juntar alguém, o administrador:
@@ -143,6 +153,10 @@ Serve para poupar a bateria de 12 V quando o carro vai ficar parado muito tempo.
 - Ao desligá-lo, as leituras automáticas recomeçam sozinhas: na Vercel, na chamada seguinte do cron, dentro de 5 minutos; no computador, em poucos segundos.
 
 As regras do Histórico para este intervalo estão em [Histórico](historico.md#modo-viagem).
+
+### Idioma
+
+A língua das páginas neste browser, a mesma do [globo do menu](#idioma). Não muda o idioma da conta BYD.
 
 ### Privacidade
 

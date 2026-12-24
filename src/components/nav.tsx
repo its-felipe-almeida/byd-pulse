@@ -6,17 +6,19 @@ import { ADMIN_HINT } from "@/lib/auth/admin-hint";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
+import { pair, type Pair } from "@/lib/i18n/lang";
+import { LanguageMenu, Title, useI18n } from "./language";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
 
 export type Section = "live" | "history" | "events" | "settings" | "admin";
 
-const SECTIONS: { id: Section; href: string; label: string; icon: ReactNode }[] = [
-  { id: "live", href: "/home", label: "Agora", icon: <IconLive size={23} /> },
-  { id: "history", href: "/history", label: "Histórico", icon: <IconChart size={23} /> },
-  { id: "events", href: "/events", label: "Eventos", icon: <IconBell size={23} /> },
-  { id: "settings", href: "/settings", label: "Definições", icon: <IconGear size={23} /> },
+const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = [
+  { id: "live", href: "/home", label: pair("Now", "Agora"), icon: <IconLive size={23} /> },
+  { id: "history", href: "/history", label: pair("History", "Histórico"), icon: <IconChart size={23} /> },
+  { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} /> },
+  { id: "settings", href: "/settings", label: pair("Settings", "Definições"), icon: <IconGear size={23} /> },
 ];
-const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: "Administração", icon: <IconAdmin size={23} /> };
+const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} /> };
 
 const never = () => () => {};
 /** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
@@ -24,32 +26,35 @@ export const useAdminHint = () => useSyncExternalStore(never, () => document.coo
 
 /** Glass sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
+  const { t } = useI18n();
   const admin = useAdminHint() || current === "admin";
   const sections = admin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
   return (
     <div className="sidebar a-side" style={{ "--d": ".05s" } as CSSProperties}>
-      <Link href="/home" className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} aria-label="BYD Pulse, início">
+      <Link href="/home" className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} aria-label={t("BYD Pulse, home", "BYD Pulse, início")}>
         <AppMark />
       </Link>
-      <nav aria-label="Secções" style={{ "--icons": sections.length } as CSSProperties}>
+      <nav aria-label={t("Sections", "Secções")} style={{ "--icons": sections.length } as CSSProperties}>
         {sections.map((s, i) => (
-          <Link key={s.id} href={s.href} title={s.label} aria-current={current === s.id ? "page" : undefined} className="a-rise" style={{ "--d": `${0.36 + i * 0.05}s` } as CSSProperties}>
+          <Link key={s.id} href={s.href} title={t(s.label)} aria-current={current === s.id ? "page" : undefined} className="a-rise" style={{ "--d": `${0.36 + i * 0.05}s` } as CSSProperties}>
             {current === s.id ? <span className="pip" /> : null}
             {s.icon}
-            <span className="label">{s.label}</span>
+            <span className="label">{t(s.label)}</span>
           </Link>
         ))}
       </nav>
+      <LanguageMenu style={{ "--d": ".64s" } as CSSProperties} />
       <LogoutButton />
     </div>
   );
 }
 
 export function VehicleSelect({ vehicles, vin, onChange }: { vehicles: Json[] | null; vin: string | null; onChange: (vin: string) => void }) {
+  const { t } = useI18n();
   if (!vehicles || vehicles.length < 2) return null;
   return (
     <label className="relative">
-      <span className="sr-only">Veículo</span>
+      <span className="sr-only">{t("Vehicle", "Veículo")}</span>
       <select
         className="h-10 max-w-32 appearance-none truncate rounded-full bg-white/15 pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
         value={vin ?? ""}
@@ -85,6 +90,7 @@ export function AppMark({ className = "" }: { className?: string }) {
 
 /** Sign out from any page. */
 function LogoutButton() {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const logout = async () => {
     setBusy(true);
@@ -98,13 +104,13 @@ function LogoutButton() {
     <button
       onClick={logout}
       disabled={busy}
-      title="Terminar sessão"
-      aria-label="Terminar sessão"
+      title={t("Sign out", "Terminar sessão")}
+      aria-label={t("Sign out", "Terminar sessão")}
       className="a-rise disabled:opacity-60"
       style={{ "--d": ".7s" } as CSSProperties}
     >
       <IconLogout size={23} />
-      <span className="label">{busy ? "A sair…" : "Sair"}</span>
+      <span className="label">{busy ? t("Signing out…", "A sair…") : t("Sign out", "Sair")}</span>
     </button>
   );
 }
@@ -148,17 +154,19 @@ function recordAppOpen(current: Section) {
 }
 
 /** Navigation and page header shared by every page. The home page passes the car's name and shows the photo undimmed. */
-export function AppHeader({ current, hello = "Painel do carro", title = "BYD Pulse", children }: { current: Section; hello?: ReactNode; title?: string; children?: ReactNode }) {
+export function AppHeader({ current, hello, title = "BYD Pulse", children }: { current: Section; hello?: ReactNode; title?: string; children?: ReactNode }) {
+  const { t } = useI18n();
   useSessionGuard();
   recordAppOpen(current);
   return (
     <>
+      <Title>{current === "live" ? undefined : t([...SECTIONS, ADMIN_SECTION].find((s) => s.id === current)!.label)}</Title>
       {current === "live" ? null : <div className="scene-dim" aria-hidden />}
       <Sidebar current={current} />
       <header className="header">
         <div className="min-w-0">
           <p className="a-rise truncate text-[calc(16*var(--u))] leading-none text-white/93" style={{ "--d": ".14s" } as CSSProperties}>
-            {hello}
+            {hello ?? t("Car dashboard", "Painel do carro")}
           </p>
           <p className="a-rise mt-[calc(9*var(--u))] truncate text-[calc(19.5*var(--u))] font-bold leading-[1.25] tracking-[calc(-.35*var(--u))]" style={{ "--d": ".22s" } as CSSProperties}>
             {title}
@@ -174,11 +182,12 @@ export function AppHeader({ current, hello = "Painel do carro", title = "BYD Pul
 
 /** Who made this, and that BYD did not. In the footer of every page and under the login form. */
 export function Disclaimer() {
+  const { t } = useI18n();
   return (
     <>
-      <p>O BYD Pulse não é uma aplicação oficial da BYD nem tem qualquer ligação à marca.</p>
+      <p>{t("BYD Pulse is not an official BYD app and has no connection with the brand.", "O BYD Pulse não é uma aplicação oficial da BYD nem tem qualquer ligação à marca.")}</p>
       <p className="mt-1">
-        Desenvolvido por Felipe Almeida ·{" "}
+        {t("Developed by Felipe Almeida ·", "Desenvolvido por Felipe Almeida ·")}{" "}
         <a href="https://felipealmeida.xyz/" target="_blank" rel="noopener" className="-my-2 inline-block py-2 text-ink-2 underline underline-offset-2 hover:text-ink">
           felipealmeida.xyz
         </a>
@@ -188,10 +197,11 @@ export function Disclaimer() {
 }
 
 export function Footer() {
+  const { t } = useI18n();
   return (
     <footer className="page mx-auto w-full max-w-7xl px-4 pb-28 pt-4 text-xs text-ink-3 sm:px-6 desk:max-w-none desk:pb-8">
       <Disclaimer />
-      <p className="mt-1">Os dados vêm da nuvem da BYD, com atraso de alguns minutos.</p>
+      <p className="mt-1">{t("The data comes from BYD's cloud, a few minutes late.", "Os dados vêm da nuvem da BYD, com atraso de alguns minutos.")}</p>
     </footer>
   );
 }

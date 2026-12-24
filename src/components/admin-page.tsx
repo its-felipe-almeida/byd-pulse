@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { browserState, onConsentChange, track } from "@/lib/analytics/track";
 import type { FirebaseCheck } from "@/lib/integrations/firebase";
-import { bytes, timeAgo } from "@/lib/format";
+import { problem } from "@/lib/i18n";
+import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconBolt, IconChart, IconExternal, IconPlug } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { PeopleCard, peopleCall, type PeopleState } from "./people-card";
 import { Card, Notice, Pill, Row, SkeletonCard, Stat, type Tone } from "./ui";
+import { useI18n } from "./language";
 
 /** Database size included in the free plan of Supabase. */
 const SUPABASE_LIMIT = 500 * 1024 * 1024;
 
 /** "Administração": who uses the dashboard and how it is running. Never anything about somebody's car. */
 export function AdminPage() {
+  const { say, t } = useI18n();
   const [state, setState] = useState<PeopleState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +25,7 @@ export function AdminPage() {
       .then(setState)
       .catch((e: Error) => {
         track("load_error", { page: "admin" });
-        setError(e.message);
+        setError(problem(e));
       });
   }, []);
   useEffect(load, [load]);
@@ -32,13 +35,13 @@ export function AdminPage() {
       <AppHeader current="admin" />
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Administração</h1>
-          <p className="mt-1.5 text-sm text-ink-2">Quem usa o painel e como está a correr. Só tu vês esta página.</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Administration", "Administração")}</h1>
+          <p className="mt-1.5 text-sm text-ink-2">{t("Who uses the dashboard and how it is running. Only you can see this page.", "Quem usa o painel e como está a correr. Só tu vês esta página.")}</p>
         </div>
 
         {error ? (
           <Notice tone="critical">
-            <span className="font-medium">Não foi possível carregar a administração.</span> <span className="text-ink-2">{error}</span>
+            <span className="font-medium">{t("The administration page couldn't be loaded.", "Não foi possível carregar a administração.")}</span> <span className="text-ink-2">{say(error)}</span>
           </Notice>
         ) : !state ? (
           <div className="space-y-4">
@@ -60,17 +63,18 @@ export function AdminPage() {
 }
 
 function SummaryCard({ state }: { state: PeopleState }) {
+  const { t } = useI18n();
   const { people, allowed, max } = state;
   const recording = people.filter((p) => p.status === "recording").length;
   const travelling = people.filter((p) => p.status === "travel").length;
   const free = Math.max(0, max - people.length - allowed.length);
   return (
-    <Card title="Resumo" icon={<IconChart size={16} />}>
+    <Card title={t("Summary", "Resumo")} icon={<IconChart size={16} />}>
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-        <Stat label="Pessoas registadas" value={people.length} size="lg" hint={`de ${max} no máximo`} />
-        <Stat label="Por entrar" value={allowed.length} size="lg" hint={allowed.length === 1 ? "e-mail autorizado" : "e-mails autorizados"} />
-        <Stat label="A gravar agora" value={recording} size="lg" hint={travelling ? `${travelling} em Modo Viagem` : `de ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`} />
-        <Stat label="Lugares livres" value={free} size="lg" hint="para novos convites" />
+        <Stat label={t("Registered people", "Pessoas registadas")} value={people.length} size="lg" hint={t(`of ${max} at most`, `de ${max} no máximo`)} />
+        <Stat label={t("Yet to sign in", "Por entrar")} value={allowed.length} size="lg" hint={allowed.length === 1 ? t("authorised e-mail", "e-mail autorizado") : t("authorised e-mails", "e-mails autorizados")} />
+        <Stat label={t("Recording now", "A gravar agora")} value={recording} size="lg" hint={travelling ? t(`${travelling} in Travel Mode`, `${travelling} em Modo Viagem`) : t(`of ${people.length} ${people.length === 1 ? "person" : "people"}`, `de ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`)} />
+        <Stat label={t("Free places", "Lugares livres")} value={free} size="lg" hint={t("for new invitations", "para novos convites")} />
       </div>
     </Card>
   );
@@ -86,17 +90,18 @@ async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: b
 }
 
 function SystemCard({ state, setState }: { state: PeopleState; setState: (s: PeopleState) => void }) {
+  const { bytes, say, t, timeAgo } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string | Pair } | null>(null);
   const ownError = state.people.find((p) => p.me)?.lastError;
-  const run = async (label: string, fn: () => Promise<{ tone: "good" | "critical"; text: string }>) => {
+  const run = async (label: string, fn: () => Promise<{ tone: "good" | "critical"; text: string | Pair }>) => {
     setBusy(label);
     setNotice(null);
     try {
       setNotice(await fn());
       setState(await peopleCall());
     } catch (e) {
-      setNotice({ tone: "critical", text: (e as Error).message });
+      setNotice({ tone: "critical", text: problem(e) });
     } finally {
       setBusy(null);
     }
@@ -106,25 +111,25 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
   const failing = people.filter((p) => p.failing || p.status === "paused").length;
   const measured = people.every((p) => p.bytes !== null);
   return (
-    <Card title="Sistema" subtitle="O painel no seu todo, para todas as pessoas." icon={<IconBolt size={16} />}>
-      {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+    <Card title={t("System", "Sistema")} subtitle={t("The dashboard as a whole, for everyone.", "O painel no seu todo, para todas as pessoas.")} icon={<IconBolt size={16} />}>
+      {notice ? <Notice tone={notice.tone}>{say(notice.text)}</Notice> : null}
       <div className="divide-y divide-line text-sm">
-        <Row label="Onde corre">{state.cloud ? "Na nuvem (Vercel)" : "Num computador"}</Row>
+        <Row label={t("Where it runs", "Onde corre")}>{state.cloud ? t("In the cloud (Vercel)", "Na nuvem (Vercel)") : t("On a computer", "Num computador")}</Row>
         {scheduler ? (
           <>
-            <Row label="Agendador das leituras">{scheduler.calling ? <Pill tone="good">A chamar</Pill> : <Pill tone="warning">Sem chamadas</Pill>}</Row>
-            <Row label="Última chamada do agendador">{scheduler.lastCall ? timeAgo(scheduler.lastCall) : "—"}</Row>
+            <Row label={t("Reading scheduler", "Agendador das leituras")}>{scheduler.calling ? <Pill tone="good">{t("Calling", "A chamar")}</Pill> : <Pill tone="warning">{t("Not calling", "Sem chamadas")}</Pill>}</Row>
+            <Row label={t("Last call from the scheduler", "Última chamada do agendador")}>{scheduler.lastCall ? timeAgo(scheduler.lastCall) : "—"}</Row>
           </>
         ) : null}
-        <Row label="Recolhas com problemas">{failing === 0 ? <Pill tone="good">Nenhuma</Pill> : <Pill tone="warning">{failing === 1 ? "1 pessoa" : `${failing} pessoas`}</Pill>}</Row>
+        <Row label={t("Recordings with problems", "Recolhas com problemas")}>{failing === 0 ? <Pill tone="good">{t("None", "Nenhuma")}</Pill> : <Pill tone="warning">{failing === 1 ? t("1 person", "1 pessoa") : t(`${failing} people`, `${failing} pessoas`)}</Pill>}</Row>
         {ownError ? (
-          <Row label="Último erro da tua recolha">
-            <span className="text-critical">{ownError}</span>
+          <Row label={t("Last error of your recording", "Último erro da tua recolha")}>
+            <span className="text-critical">{say(ownError)}</span>
           </Row>
         ) : null}
-        <Row label="Leituras e eventos guardados">{measured ? bytes(people.reduce((sum, p) => sum + (p.bytes ?? 0), 0)) : "Indisponível"}</Row>
+        <Row label={t("Stored readings and events", "Leituras e eventos guardados")}>{measured ? bytes(people.reduce((sum, p) => sum + (p.bytes ?? 0), 0)) : t("Unavailable", "Indisponível")}</Row>
         {state.supabaseBytes !== undefined ? (
-          <Row label="Espaço usado na Supabase">{state.supabaseBytes === null ? "Indisponível" : `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`}</Row>
+          <Row label={t("Space used in Supabase", "Espaço usado na Supabase")}>{state.supabaseBytes === null ? t("Unavailable", "Indisponível") : t(`${bytes(state.supabaseBytes)} of ${bytes(SUPABASE_LIMIT)}`, `${bytes(state.supabaseBytes)} de ${bytes(SUPABASE_LIMIT)}`)}</Row>
         ) : null}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -135,11 +140,11 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
             void run("test", async () => {
               const j = await act("test-login");
               if (!j.ok) return { tone: "critical", text: `A BYD recusou o login: ${j.error}` };
-              return { tone: "good", text: `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na tua conta.` };
+              return { tone: "good", text: pair(`Signed in to BYD: ${j.vehicles} ${j.vehicles === 1 ? "car" : "cars"} in your account.`, `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na tua conta.`) };
             })
           }
         >
-          {busy === "test" ? "A testar…" : "Testar o meu login na BYD"}
+          {busy === "test" ? t("Testing…", "A testar…") : t("Test my BYD login", "Testar o meu login na BYD")}
         </button>
         <button
           className={btn}
@@ -147,12 +152,12 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
           onClick={() =>
             void run("restart", async () => {
               await act("restart-collector");
-              if (state.people.find((p) => p.me)?.status === "travel") return { tone: "good", text: "O Modo Viagem está ligado: as leituras automáticas só recomeçam quando o desligares nas Definições." };
-              return { tone: "good", text: state.cloud ? "O teu carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos." : "A tua recolha em segundo plano foi reiniciada." };
+              if (state.people.find((p) => p.me)?.status === "travel") return { tone: "good", text: pair("Travel Mode is on: automatic readings only start again when you turn it off in Settings.", "O Modo Viagem está ligado: as leituras automáticas só recomeçam quando o desligares nas Definições.") };
+              return { tone: "good", text: state.cloud ? pair("Your car is read again at the scheduler's next call, within 5 minutes.", "O teu carro volta a ser lido na próxima chamada do agendador, dentro de 5 minutos.") : pair("Your background recording was restarted.", "A tua recolha em segundo plano foi reiniciada.") };
             })
           }
         >
-          {busy === "restart" ? "A reiniciar…" : "Reiniciar a minha recolha"}
+          {busy === "restart" ? t("Restarting…", "A reiniciar…") : t("Restart my recording", "Reiniciar a minha recolha")}
         </button>
       </div>
     </Card>
@@ -162,25 +167,26 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
 type Browser = Awaited<ReturnType<typeof browserState>>;
 
 /** One status out of the two checks. It is only "A funcionar" when both passed. */
-function firebaseStatus(check: FirebaseCheck, browser: Browser | null): { tone: Tone; label: string } {
-  if (check.state === "off") return { tone: "neutral", label: "Não configurado" };
-  if (check.state === "error") return { tone: "critical", label: "Com erro" };
-  if (browser === null) return { tone: "neutral", label: "A verificar…" };
-  if (check.state === "unknown") return { tone: "warning", label: "Por confirmar" };
-  if (browser === "running") return { tone: "good", label: "A funcionar" };
-  if (browser === "unsent") return { tone: "warning", label: "Eventos bloqueados neste browser" };
-  return browser === "blocked" ? { tone: "warning", label: "Não arrancou neste browser" } : { tone: "neutral", label: "Configurado, por testar" };
+function firebaseStatus(check: FirebaseCheck, browser: Browser | null): { tone: Tone; label: Pair } {
+  if (check.state === "off") return { tone: "neutral", label: pair("Not configured", "Não configurado") };
+  if (check.state === "error") return { tone: "critical", label: pair("With an error", "Com erro") };
+  if (browser === null) return { tone: "neutral", label: pair("Checking…", "A verificar…") };
+  if (check.state === "unknown") return { tone: "warning", label: pair("To be confirmed", "Por confirmar") };
+  if (browser === "running") return { tone: "good", label: pair("Working", "A funcionar") };
+  if (browser === "unsent") return { tone: "warning", label: pair("Events blocked in this browser", "Eventos bloqueados neste browser") };
+  return browser === "blocked" ? { tone: "warning", label: pair("Didn't start in this browser", "Não arrancou neste browser") } : { tone: "neutral", label: pair("Configured, not tested", "Configurado, por testar") };
 }
 
-const BROWSER: Record<Browser, string> = {
-  running: "Analytics a correr",
-  unsent: "Envio bloqueado",
-  blocked: "Analytics não arrancou",
-  off: "Desligado em Definições",
+const BROWSER: Record<Browser, Pair> = {
+  running: pair("Analytics running", "Analytics a correr"),
+  unsent: pair("Sending blocked", "Envio bloqueado"),
+  blocked: pair("Analytics didn't start", "Analytics não arrancou"),
+  off: pair("Off in Settings", "Desligado em Definições"),
 };
 
 /** The outside services besides BYD. Each one is asked now, when the page opens or with the button. */
 function IntegrationsCard() {
+  const { say, t } = useI18n();
   const [check, setCheck] = useState<FirebaseCheck | null>(null);
   const [browser, setBrowser] = useState<Browser | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +203,7 @@ function IntegrationsCard() {
       setBrowser(await browserState());
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(problem(e));
       return false;
     } finally {
       setBusy(false);
@@ -214,31 +220,31 @@ function IntegrationsCard() {
   const configured = check !== null && check.state !== "off";
   const status = check ? firebaseStatus(check, browser) : null;
   return (
-    <Card title="Integrações" subtitle="Serviços externos ligados ao painel, verificados agora." icon={<IconPlug size={16} />}>
-      {error ? <Notice tone="critical">Não foi possível verificar as integrações: {error}</Notice> : null}
+    <Card title={t("Integrations", "Integrações")} subtitle={t("Outside services connected to the dashboard, checked now.", "Serviços externos ligados ao painel, verificados agora.")} icon={<IconPlug size={16} />}>
+      {error ? <Notice tone="critical">{t("The integrations couldn't be checked:", "Não foi possível verificar as integrações:")} {say(error)}</Notice> : null}
       <div className="divide-y divide-line text-sm">
-        <Row label="Firebase Analytics">{status ? <Pill tone={status.tone}>{status.label}</Pill> : error ? "—" : "A verificar…"}</Row>
+        <Row label="Firebase Analytics">{status ? <Pill tone={status.tone}>{t(status.label)}</Pill> : error ? "—" : t("Checking…", "A verificar…")}</Row>
         {configured ? (
           <>
-            <Row label="Configuração">{check.state === "ok" ? "Aceite pela Google" : check.state === "unknown" ? "Não verificada" : "Com erro"}</Row>
-            {check.state === "error" ? null : <Row label="Neste browser">{browser ? BROWSER[browser] : "A verificar…"}</Row>}
+            <Row label={t("Configuration", "Configuração")}>{check.state === "ok" ? t("Accepted by Google", "Aceite pela Google") : check.state === "unknown" ? t("Not checked", "Não verificada") : t("With an error", "Com erro")}</Row>
+            {check.state === "error" ? null : <Row label={t("In this browser", "Neste browser")}>{browser ? t(BROWSER[browser]) : t("Checking…", "A verificar…")}</Row>}
           </>
         ) : null}
       </div>
       {check ? (
         <p className="mt-3 text-xs leading-snug text-ink-2">
           {check.state === "off"
-            ? "Faltam as quatro variáveis do Firebase na Vercel. Até lá, nada é enviado à Google."
-            : (check.problem ??
+            ? t("The four Firebase variables are missing on Vercel. Until then, nothing is sent to Google.", "Faltam as quatro variáveis do Firebase na Vercel. Até lá, nada é enviado à Google.")
+            : (check.problem ? say(check.problem) :
               (browser === "running"
-                ? "A Google aceita a configuração e o Analytics está a correr aqui. Para confirmar que os eventos chegam, vê Tempo real no Google Analytics."
+                ? t("Google accepts the configuration and Analytics is running here. To confirm that the events arrive, see Realtime in Google Analytics.", "A Google aceita a configuração e o Analytics está a correr aqui. Para confirmar que os eventos chegam, vê Tempo real no Google Analytics.")
                 : browser === "blocked"
-                  ? "A Google aceita a configuração, mas o Analytics não respondeu aqui em 10 segundos. Fecha todos os separadores do painel e abre-o de novo. Se continuar, pode ser um bloqueador do browser, a rede ou um erro do painel."
+                  ? t("Google accepts the configuration, but Analytics didn't answer here within 10 seconds. Close every tab of the dashboard and open it again. If it goes on, it may be a blocker in the browser, the network or a fault in the dashboard.", "A Google aceita a configuração, mas o Analytics não respondeu aqui em 10 segundos. Fecha todos os separadores do painel e abre-o de novo. Se continuar, pode ser um bloqueador do browser, a rede ou um erro do painel.")
                   : browser === "unsent"
-                    ? "O Analytics arrancou, mas este browser não deixa sair os eventos. O mais comum é um bloqueador, como os Shields do Brave. Noutros browsers pode funcionar."
+                    ? t("Analytics started, but this browser doesn't let the events out. Usually it is a blocker, such as Brave's Shields. It may work in other browsers.", "O Analytics arrancou, mas este browser não deixa sair os eventos. O mais comum é um bloqueador, como os Shields do Brave. Noutros browsers pode funcionar.")
                     : browser === "off"
-                      ? "A configuração está certa. Para testar o envio, aceita as estatísticas em Definições → Privacidade."
-                      : "A Google aceita a configuração. A ver se o Analytics corre neste browser."))}
+                      ? t("The configuration is right. To test the sending, accept the statistics in Settings → Privacy.", "A configuração está certa. Para testar o envio, aceita as estatísticas em Definições → Privacidade.")
+                      : t("Google accepts the configuration. Checking whether Analytics runs in this browser.", "A Google aceita a configuração. A ver se o Analytics corre neste browser.")))}
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -250,11 +256,11 @@ function IntegrationsCard() {
             void verify().then((ok) => track("admin_action", { action: "check-integrations", result: ok ? "success" : "error" }));
           }}
         >
-          {busy ? "A verificar…" : "Verificar de novo"}
+          {busy ? t("Checking…", "A verificar…") : t("Check again", "Verificar de novo")}
         </button>
         {configured ? (
           <a className="inline-flex items-center gap-1 px-2 text-sm font-medium text-accent hover:underline pointer-coarse:py-2" href="https://analytics.google.com/" target="_blank" rel="noreferrer">
-            Abrir o Google Analytics <IconExternal size={12} />
+            {t("Open Google Analytics", "Abrir o Google Analytics")} <IconExternal size={12} />
           </a>
         ) : null}
       </div>

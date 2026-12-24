@@ -1,4 +1,5 @@
 import type { Json } from "./byd/types";
+import { pair, type Pair } from "./i18n/lang.ts";
 
 /** Parse a BYD numeric field; "--", "", NaN and the given sentinels become null. */
 export function num(value: unknown, opts: { negativeIsNull?: boolean } = {}): number | null {
@@ -8,13 +9,6 @@ export function num(value: unknown, opts: { negativeIsNull?: boolean } = {}): nu
   if (opts.negativeIsNull && n < 0) return null;
   if (n === -129) return null; // BYD temperature sentinel
   return n;
-}
-
-const nf = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
-export function fmt(value: number | null | undefined, unit = "", digits?: number): string {
-  if (value === null || value === undefined) return "—";
-  const f = digits === undefined ? nf : new Intl.NumberFormat("pt-PT", { maximumFractionDigits: digits, minimumFractionDigits: digits });
-  return `${f.format(value)}${unit ? ` ${unit}` : ""}`;
 }
 
 /** BYD timestamps arrive as seconds, milliseconds or date strings. */
@@ -29,33 +23,6 @@ export function toDate(value: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function fmtDate(value: unknown): string {
-  const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-  if (dateOnly) {
-    const [y, m, d] = (value as string).trim().split("-").map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString("pt-PT");
-  }
-  const d = toDate(value);
-  return d ? d.toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : "—";
-}
-
-export function timeAgo(value: unknown): string {
-  const d = toDate(value);
-  if (!d) return "—";
-  const s = Math.round((Date.now() - d.getTime()) / 1000);
-  if (s < 60) return "agora";
-  if (s < 3600) return `há ${Math.round(s / 60)} min`;
-  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
-  return `há ${Math.round(s / 86400)} d`;
-}
-
-/** A size in bytes, readable: "320 KB". */
-export function bytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 0 })} KB`;
-  return `${(n / 1024 / 1024).toLocaleString("pt-PT", { maximumFractionDigits: 1 })} MB`;
-}
-
 export function str(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const s = String(value).trim();
@@ -67,31 +34,6 @@ export function normalizeUnit(unit: unknown): string {
     .replace("kW·h", "kWh")
     .replace("度", "kWh")
     .replace("百公里", "100km");
-}
-
-// ---------------------------------------------------------------- enum labels
-
-export const DOOR = (v: unknown) => (v === 1 ? "Aberta" : v === 0 ? "Fechada" : null);
-export const LOCK = (v: unknown) => (v === 2 ? "Trancada" : v === 1 ? "Destrancada" : null);
-export const WINDOW = (v: unknown) => (v === 2 ? "Aberta" : v === 1 ? "Fechada" : null);
-
-export function seatLevel(v: unknown): string | null {
-  return ({ 1: "Desligado", 2: "Baixo", 3: "Alto" } as Record<number, string>)[Number(v)] ?? null;
-}
-
-export function steeringHeat(v: unknown): string | null {
-  const n = Number(v);
-  if (n === -1 || n === 2) return "Ligado";
-  if (n === 1) return "Desligado";
-  return null;
-}
-
-export function powerGear(v: unknown): string | null {
-  return ({ 1: "Desligado", 2: "A ligar", 3: "Ligado" } as Record<number, string>)[Number(v)] ?? null;
-}
-
-export function sentry(v: unknown): string | null {
-  return ({ 2: "Ativo", 4: "Desativado" } as Record<number, string>)[Number(v)] ?? null;
 }
 
 export function tireUnit(v: unknown): string {
@@ -172,10 +114,10 @@ export function chargeStatus(rt: Json | null, ch: Json | null): ChargeStatus {
   return "unknown";
 }
 
-export const CHARGE_LABEL: Record<ChargeStatus, string> = {
-  charging: "A carregar",
-  plugged: "Ligado ao carregador",
-  scheduled: "Carga agendada",
-  idle: "Não está a carregar",
-  unknown: "Sem informação",
+export const CHARGE_LABEL: Record<ChargeStatus, Pair> = {
+  charging: pair("Charging", "A carregar"),
+  plugged: pair("Plugged in", "Ligado ao carregador"),
+  scheduled: pair("Charge scheduled", "Carga agendada"),
+  idle: pair("Not charging", "Não está a carregar"),
+  unknown: pair("No information", "Sem informação"),
 };

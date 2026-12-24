@@ -3,24 +3,24 @@ import { md5Hex } from "./crypto";
 import { setting as savedSetting } from "@/lib/settings/store";
 import { getUser, type UserId } from "@/lib/users/registry";
 
-/** Regional API clusters of the BYD overseas app. */
-export const REGIONS: Record<string, { label: string; baseUrl: string }> = {
-  eu: { label: "Europa", baseUrl: "https://dilinkappoversea-eu.byd.auto" },
-  br: { label: "Brasil", baseUrl: "https://dilinkappoversea-br.byd.auto" },
-  mx: { label: "México / América Latina", baseUrl: "https://dilinkappoversea-mx.byd.auto" },
-  sg: { label: "Singapura / APAC", baseUrl: "https://dilinkappoversea-sg.byd.auto" },
-  au: { label: "Austrália", baseUrl: "https://dilinkappoversea-au.byd.auto" },
-  jp: { label: "Japão", baseUrl: "https://dilinkappoversea-jp.byd.auto" },
-  uz: { label: "Uzbequistão", baseUrl: "https://dilinkappoversea-uz.byd.auto" },
-  no: { label: "Oriente Médio / África", baseUrl: "https://dilinkappoversea-no.byd.auto" },
-  id: { label: "Indonésia", baseUrl: "https://dilinkappoversea-id.byd.auto" },
-  tr: { label: "Turquia", baseUrl: "https://dilinkappoversea-tr.byd.auto" },
-  kr: { label: "Coreia", baseUrl: "https://dilinkappoversea-kr.byd.auto" },
-  in: { label: "Índia", baseUrl: "https://dilinkappoversea-in.byd.auto" },
-  vn: { label: "Vietnã", baseUrl: "https://dilinkappoversea-vn.byd.auto" },
-  sa: { label: "Arábia Saudita", baseUrl: "https://dilinkappoversea-sa.byd.auto" },
-  om: { label: "Omã", baseUrl: "https://dilinkappoversea-om.byd.auto" },
-  kz: { label: "Cazaquistão", baseUrl: "https://dilinkappoversea-kz.byd.auto" },
+/** Regional API clusters of the BYD overseas app. Their names are in lib/settings/schema.ts. */
+const REGIONS: Record<string, { baseUrl: string }> = {
+  eu: { baseUrl: "https://dilinkappoversea-eu.byd.auto" },
+  br: { baseUrl: "https://dilinkappoversea-br.byd.auto" },
+  mx: { baseUrl: "https://dilinkappoversea-mx.byd.auto" },
+  sg: { baseUrl: "https://dilinkappoversea-sg.byd.auto" },
+  au: { baseUrl: "https://dilinkappoversea-au.byd.auto" },
+  jp: { baseUrl: "https://dilinkappoversea-jp.byd.auto" },
+  uz: { baseUrl: "https://dilinkappoversea-uz.byd.auto" },
+  no: { baseUrl: "https://dilinkappoversea-no.byd.auto" },
+  id: { baseUrl: "https://dilinkappoversea-id.byd.auto" },
+  tr: { baseUrl: "https://dilinkappoversea-tr.byd.auto" },
+  kr: { baseUrl: "https://dilinkappoversea-kr.byd.auto" },
+  in: { baseUrl: "https://dilinkappoversea-in.byd.auto" },
+  vn: { baseUrl: "https://dilinkappoversea-vn.byd.auto" },
+  sa: { baseUrl: "https://dilinkappoversea-sa.byd.auto" },
+  om: { baseUrl: "https://dilinkappoversea-om.byd.auto" },
+  kz: { baseUrl: "https://dilinkappoversea-kz.byd.auto" },
 };
 
 export interface DeviceProfile {

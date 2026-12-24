@@ -21,30 +21,30 @@ function validate(user: User, changes: Record<string, unknown>): { ok: Record<st
   for (const [key, raw] of Object.entries(changes)) {
     const def = SETTINGS.find((s) => s.key === key);
     if (!def) return { error: "Definição desconhecida" };
-    if (def.section === "account") return { error: `"${def.label}" só se muda na página de login` };
+    if (def.section === "account") return { error: `"${def.label.pt}" só se muda na página de login` };
     if (raw === null) {
       ok[key] = null;
       continue;
     }
-    if (typeof raw !== "string") return { error: `Valor inválido em "${def.label}"` };
+    if (typeof raw !== "string") return { error: `Valor inválido em "${def.label.pt}"` };
     const v = raw.trim();
-    if (v.length > 300) return { error: `"${def.label}" é demasiado longo` };
+    if (v.length > 300) return { error: `"${def.label.pt}" é demasiado longo` };
     if (def.kind === "secret" && v === "") continue; // empty keeps the current one
     if (def.kind === "number" && v !== "") {
       // Only plain non-negative numbers: no sign, exponent, spaces or letters ("1e3", "-1" and "Infinity" are refused).
       const n = /^\d{1,9}([.,]\d{1,6})?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
-      if (!Number.isFinite(n)) return { error: `"${def.label}" tem de ser um número` };
+      if (!Number.isFinite(n)) return { error: `"${def.label.pt}" tem de ser um número` };
       if ((def.min !== undefined && n < def.min) || (def.max !== undefined && n > def.max)) {
-        return { error: `"${def.label}" tem de estar entre ${def.min} e ${def.max}` };
+        return { error: `"${def.label.pt}" tem de estar entre ${def.min} e ${def.max}` };
       }
       if (key === "BYD_POLL_MINUTES" && user.role !== "owner" && n > 0 && n < MEMBER_MIN_POLL) {
-        return { error: `"${def.label}" tem de ser 0 ou pelo menos ${MEMBER_MIN_POLL} minutos` };
+        return { error: `"${def.label.pt}" tem de ser 0 ou pelo menos ${MEMBER_MIN_POLL} minutos` };
       }
       ok[key] = String(n);
       continue;
     }
-    if (def.kind === "select" && def.options && !def.options.some((o) => o.value === v)) return { error: `Opção inválida em "${def.label}"` };
-    if (def.kind === "toggle" && v !== "0" && v !== "1") return { error: `Valor inválido em "${def.label}"` };
+    if (def.kind === "select" && def.options && !def.options.some((o) => o.value === v)) return { error: `Opção inválida em "${def.label.pt}"` };
+    if (def.kind === "toggle" && v !== "0" && v !== "1") return { error: `Valor inválido em "${def.label.pt}"` };
     ok[key] = v;
   }
   return { ok };

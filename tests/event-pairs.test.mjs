@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { changeRows, fillPairs, notePairs } from "../src/lib/live/pairs.ts";
 
 const ch = (key, from, to, extra = {}) => ({ section: "charging", key, from, to, ...extra });
-const text = (changes) => changeRows(changes).map((r) => (r.text ? `${r.text.label}: ${r.text.from} → ${r.text.to}` : r.change.key));
+const text = (changes) => changeRows(changes).map((r) => (r.text ? `${r.text.label.pt}: ${r.text.from} → ${r.text.to}` : r.change.key));
 const ev = (id, changes, raw) => ({ id, at: id, vin: "V", source: "poll", event: "poll", level: "info", changes, raw });
 
 test("only the minutes changed: the hours are shown too (the event of 23 Dec, 16:40)", () => {
