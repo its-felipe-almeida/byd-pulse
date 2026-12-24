@@ -6,6 +6,8 @@ O que cada página mostra e como ler os valores. Para mudar comportamentos, vê 
 
 Entra em `/login` com o e-mail e a palavra-passe da app BYD. A região, o país, o idioma e o fuso horário aparecem preenchidos para Portugal e bloqueados, tal como o login por telemóvel.
 
+Um aviso nesta página diz que o BYD Pulse ainda não está aberto a utilizadores e que só entram as contas autorizadas. É só texto: quem entra decide-se em [Várias pessoas](#várias-pessoas). Quando abrires o painel, retira-o de [`login-form.tsx`](../src/components/login-form.tsx).
+
 A sessão no browser dura 30 dias. Todas as páginas exigem sessão iniciada.
 
 O rodapé de todas as páginas, incluindo a de login, diz que o BYD Pulse não é uma aplicação oficial da BYD e quem o desenvolveu.

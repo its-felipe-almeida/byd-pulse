@@ -107,6 +107,10 @@ export function LoginForm() {
           <p className="mt-1.5 text-sm text-ink-2">Usa a mesma conta da app da BYD.</p>
         </div>
 
+        <Notice tone="warning">
+          <strong className="font-semibold">Ainda não está aberto a utilizadores.</strong> Por agora, só entram as contas autorizadas.
+        </Notice>
+
         <form onSubmit={submit} className="glass animate-in space-y-5 rounded-3xl p-5 sm:p-6">
           {error ? <Notice tone="critical">{error}</Notice> : null}
 
