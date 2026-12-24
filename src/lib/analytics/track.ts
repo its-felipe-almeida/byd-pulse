@@ -108,17 +108,18 @@ export function setConsent(yes: boolean): void {
   try {
     localStorage.setItem(CONSENT_KEY, yes ? "1" : "0");
   } catch {}
+  if (!yes) forget();
   window.dispatchEvent(new Event(CHANGED));
 }
 
-/** Follows the answer in this tab. A "no" stops what was running and erases what Google left in this browser. */
+/** Follows the answer in this tab, also when it was given in another one. Only for a real answer: a "no" stops Analytics. */
 export function applyConsent(yes: boolean): void {
-  if (!ANALYTICS || (!started && yes)) return;
+  if (!ANALYTICS) return;
   // Google's own switch: its script reads it before each event, even if it is still being downloaded.
   (window as unknown as Record<string, unknown>)[`ga-disable-${FIREBASE.measurementId}`] = !yes;
   if (yes) return;
   current = previous = "";
-  forget();
+  if (started) forget(); // the answer came from another tab, and this one had Google's script running
 }
 
 /**
@@ -142,7 +143,25 @@ function forget() {
     const name = cookie.split("=")[0];
     if (/^_ga(_|$)/.test(name)) for (const d of domains) document.cookie = `${name}=; path=/; max-age=0${d}`;
   }
+  for (const db of ["firebase-installations-database", "firebase-heartbeat-database"]) empty(db);
+}
+
+/**
+ * Empties a database of Firebase. It is not deleted: Firebase keeps it open, and a deletion waits for every tab to
+ * close it, while holding back whoever tries to open it in the meantime.
+ */
+function empty(name: string) {
   try {
-    for (const db of ["firebase-installations-database", "firebase-heartbeat-database"]) indexedDB.deleteDatabase(db);
+    const open = indexedDB.open(name);
+    open.onupgradeneeded = () => open.transaction?.abort(); // it did not exist: leave it so
+    open.onsuccess = () => {
+      const db = open.result;
+      const stores = [...db.objectStoreNames];
+      if (stores.length) {
+        const tx = db.transaction(stores, "readwrite");
+        for (const s of stores) tx.objectStore(s).clear();
+      }
+      db.close();
+    };
   } catch {}
 }

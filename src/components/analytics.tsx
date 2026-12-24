@@ -4,9 +4,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ANALYTICS, applyConsent, consent, onConsentChange, setConsent, trackPage, type Consent } from "@/lib/analytics/track";
 
-/** This browser's answer; "denied" while rendering on the server, so nothing about it flashes on screen. */
-export function useConsent(): Consent {
-  return useSyncExternalStore(onConsentChange, consent, () => "denied");
+/**
+ * This browser's answer. "pending" on the server and for a moment in every page load, before it can be read: it is
+ * not an answer, so nothing may be asked, started or erased because of it.
+ */
+export function useConsent(): Consent | "pending" {
+  return useSyncExternalStore<Consent | "pending">(onConsentChange, consent, () => "pending");
 }
 
 const BUTTON = "h-11 flex-1 rounded-lg px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line-strong transition hover:bg-surface-2 sm:h-10 sm:flex-none";
@@ -16,7 +19,7 @@ export function AnalyticsRoot() {
   const pathname = usePathname();
   const answer = useConsent();
   useEffect(() => {
-    if (answer === "unknown") return;
+    if (answer === "unknown" || answer === "pending") return;
     applyConsent(answer === "granted");
     if (answer === "granted") trackPage();
   }, [pathname, answer]);

@@ -231,7 +231,7 @@ function IntegrationsCard() {
               (browser === "running"
                 ? "A Google aceita a configuração e o Analytics está a correr aqui. Para confirmar que os eventos chegam, vê Tempo real no Google Analytics."
                 : browser === "blocked"
-                  ? "A configuração está certa, mas o Analytics não arrancou aqui. O mais comum é um bloqueador de anúncios ou a rede. Experimenta noutro browser."
+                  ? "A Google aceita a configuração, mas o Analytics não respondeu aqui em 10 segundos. Recarrega a página. Se continuar, pode ser um bloqueador do browser, a rede ou um erro do painel."
                   : browser === "off"
                     ? "A configuração está certa. Para testar o envio, aceita as estatísticas em Definições → Privacidade."
                     : "A Google aceita a configuração. A ver se o Analytics corre neste browser."))}
