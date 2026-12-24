@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clock, estimateCharge } from "../src/lib/charging/estimate.ts";
+import { cleanNumber } from "../src/components/number-input.ts";
+import { clock, duration, estimateCharge, nextPower, parsePower, simulateCharge, validPower } from "../src/lib/charging/estimate.ts";
 import { batteryPower, bydMinutesLeft, chargeLimit, chargeStatus } from "../src/lib/format.ts";
+import { detectCharges, lastChargePower } from "../src/lib/history/analytics.ts";
+import { hiddenBy } from "../src/lib/history/gaps.ts";
 
 const MIN = 60_000;
 const NOW = Date.parse("2026-12-23T13:41:00Z");
@@ -162,4 +165,103 @@ test("BYD fields: -1 means nothing to report, gl is the battery power in W", () 
   assert.equal(bydMinutesLeft({ remainingHours: -1 }, { fullHour: -1, fullMinute: -1 }), null);
   assert.equal(chargeLimit({}, { evSocLimit: "90" }), 90);
   assert.equal(chargeLimit({}, {}), null);
+});
+
+// ------------------------------------------------------------ not charging: "Se carregasses agora"
+
+const HOUR = 60 * MIN;
+const sim = (extra = {}) => simulateCharge({ soc: 60, powerKw: 1.9, capacityKwh: 45.1, limitSoc: null, ...extra });
+
+test("simulation: a slow home charge takes energy over power, and agrees with the live estimate", () => {
+  const s = sim();
+  assert.deepEqual(s.targets.map((t) => t.soc), [80, 100]);
+  near(s.targets[0].ms / HOUR, (0.2 * 45.1) / 1.9, 0.02, "80 %");
+  near(s.targets[1].ms / HOUR, (0.4 * 45.1) / 1.9, 0.2, "100 %");
+  assert.equal(s.fast, false);
+  const live = estimateCharge({ ...base, powerKw: 1.9 });
+  for (const [i, t] of live.targets.entries()) near(s.targets[i].ms, t.at - NOW, 1, `${t.soc} %`);
+});
+
+test("simulation: a fast charge slows at the end, and more power than the battery takes changes little", () => {
+  const s = sim({ soc: 20, powerKw: 50 });
+  assert.equal(s.fast, true);
+  assert.ok(s.targets[1].ms / HOUR > ((0.8 * 45.1) / 50) * 1.4);
+  const [a, b] = [sim({ soc: 20, powerKw: 100 }), sim({ soc: 20, powerKw: 200 })];
+  near(a.targets[0].ms / MIN, b.targets[0].ms / MIN, 1, "100 and 200 kW");
+  assert.ok(b.targets[0].ms > 25 * MIN, "never faster than the battery's own curve");
+});
+
+test("simulation: levels already reached, and the limit set in the car", () => {
+  assert.equal(sim({ soc: 80 }).targets[0].ms, null);
+  const s = sim({ soc: 85 });
+  assert.equal(s.targets[0].ms, null);
+  assert.ok(s.targets[1].ms > 0);
+  assert.deepEqual(sim({ soc: 100 }).targets.map((t) => t.ms), [null, null]);
+  assert.deepEqual(sim({ limitSoc: 90 }).targets.map((t) => t.soc), [80, 90]);
+  assert.equal(sim({ limitSoc: 90 }).limited, true);
+  assert.deepEqual(sim({ limitSoc: 80 }).targets.map((t) => t.soc), [80]);
+  assert.equal(sim({ limitSoc: 100 }).limited, false);
+});
+
+test("simulation: no result instead of a wrong one", () => {
+  for (const powerKw of [null, 0, -3, 0.4, 200.1, NaN, Infinity]) assert.equal(sim({ powerKw }), null, String(powerKw));
+  for (const powerKw of [0.5, 200]) assert.ok(sim({ powerKw }), String(powerKw));
+  for (const extra of [{ soc: null }, { soc: -1 }, { soc: 101 }, { soc: NaN }, { capacityKwh: null }, { capacityKwh: 0 }]) assert.equal(sim(extra), null, JSON.stringify(extra));
+});
+
+test("typed power: comma or point, nothing else", () => {
+  const typed = (raw) => parsePower(cleanNumber(raw, 1));
+  assert.equal(typed("7,4"), 7.4);
+  assert.equal(typed("7.4"), 7.4);
+  assert.equal(typed("7,"), 7);
+  assert.equal(typed(" 11 kW"), 11);
+  assert.equal(typed(",8"), 0.8);
+  for (const raw of ["", "abc", "-"]) assert.equal(typed(raw), null, raw);
+  for (const raw of ["1e3", "7,4,1", "--"]) assert.equal(parsePower(raw), null, raw);
+  assert.equal(validPower(typed("0")), false);
+  assert.equal(validPower(typed("999")), false);
+});
+
+test("minus and plus go through the usual powers", () => {
+  assert.equal(nextPower(1.9, 1), 2.3);
+  assert.equal(nextPower(1.9, -1), 1.5);
+  assert.equal(nextPower(7.4, 1), 11);
+  assert.equal(nextPower(200, 1), null);
+  assert.equal(nextPower(0.5, -1), null);
+  assert.equal(nextPower(999, -1), 200);
+  assert.equal(nextPower(null, 1), 2.3);
+  assert.equal(nextPower(null, -1), null);
+});
+
+test("durations are rounded to 5 min", () => {
+  assert.equal(duration(7 * HOUR + 21 * MIN), "7 h 20 min");
+  assert.equal(duration(59 * MIN), "1 h");
+  assert.equal(duration(32 * MIN), "30 min");
+  assert.equal(duration(10_000), "5 min");
+  assert.equal(duration(23 * HOUR + 58 * MIN), "24 h");
+  assert.equal(duration(45 * HOUR + 40 * MIN), "46 h");
+});
+
+const snap = (min, soc, kw = null, extra = {}) => ({ t: NOW + min * MIN, src: "poll", soc, rangeKm: soc * 4, odoKm: 1000, speed: 0, charging: kw !== null, chargePowerKw: kw || null, ...extra });
+const last = (snaps, hidden) => lastChargePower(snaps, detectCharges(snaps, 45.1, null, hidden), 45.1);
+const fast = [snap(0, 20), snap(5, 30, 60), snap(10, 40, 50), snap(15, 45, 40), snap(20, 45)];
+
+test("last charge: the average power of the newest one", () => {
+  assert.equal(last([]), null);
+  assert.equal(last(fast), 50);
+  assert.equal(last([...fast, snap(600, 40), snap(605, 41, 1.8), snap(635, 42, 1.9), snap(665, 43, 1.9), snap(670, 43)]), 1.9);
+  // A rise of 1 % that nobody saw charging is not a charge.
+  assert.equal(last([...fast, snap(600, 45), snap(1200, 46)]), 50);
+});
+
+test("last charge without a power: energy over time when it was seen, nothing when it was not", () => {
+  // 0 = charging, with no power given.
+  near(last([snap(0, 40, 0), snap(60, 55, 0), snap(120, 70, 0), snap(180, 70)]), (0.3 * 45.1) / 2, 0.06, "kW");
+  assert.equal(last([...fast, snap(600, 30), snap(1200, 80)]), null, "only seen before and after: an older charge is not used either");
+  assert.equal(last([snap(0, 40, 0), snap(5, 42, 0), snap(10, 42)]), null, "too little to measure");
+});
+
+test("last charge with Modo Viagem: what it hid is not a charge", () => {
+  const snaps = [...fast, snap(600, 80), snap(630, 80)];
+  assert.equal(last(snaps, hiddenBy([{ from: NOW + 30 * MIN, to: NOW + 590 * MIN }], "X")), 50);
 });

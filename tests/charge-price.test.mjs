@@ -73,6 +73,14 @@ test("without its own price a charge uses the one in Definições", async () => 
   assert.equal(first.cost, 0.6);
 });
 
+test("the power of the last charge is the same whatever the period shown", async () => {
+  for (const period of ["", "?period=m:2020-01"]) {
+    const r = await app.request(`/api/history/${CAR}${period}`, { cookie: ana });
+    assert.equal(r.json.lastChargeKw, 2, period);
+    if (period) assert.equal(r.json.charges.length, 0);
+  }
+});
+
 test("a charge's own price changes only that charge", async () => {
   const before = await report();
   assert.equal((await put({ key: KEY, price: "0,10" })).status, 200);

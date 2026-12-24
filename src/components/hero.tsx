@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
-import { chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
+import { chargeLimit, chargeStatus, fmt, num, str, timeAgo } from "@/lib/format";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
+import { ChargeSimulator } from "./charge-simulator";
 import { useAdminHint } from "./nav";
 import { IconAlert, IconBattery, IconBolt, IconCar, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 
@@ -132,7 +133,7 @@ export function Hero({
             </a>
           ))}
         </div>
-        <h1 key={line1 + line2}>
+        <h1 key={line1 + line2} className={line2.length > 15 ? "long" : undefined}>
           <span className="ln">
             <span className="a-line" style={d(first)}>
               {line1}
@@ -160,6 +161,8 @@ export function Hero({
           </p>
         )}
         {error ? null : <ChargeEta view={charge} delay={0.55} />}
+        {/* A new car starts again from its own last charge. */}
+        {error || !data || !report || s.charging ? null : <ChargeSimulator key={data.vin} soc={s.soc} limitSoc={chargeLimit(data.realtime, data.charging)} report={report} delay={0.55} />}
       </div>
 
       <SocForecast report={report} soc={s.soc} readAt={data ? readAt(data) : null} />

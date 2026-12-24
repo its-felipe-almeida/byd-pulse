@@ -107,6 +107,8 @@ export interface HistoryReport {
   currency: string;
   since: number | null;
   snapshots: number;
+  /** Average power into the battery in the last charge of the whole history, whatever the period; null when unknown. */
+  lastChargeKw: number | null;
   charges: ChargeSession[];
   trips: Trip[];
   days: PeriodStats[];

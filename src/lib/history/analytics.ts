@@ -151,6 +151,29 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
   return sessions;
 }
 
+/** A rise this small, never seen charging, can be the battery settling and not a charge. */
+const SURE_GAIN = 3;
+
+/**
+ * Average power (kW) that entered the battery in the last charge, for the simulation on Agora. It comes from the power
+ * the car gave in that charge; without it, from the energy over the time, if the car was seen charging at both ends of
+ * a rise of 5 % or more. Null when that charge says neither: an older one is not used in its place.
+ */
+export function lastChargePower(snaps: Snapshot[], charges: ChargeSession[], capacityKwh: number): number | null {
+  const seen = (c: ChargeSession) => snaps.filter((s) => s.t >= c.start && s.t <= c.end && s.charging === true);
+  const last = charges.findLast((c) => c.socEnd - c.socStart >= SURE_GAIN || seen(c).length > 0);
+  if (!last) return null;
+  const on = seen(last);
+  const powers = on.map((s) => s.chargePowerKw).filter((p): p is number => p !== null && p > 0);
+  if (powers.length) return round(powers.reduce((sum, p) => sum + p, 0) / powers.length, 1);
+  const levels = on.filter((s) => s.soc !== null);
+  if (levels.length < 2) return null;
+  const [a, b] = [levels[0], levels[levels.length - 1]];
+  const gained = (b.soc as number) - (a.soc as number);
+  const hours = (b.t - a.t) / 3_600_000;
+  return gained >= 5 && hours > 0.05 ? round(((gained / 100) * capacityKwh) / hours, 1) : null;
+}
+
 /** A GPS reply BYD sent (by MQTT), kept in the event log. `t` is when it arrived. */
 export interface GpsFix {
   t: number;

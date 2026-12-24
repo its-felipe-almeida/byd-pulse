@@ -435,6 +435,80 @@ option {
 .eta p {
   margin-top: calc(7 * var(--u));
 }
+/* The same times for a charge that is not happening: smaller, and with the power to try. */
+.sim h2 {
+  font-size: calc(15.2 * var(--u));
+  line-height: 1.35;
+  font-weight: 600;
+}
+.sim-power {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: calc(8 * var(--u)) 0 calc(10 * var(--u));
+}
+.sim-power button,
+.sim-power label {
+  height: 44px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.175);
+  -webkit-backdrop-filter: blur(16px) saturate(115%);
+  backdrop-filter: blur(16px) saturate(115%);
+}
+.sim-power button {
+  min-width: 44px;
+  font-size: 20px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+.sim-power button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.28);
+}
+.sim-power button:disabled {
+  opacity: 0.45;
+}
+.sim-power button:focus-visible {
+  border-radius: 22px;
+}
+.sim-power label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  cursor: text;
+}
+.sim-power label:focus-within {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+/* 16px at least: below it the iPhone zooms the page when typing. */
+.sim-power input {
+  width: 46px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: right;
+  background: none;
+  outline: none;
+}
+/* Two short lines, so that it fits beside the rest on a small phone and moves nothing when it appears. */
+.sim-power .sim-back {
+  width: min-content;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.eta.sim dl {
+  column-gap: calc(18 * var(--u));
+}
+.eta.sim dd {
+  font-size: calc(23.5 * var(--u));
+}
+.sim dd small {
+  display: block;
+  margin: 0;
+  line-height: 1.3;
+}
 .rail {
   display: contents;
 }
@@ -587,6 +661,34 @@ option {
   }
   .eta dd {
     font-size: calc(34 * var(--u));
+  }
+  /* Unlike the times above it is nearly always there: in the grid it goes down with the headline when the notices wrap. */
+  .hero:has(> .sim) {
+    display: grid;
+    grid-template-columns: calc(500 * var(--u)) calc(370 * var(--u));
+    grid-template-rows: auto auto auto 1fr;
+    max-width: none;
+  }
+  .hero:has(> .sim) > * {
+    grid-column: 1;
+  }
+  .hero:has(> .sim) > :first-child {
+    grid-column: 1 / -1;
+    max-width: calc(620 * var(--u));
+  }
+  .hero:has(> .sim) > h1 {
+    white-space: nowrap;
+  }
+  .hero:has(> .sim) > h1.long {
+    font-size: calc(52 * var(--u));
+  }
+  .hero > .sim {
+    position: static;
+    grid-column: 2;
+    grid-row: 2 / 5;
+    width: auto;
+    margin-top: calc(26 * var(--u));
+    align-self: start;
   }
   .rail {
     position: absolute;

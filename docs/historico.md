@@ -69,6 +69,18 @@ Durante uma carga, a página Agora mostra a hora estimada dos 80% e dos 100%. O 
 
 As horas são arredondadas a 5 minutos. Na única carga real registada até agora (23 de dezembro de 2026, 1,9 kW, dos 57% aos 61%), a estimativa para os 100% ficou a 4 minutos da previsão da BYD. A carga foi interrompida, por isso a hora final ainda não foi confirmada, e a carga rápida só foi testada com dados simulados.
 
+### Sem carga em curso
+
+Com o carro sem carregar, a página Agora mostra quanto tempo demoraria a chegar aos 80% e aos 100% se fosse ligado nesse momento. É só uma estimativa: não liga, não agenda e não guarda nada. É calculada no browser, com a última percentagem lida, e mudar a potência não faz nenhum pedido ao servidor nem ao carro.
+
+- **Duração**: energia que falta ÷ potência, com o mesmo abrandamento no fim (ponto 5). Aqui a curva nunca é ultrapassada: indicar mais potência do que a bateria aceita não encurta o tempo. A duração é arredondada a 5 minutos, e a hora é a de agora mais essa duração.
+- **Limite de carga**: se o carro tiver um limite abaixo de 100%, mostra esse limite em vez dos 100%.
+- **Potência da última carga**: a média das potências que o carro indicou durante a carga mais recente de todo o histórico, seja qual for o período escolhido. Pode ser menor do que a da tabela de cargas, que é a máxima. Se o carro não a indicou, é a energia ÷ duração entre a primeira e a última leitura a carregar, com pelo menos 5% ganhos. Se nem isso for possível, por exemplo numa carga que nenhuma leitura viu, a página pede um valor em vez de usar uma carga mais antiga.
+- **O que não conta como última carga**: uma subida até 2% que nenhuma leitura viu a carregar, e o que o [Modo Viagem](#modo-viagem) escondeu.
+- **Valores aceites**: de 0,5 a 200 kW. Fora disso não há resultado.
+
+A potência é a que **chega à bateria**. O contador de casa ou o posto indicam um pouco mais: uma tomada que gasta 2,3 kW pode dar cerca de 1,9 kW à bateria.
+
 ## Viagens
 
 Uma viagem começa quando os quilómetros aumentam. Acaba na última leitura em que aumentaram, assim que uma leitura mostra o carro parado ou passam mais de 15 minutos sem avançar. Abaixo de 0,5 km é ignorada.
