@@ -690,11 +690,10 @@ option {
   /* Beside the headline: below it there is only room for the battery curve. */
   .eta,
   .eta-note {
-    position: absolute;
-    left: calc(500 * var(--u));
-    top: calc(66 * var(--u));
-    width: calc(400 * var(--u));
-    margin: 0;
+    grid-column: 2;
+    grid-row: 2 / 6;
+    align-self: start;
+    margin-top: calc(30 * var(--u));
     padding-left: calc(26 * var(--u));
     border-left: 1px solid rgba(255, 255, 255, 0.35);
   }
@@ -719,32 +718,29 @@ option {
     position: absolute;
     inset: -6px 0;
   }
-  /* Only while it is open. Unlike the times above it can come with several notices: in the grid it goes down with the headline when the notices wrap. */
-  .hero:has(> .sim:not([hidden])) {
+  /* While times are shown. A grid, so that they never touch the headline: a longer one pushes them right, and both go down when the notices wrap. */
+  .hero:has(> :is(.eta, .eta-note):not([hidden])) {
     display: grid;
-    grid-template-columns: calc(500 * var(--u)) calc(370 * var(--u));
+    grid-template-columns: minmax(calc(480 * var(--u)), max-content) minmax(0, 1fr);
     grid-template-rows: auto auto auto auto 1fr;
+    column-gap: calc(20 * var(--u));
+    width: calc(870 * var(--u));
     max-width: none;
   }
-  .hero:has(> .sim:not([hidden])) > * {
+  .hero:has(> :is(.eta, .eta-note):not([hidden])) > :not(.eta, .eta-note) {
     grid-column: 1;
   }
-  .hero:has(> .sim:not([hidden])) > :first-child {
+  .hero:has(> :is(.eta, .eta-note):not([hidden])) > :first-child {
     grid-column: 1 / -1;
   }
-  .hero:has(> .sim:not([hidden])) > h1 {
+  .hero:has(> :is(.eta, .eta-note):not([hidden])) > h1 {
     white-space: nowrap;
   }
-  .hero:has(> .sim:not([hidden])) > h1.long {
+  .hero:has(> :is(.eta, .eta-note):not([hidden])) > h1.long {
     font-size: calc(52 * var(--u));
   }
-  .hero:has(> .sim:not([hidden])) > .sim {
-    position: static;
-    grid-column: 2;
-    grid-row: 2 / 6;
-    width: auto;
+  .hero > .sim {
     margin-top: calc(26 * var(--u));
-    align-self: start;
   }
   .rail {
     position: absolute;
