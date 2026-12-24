@@ -162,7 +162,7 @@ export function Hero({
         )}
         {error ? null : <ChargeEta view={charge} delay={0.55} />}
         {/* A new car starts again from its own last charge. */}
-        {error || !data || !report || s.charging ? null : <ChargeSimulator key={data.vin} soc={s.soc} limitSoc={chargeLimit(data.realtime, data.charging)} report={report} delay={0.55} />}
+        {data && report ? <ChargeSimulator key={data.vin} off={!!error || s.charging} soc={s.soc} limitSoc={chargeLimit(data.realtime, data.charging)} report={report} delay={0.55} /> : null}
       </div>
 
       <SocForecast report={report} soc={s.soc} readAt={data ? readAt(data) : null} />

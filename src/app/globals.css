@@ -441,6 +441,26 @@ option {
   line-height: 1.35;
   font-weight: 600;
 }
+.sim-toggle {
+  width: fit-content;
+  height: 44px;
+  margin-top: calc(14 * var(--u));
+  border-radius: 22px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.sim-toggle:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.sim-toggle:focus-visible {
+  border-radius: 22px;
+}
+.sim-toggle svg {
+  transition: transform 0.2s;
+}
+.sim-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .sim-power {
   display: flex;
   flex-wrap: wrap;
@@ -457,9 +477,9 @@ option {
   backdrop-filter: blur(16px) saturate(115%);
 }
 .sim-power button {
+  display: grid;
+  place-items: center;
   min-width: 44px;
-  font-size: 20px;
-  font-weight: 500;
   transition: background 0.2s;
 }
 .sim-power button:hover:not(:disabled) {
@@ -474,22 +494,41 @@ option {
 .sim-power label {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 0 10px;
+  width: 98px;
+  /* 16px at least: below it the iPhone zooms the page when typing. The same size and line for number and unit, so that they stand on one line. */
+  font-size: 17px;
+  line-height: 24px;
   cursor: text;
 }
 .sim-power label:focus-within {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-/* 16px at least: below it the iPhone zooms the page when typing. */
-.sim-power input {
-  width: 46px;
-  font-size: 17px;
+.sim-value {
+  display: inline-grid;
+  margin: 0 -2px;
   font-weight: 600;
-  text-align: right;
+}
+/* The same text, unseen, gives the field its width; 2px at each side leave room for the cursor. */
+.sim-value::after {
+  content: attr(data-value);
+  grid-area: 1 / 1;
+  padding: 0 2px;
+  white-space: pre;
+  visibility: hidden;
+}
+.sim-power input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
   background: none;
   outline: none;
+}
+.sim-power input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
 }
 /* Two short lines, so that it fits beside the rest on a small phone and moves nothing when it appears. */
 .sim-power .sim-back {
@@ -662,30 +701,47 @@ option {
   .eta dd {
     font-size: calc(34 * var(--u));
   }
-  /* Unlike the times above it is nearly always there: in the grid it goes down with the headline when the notices wrap. */
-  .hero:has(> .sim) {
-    display: grid;
-    grid-template-columns: calc(500 * var(--u)) calc(370 * var(--u));
-    grid-template-rows: auto auto auto 1fr;
-    max-width: none;
+  /* Room for the button above the battery curve: the notices use the whole width, so they never take a third line. */
+  .hero:has(> .sim-toggle) {
+    max-width: calc(860 * var(--u));
   }
-  .hero:has(> .sim) > * {
-    grid-column: 1;
-  }
-  .hero:has(> .sim) > :first-child {
-    grid-column: 1 / -1;
+  .hero:has(> .sim-toggle) > h1 {
     max-width: calc(620 * var(--u));
   }
-  .hero:has(> .sim) > h1 {
+  .sim-toggle {
+    height: calc(40 * var(--u));
+    margin-top: calc(8 * var(--u));
+    overflow: visible;
+  }
+  /* Easy to touch on a tablet too. */
+  .sim-toggle::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  /* Only while it is open. Unlike the times above it can come with several notices: in the grid it goes down with the headline when the notices wrap. */
+  .hero:has(> .sim:not([hidden])) {
+    display: grid;
+    grid-template-columns: calc(500 * var(--u)) calc(370 * var(--u));
+    grid-template-rows: auto auto auto auto 1fr;
+    max-width: none;
+  }
+  .hero:has(> .sim:not([hidden])) > * {
+    grid-column: 1;
+  }
+  .hero:has(> .sim:not([hidden])) > :first-child {
+    grid-column: 1 / -1;
+  }
+  .hero:has(> .sim:not([hidden])) > h1 {
     white-space: nowrap;
   }
-  .hero:has(> .sim) > h1.long {
+  .hero:has(> .sim:not([hidden])) > h1.long {
     font-size: calc(52 * var(--u));
   }
-  .hero > .sim {
+  .hero:has(> .sim:not([hidden])) > .sim {
     position: static;
     grid-column: 2;
-    grid-row: 2 / 5;
+    grid-row: 2 / 6;
     width: auto;
     margin-top: calc(26 * var(--u));
     align-self: start;

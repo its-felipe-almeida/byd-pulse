@@ -221,6 +221,16 @@ export const IconInfo = (p: P) => (
     <path d="M12 11v5M12 8h.01" />
   </Svg>
 );
+export const IconMinus = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+export const IconPlus = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 12h14M12 5v14" />
+  </Svg>
+);
 export const IconChevron = (p: P) => (
   <Svg {...p}>
     <path d="m6 9 6 6 6-6" />
