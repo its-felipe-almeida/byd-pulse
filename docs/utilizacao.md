@@ -8,6 +8,8 @@ Entra em `/login` com o e-mail e a palavra-passe da app BYD. A região, o país,
 
 A sessão no browser dura 30 dias. Todas as páginas exigem sessão iniciada.
 
+O rodapé de todas as páginas, incluindo a de login, diz que o BYD Pulse não é uma aplicação oficial da BYD e quem o desenvolveu.
+
 **Sair**, no menu, termina a sessão só neste browser. A recolha em segundo plano continua.
 
 Se mudares a palavra-passe na app da BYD, sai e entra de novo com a nova. O painel confirma-a com a BYD, guarda-a para a recolha automática e termina as tuas sessões abertas com a antiga noutros browsers. As das outras pessoas continuam.

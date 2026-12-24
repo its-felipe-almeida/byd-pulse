@@ -172,10 +172,26 @@ export function AppHeader({ current, hello = "Painel do carro", title = "BYD Pul
   );
 }
 
+/** Who made this, and that BYD did not. In the footer of every page and under the login form. */
+export function Disclaimer() {
+  return (
+    <>
+      <p>O BYD Pulse não é uma aplicação oficial da BYD nem tem qualquer ligação à marca.</p>
+      <p className="mt-1">
+        Desenvolvido por Felipe Almeida ·{" "}
+        <a href="https://felipealmeida.xyz/" target="_blank" rel="noopener" className="-my-2 inline-block py-2 text-ink-2 underline underline-offset-2 hover:text-ink">
+          felipealmeida.xyz
+        </a>
+      </p>
+    </>
+  );
+}
+
 export function Footer() {
   return (
     <footer className="page mx-auto w-full max-w-7xl px-4 pb-28 pt-4 text-xs text-ink-3 sm:px-6 desk:max-w-none desk:pb-8">
-      Painel não oficial. Dados da nuvem BYD, com atraso de alguns minutos. Não é afiliado à BYD.
+      <Disclaimer />
+      <p className="mt-1">Os dados vêm da nuvem da BYD, com atraso de alguns minutos.</p>
     </footer>
   );
 }

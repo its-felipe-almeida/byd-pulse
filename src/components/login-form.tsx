@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { noteLogin, track } from "@/lib/analytics/track";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
 import { IconLock } from "./icons";
-import { AppMark } from "./nav";
+import { AppMark, Disclaimer } from "./nav";
 import { Notice, Segmented } from "./ui";
 
 const INPUT =
@@ -227,6 +227,9 @@ export function LoginForm() {
           <IconLock size={14} className="shrink-0" />
           <span>{exposed ? "Esta ligação não está cifrada. Usa o endereço https:// do painel." : "Os teus dados estão seguros."}</span>
         </p>
+        <footer className="mt-5 px-1 text-center text-xs text-ink-3">
+          <Disclaimer />
+        </footer>
       </div>
     </main>
   );
