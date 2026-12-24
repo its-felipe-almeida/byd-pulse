@@ -41,10 +41,22 @@ O cartão **Integrações** diz se está tudo a funcionar. Junta duas verificaç
 
 O Google Analytics guarda cookies que não são necessários ao painel, por isso a lei (artigo 5.º da Lei n.º 41/2004) pede consentimento antes.
 
-- A pergunta aparece depois do login, com **Recusar** e **Aceitar** iguais. Enquanto não houver resposta, nada é carregado nem enviado.
+- A pergunta aparece depois do login, com **Recusar** e **Aceitar** iguais, e diz que as visitas ficam ligadas a um código da conta. Enquanto não houver resposta, nada é carregado nem enviado.
 - A resposta fica em cada browser (`byd-analytics`, no `localStorage`). Muda-se em **Definições → Privacidade**.
+- Quem tinha aceitado antes de existir o código da conta volta a ver a pergunta uma vez. Até responder, nada é enviado.
 - Ao desligar, o envio para logo, e os cookies `_ga` e o identificador do Firebase são apagados desse browser. O que já foi enviado fica no Google Analytics.
 - Os sinais da Google e a personalização de anúncios estão desligados no código.
+
+## Quem é quem
+
+Depois do login e do consentimento, os eventos levam um código da conta, como `user_id`. É o mesmo em todos os browsers da pessoa. O código de cada um está em **Administração → Pessoas**, ao lado do e-mail.
+
+- **A Google [proíbe](https://support.google.com/analytics/answer/6366371) enviar o e-mail**, também neste campo. Por isso, a ligação entre o código e o e-mail fica só no painel.
+- O código sai do identificador aleatório que a conta recebe quando é criada ([`person.ts`](../src/lib/analytics/person.ts)). Não se chega a ele a partir do e-mail nem do carro. Quem for removido e voltar a ser autorizado recebe outro.
+- Na página de login e depois de **Sair**, os eventos não levam código. O código não fica guardado no browser.
+- Se o painel não responder com o código em 5 segundos, os eventos dessa abertura vão sem ele.
+
+No Google Analytics, procura o código em **Explorar → Explorador de utilizadores**. As sessões não usam o código: a Google dá a cada browser um número aleatório (cookie `_ga`) e outro a cada sessão.
 
 ## O que é enviado
 
@@ -78,7 +90,7 @@ Para ver os parâmetros nos relatórios, cria-os como dimensões personalizadas 
 
 ## O que nunca é enviado
 
-Matrícula, VIN, posição do carro, e-mail, identificadores da conta, preços, leituras do carro, texto escrito em pesquisas e mensagens de erro. Também não é enviado nenhum código da pessoa.
+Matrícula, VIN, posição do carro, e-mail, identificadores da conta BYD, preços, leituras do carro, texto escrito em pesquisas e mensagens de erro.
 
 - `clean()` só deixa passar os parâmetros **e os valores** da lista. Um valor que não esteja lá é retirado, mesmo que o código o envie por engano. Os testes em `tests/analytics.test.mjs` confirmam-no para todos os eventos.
 - As ligações para o Google Maps são botões ([`maps-button.tsx`](../src/components/maps-button.tsx)) e não ligações normais. A Medição otimizada regista o endereço das ligações que saem do site, e esse endereço tem as coordenadas.

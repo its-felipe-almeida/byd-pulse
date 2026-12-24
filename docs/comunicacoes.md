@@ -33,7 +33,7 @@ Tudo o que diz respeito ao carro passa pela Vercel. O browser nunca fala com a S
 | Vercel → BYD | Só ao ler o carro ou confirmar uma conta | HTTPS, `POST` cifrado | Sessão da BYD, obtida com a conta de cada pessoa |
 | BYD → Vercel | Só durante uma leitura do carro | MQTT sobre TLS, numa ligação aberta pela Vercel | Credenciais tiradas da sessão da BYD |
 | Browser → OpenStreetMap e BYD | Ao mostrar um mapa ou a fotografia do carro | HTTPS, só imagens | Nenhuma |
-| Browser → Google (Firebase Analytics) | Só se estiver configurado e a pessoa tiver aceitado: ao abrir uma página ou usar um botão | HTTPS, eventos de utilização sem dados do carro | Valores públicos da app Web do Firebase |
+| Browser → Google (Firebase Analytics) | Só se estiver configurado e a pessoa tiver aceitado: ao abrir uma página ou usar um botão | HTTPS, eventos de utilização com um código da conta, sem e-mail nem dados do carro | Valores públicos da app Web do Firebase |
 | Vercel → Google (Firebase) | Só com o Firebase configurado, quando o administrador abre a Administração | HTTPS, pergunta se a configuração é aceite | Chave pública da app Web |
 | Computador → Supabase | Só quando corres `npm run nuvem` | HTTPS, API REST da Supabase | A mesma chave secreta |
 | GitHub → Vercel | A cada push para a `main` | Integração da Vercel | Conta do GitHub ligada à Vercel |

@@ -295,8 +295,8 @@ function AnalyticsCard() {
           </label>
           <p className="mt-0.5 text-xs leading-snug text-ink-2">
             {on
-              ? "Ligado: o Google Analytics, que usa cookies, conta as páginas e os botões que usas. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados."
-              : "Desligado: nada é enviado ao Google. Ligado, o Google Analytics, que usa cookies, conta as páginas e os botões que usas, nunca os dados do carro."}
+              ? "Ligado: o Google Analytics, que usa cookies, conta as páginas e os botões que usas, com um código da tua conta que só o administrador do painel sabe que é teu. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados."
+              : "Desligado: nada é enviado ao Google. Ligado, o Google Analytics, que usa cookies, conta as páginas e os botões que usas, com um código da tua conta, nunca o e-mail nem os dados do carro."}
           </p>
         </div>
         <div className="self-start sm:pt-0.5">

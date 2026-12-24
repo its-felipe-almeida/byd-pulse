@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { EventParams } from "@/lib/analytics/events";
-import { track } from "@/lib/analytics/track";
+import { ANALYTICS, track } from "@/lib/analytics/track";
 import { bytes, timeAgo } from "@/lib/format";
 import { IconPeople } from "./icons";
 import { Card, Notice, Pill, type Tone } from "./ui";
@@ -10,6 +10,8 @@ import { Card, Notice, Pill, type Tone } from "./ui";
 export interface Person {
   id: string;
   email: string;
+  /** Who this person is in Google Analytics, which never receives the e-mail. */
+  analyticsCode: string;
   role: "owner" | "member";
   me: boolean;
   createdAt: number;
@@ -120,6 +122,11 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
                 {p.failing && p.status === "recording" ? <Pill tone="warning">Última consulta falhou</Pill> : null}
               </p>
               <p className="mt-1.5 text-xs leading-snug text-ink-2">{usage(p)}</p>
+              {ANALYTICS ? (
+                <p className="mt-1 text-xs leading-snug text-ink-2">
+                  Código no Google Analytics: <code className="select-all font-mono text-ink">{p.analyticsCode}</code>
+                </p>
+              ) : null}
             </div>
             {p.role === "owner" || p.me ? null : (
               <div className="flex gap-2">

@@ -25,6 +25,7 @@ Rotas usadas pelas páginas do painel e pelo cron-job.org. Não são uma API pú
 | `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
 | `PUT /api/history/[vin]/trip-price` | Preço do kWh de uma viagem | Não |
 | `PUT /api/history/[vin]/charge-price` | Preço do kWh de uma carga | Não |
+| `GET /api/me` | Código da pessoa para o [Google Analytics](analytics.md#quem-é-quem), em `analyticsCode` | Não |
 | `GET /api/integrations` | Estado do Firebase, só para o administrador. Pergunta à Google | Não |
 | `GET`, `POST /api/people` | Pessoas com acesso e estado do painel, só para o administrador | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
@@ -167,7 +168,7 @@ Só para o administrador: a conta de `BYD_OWNER_EMAIL` ou, num computador sem es
 | `supabaseBytes` | Na Vercel, o tamanho de toda a base de dados, em bytes, ou `null` se não foi possível medi-lo. No computador o campo não vem na resposta |
 | `canTransfer` | Se é possível passar o painel a outra pessoa. É `false` quando `BYD_OWNER_EMAIL` existe |
 
-Cada pessoa traz `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`, `travel`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). A entrada do próprio administrador traz também `lastError`, o texto do último erro. A resposta não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros das outras pessoas.
+Cada pessoa traz `id`, `email`, `analyticsCode` (o código dela no Google Analytics), `role`, `me`, `createdAt`, `status` (`recording`, `travel`, `paused`, `stopped` ou `forgotten`), `failing` (se a última consulta falhou), `lastPoll`, `pollMinutes`, `cars` (quantos carros tem) e `bytes` (tamanho do histórico, ou `null` se não foi possível medi-lo). A entrada do próprio administrador traz também `lastError`, o texto do último erro. A resposta não inclui nomes, VIN, posições nem leituras dos carros, nem o texto dos erros das outras pessoas.
 
 ### `POST /api/people`
 

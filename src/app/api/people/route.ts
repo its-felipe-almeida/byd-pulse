@@ -1,6 +1,7 @@
 import { CLOUD } from "@/lib/cloud/queue";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { analyticsCode } from "@/lib/analytics/person";
 import { db, stored } from "@/lib/cloud/mirror";
 import { schedulerStatus } from "@/lib/cloud/status";
 import { currentUser } from "@/lib/auth/session";
@@ -54,6 +55,7 @@ async function person(u: User, me: User) {
   return {
     id: u.id,
     email: u.email,
+    analyticsCode: analyticsCode(u.id),
     role: u.role,
     me: u.id === me.id,
     createdAt: u.createdAt,

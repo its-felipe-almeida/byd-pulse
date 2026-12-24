@@ -125,7 +125,7 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 | [`scene.tsx`](../src/components/scene.tsx) | Fotografia de fundo |
 | [`ui.tsx`](../src/components/ui.tsx), [`icons.tsx`](../src/components/icons.tsx) | Peças reutilizáveis e ícones |
 
-[`src/lib/analytics/`](../src/lib/analytics) corre só no browser: `events.ts` tem a lista do que pode ser enviado ao [Firebase Analytics](analytics.md) e `track.ts` envia.
+[`src/lib/analytics/`](../src/lib/analytics) corre só no browser: `events.ts` tem a lista do que pode ser enviado ao [Firebase Analytics](analytics.md) e `track.ts` envia. A exceção é `person.ts`, que corre no servidor e dá o código de cada pessoa.
 
 [`src/lib/format.ts`](../src/lib/format.ts) é usado dos dois lados. Converte os valores da BYD em números, datas e textos, e concentra o significado dos códigos, por exemplo porta aberta ou trancada.
 
