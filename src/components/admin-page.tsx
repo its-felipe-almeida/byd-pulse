@@ -168,11 +168,13 @@ function firebaseStatus(check: FirebaseCheck, browser: Browser | null): { tone: 
   if (browser === null) return { tone: "neutral", label: "A verificar…" };
   if (check.state === "unknown") return { tone: "warning", label: "Por confirmar" };
   if (browser === "running") return { tone: "good", label: "A funcionar" };
+  if (browser === "unsent") return { tone: "warning", label: "Eventos bloqueados neste browser" };
   return browser === "blocked" ? { tone: "warning", label: "Não arrancou neste browser" } : { tone: "neutral", label: "Configurado, por testar" };
 }
 
 const BROWSER: Record<Browser, string> = {
   running: "Analytics a correr",
+  unsent: "Envio bloqueado",
   blocked: "Analytics não arrancou",
   off: "Desligado em Definições",
 };
@@ -231,10 +233,12 @@ function IntegrationsCard() {
               (browser === "running"
                 ? "A Google aceita a configuração e o Analytics está a correr aqui. Para confirmar que os eventos chegam, vê Tempo real no Google Analytics."
                 : browser === "blocked"
-                  ? "A Google aceita a configuração, mas o Analytics não respondeu aqui em 10 segundos. Recarrega a página. Se continuar, pode ser um bloqueador do browser, a rede ou um erro do painel."
-                  : browser === "off"
-                    ? "A configuração está certa. Para testar o envio, aceita as estatísticas em Definições → Privacidade."
-                    : "A Google aceita a configuração. A ver se o Analytics corre neste browser."))}
+                  ? "A Google aceita a configuração, mas o Analytics não respondeu aqui em 10 segundos. Fecha todos os separadores do painel e abre-o de novo. Se continuar, pode ser um bloqueador do browser, a rede ou um erro do painel."
+                  : browser === "unsent"
+                    ? "O Analytics arrancou, mas este browser não deixa sair os eventos. O mais comum é um bloqueador, como os Shields do Brave. Noutros browsers pode funcionar."
+                    : browser === "off"
+                      ? "A configuração está certa. Para testar o envio, aceita as estatísticas em Definições → Privacidade."
+                      : "A Google aceita a configuração. A ver se o Analytics corre neste browser."))}
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">

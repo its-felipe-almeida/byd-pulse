@@ -32,7 +32,8 @@ O cartão **Integrações** diz se está tudo a funcionar. Junta duas verificaç
 | Por confirmar | A Google não respondeu |
 | Configurado, por testar | A configuração foi aceite, mas este browser não aceitou as estatísticas |
 | Não arrancou neste browser | A configuração foi aceite, mas o Analytics não correu em 10 segundos. Pode ser um bloqueador, a rede ou um erro do painel |
-| A funcionar | As duas verificações passaram |
+| Eventos bloqueados neste browser | O Analytics arrancou, mas o browser não deixa chegar à Google. É o que fazem os Shields do Brave |
+| A funcionar | As duas verificações passaram e o browser consegue chegar ao endereço que recebe os eventos |
 
 **A funcionar** não prova que os eventos chegaram: a Google não o diz ao painel. Isso confirma-se em **Tempo real**, no Google Analytics.
 

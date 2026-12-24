@@ -124,15 +124,27 @@ export function applyConsent(yes: boolean): void {
 
 /**
  * Whether Analytics is running in this tab: "running" only when Google's script answers for this measurement ID,
- * "off" without consent, "blocked" when it did not start in time (an extension, the network or a wrong value).
+ * "off" without consent, "blocked" when it did not start in time (an extension, the network or a wrong value),
+ * "unsent" when it runs but the address that receives the events cannot be reached, as with Brave's Shields.
  */
-export async function browserState(): Promise<"off" | "running" | "blocked"> {
+export async function browserState(): Promise<"off" | "running" | "unsent" | "blocked"> {
   if (!ANALYTICS || consent() !== "granted") return "off";
   const answer = start().then(async (s) => !!s && !!(await s.sdk.getGoogleAnalyticsClientId(s.analytics)));
   const late = new Promise<false>((r) => setTimeout(() => r(false), 10_000));
   const running = await Promise.race([answer, late]).catch(() => false);
   if (consent() !== "granted") return "off";
-  return running ? "running" : "blocked";
+  if (!running) return "blocked";
+  return (await canSend()) ? "running" : "unsent";
+}
+
+/** Whether a request to where the events go leaves this browser. It has no event, no ID and no cookies, so nothing is counted. */
+async function canSend(): Promise<boolean> {
+  try {
+    await fetch("https://www.google-analytics.com/g/collect", { mode: "no-cors", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Erases Google's cookies and the installation id that Firebase keeps. */
