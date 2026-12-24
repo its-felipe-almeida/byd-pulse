@@ -105,7 +105,7 @@ Para mudar de máquina: desliga o servidor antigo, copia a pasta `data/` (e a ch
 - Não exponhas o painel do computador diretamente à internet. Para acesso de fora, usa uma VPN ou a versão da [Vercel](vercel.md#segurança).
 - As palavras-passe e as sessões da BYD são guardadas cifradas (AES-256-GCM), com a chave fora da pasta do projeto. Isto protege uma cópia da pasta: um zip, uma cópia de segurança, uma sincronização na nuvem. **Não protege** de quem já entrou neste utilizador do computador, porque o servidor precisa de as abrir sozinho. No computador, o histórico não é cifrado; na Supabase é. Mantém o disco cifrado (FileVault, no Mac).
 
-**Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. Quem aceitar as [estatísticas de utilização](analytics.md) envia à Google as páginas e os botões que usa, com um código da conta, nunca o e-mail nem os dados do carro. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.
+**Dados enviados a terceiros pelo browser:** os mapas pedem imagens ao OpenStreetMap, o que revela a zona aproximada mostrada. Quem aceitar as [estatísticas de utilização](analytics.md) envia à Google as páginas e os botões que usa, nunca os dados do carro. As ligações para o Google Maps enviam as coordenadas apenas quando clicas. A fotografia do carro pode vir de um servidor indicado pela BYD.
 
 Antes de publicar capturas de ecrã, registos ou exportações, retira o VIN, a matrícula, o e-mail e as coordenadas.
 

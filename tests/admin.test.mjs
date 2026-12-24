@@ -52,7 +52,7 @@ test("the statistics count people and say nothing about their cars", async () =>
   assert.equal(r.json.scheduler, null);
   assert.equal(r.json.canTransfer, true);
   const p = r.json.people.find((x) => x.email === RUI);
-  assert.deepEqual(Object.keys(p).sort(), ["analyticsCode", "bytes", "cars", "createdAt", "email", "failing", "id", "lastPoll", "me", "pollMinutes", "role", "status"]);
+  assert.deepEqual(Object.keys(p).sort(), ["bytes", "cars", "createdAt", "email", "failing", "id", "lastPoll", "me", "pollMinutes", "role", "status"]);
   assert.equal(p.cars, 1);
   assert.equal(p.status, "recording");
   assert.ok(p.bytes > 0);

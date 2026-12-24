@@ -5,10 +5,7 @@ import { clean, cleanPage, type EventName, type EventParams } from "./events";
 /** Without the four values there is no Analytics, no question about it and no request to Google. */
 export const ANALYTICS = missingFirebase().length === 0;
 
-/**
- * localStorage key with this browser's answer: "2" yes, "0" no, nothing while not answered. "1" was a yes given when no
- * code of the person was sent, so it does not count any more and the question is asked again.
- */
+/** localStorage key with this browser's answer: "1" yes, "0" no, nothing while not answered. "2" is a yes from the short time the question had another text. */
 const CONSENT_KEY = "byd-analytics";
 const CHANGED = "byd-analytics-changed";
 /** sessionStorage: set by the login page, counted by the page that opens next. */
@@ -19,7 +16,7 @@ export type Consent = "granted" | "denied" | "unknown";
 export function consent(): Consent {
   try {
     const v = localStorage.getItem(CONSENT_KEY);
-    return v === "2" ? "granted" : v === "0" ? "denied" : "unknown";
+    return v === "1" || v === "2" ? "granted" : v === "0" ? "denied" : "unknown";
   } catch {
     return "denied"; // the answer could not be kept, so there is no point in asking
   }
@@ -37,25 +34,10 @@ export function onConsentChange(cb: () => void): () => void {
 type Sdk = typeof import("firebase/analytics");
 let started: Promise<{ sdk: Sdk; analytics: Analytics } | null> | null = null;
 
-/**
- * The person's code (see person.ts), or nothing on the login page and when it does not arrive in time. Kept only in
- * Google's script: signing in and out reloads the page, so it never passes to the next person.
- */
-async function personCode(): Promise<string | undefined> {
-  if (location.pathname === "/login") return undefined;
-  try {
-    const r = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5_000) });
-    const code = r.ok ? ((await r.json()) as { analyticsCode?: unknown }).analyticsCode : undefined;
-    return typeof code === "string" && /^[a-f0-9]{12}$/.test(code) ? code : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Downloads and starts Firebase the first time it is needed, always after consent. */
 function start() {
   started ??= (async () => {
-    const [{ initializeApp }, sdk, code] = await Promise.all([import("firebase/app"), import("firebase/analytics"), personCode()]);
+    const [{ initializeApp }, sdk] = await Promise.all([import("firebase/app"), import("firebase/analytics")]);
     if (!(await sdk.isSupported())) return null;
     sdk.setConsent({ analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
     sdk.setDefaultEventParameters(page());
@@ -64,7 +46,6 @@ function start() {
         send_page_view: false, // sent by trackPage(), with a clean address
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
-        ...(code ? { user_id: code } : {}),
         ...(process.env.NODE_ENV === "development" ? { debug_mode: true } : {}),
       },
     });
@@ -125,7 +106,7 @@ export function noteLogin(): void {
 /** Saves the answer and tells every open page (see applyConsent). */
 export function setConsent(yes: boolean): void {
   try {
-    localStorage.setItem(CONSENT_KEY, yes ? "2" : "0");
+    localStorage.setItem(CONSENT_KEY, yes ? "1" : "0");
   } catch {}
   if (!yes) forget();
   window.dispatchEvent(new Event(CHANGED));

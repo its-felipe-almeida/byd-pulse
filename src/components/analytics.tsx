@@ -32,7 +32,7 @@ export function AnalyticsRoot() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Podemos contar como usas o painel?</p>
           <p className="mt-1 text-xs leading-snug text-ink-2">
-            Com o Google Analytics, que usa cookies, para saber que páginas e botões são úteis. As visitas ficam ligadas a um código da tua conta, que só o administrador do painel sabe que é teu. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados. Podes
+            Com o Google Analytics, que usa cookies, para saber que páginas e botões são úteis. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados. Podes
             mudar de ideias em Definições.
           </p>
         </div>

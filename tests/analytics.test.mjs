@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { EVENTS, clean, cleanPage, settingName } from "../src/lib/analytics/events.ts";
-import { analyticsCode } from "../src/lib/analytics/person.ts";
 import { SETTINGS } from "../src/lib/settings/schema.ts";
 
 const SECRETS = { vin: "LGXAAAAAAAAAAAAA1", plate: "AA-00-AA", lat: "38.71234", email: "ana@exemplo.pt", message: "Erro no carro LGXAAAAAAAAAAAAA1" };
@@ -43,12 +42,4 @@ test("every setting of Definições has a name, and the account ones have none",
 test("no link carries a position, because Google Analytics can record the links that leave the site", () => {
   const dir = new URL("../src/components/", import.meta.url);
   for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), "utf8"), /href=\{[^}]*(google\.com\/maps|directions\()/, f);
-});
-
-test("the code of a person is fixed, differs between people and does not show the account's id", () => {
-  const [a, b] = ["0123456789abcdef", "0123456789abcdee"];
-  assert.match(analyticsCode(a), /^[a-f0-9]{12}$/);
-  assert.equal(analyticsCode(a), analyticsCode(a));
-  assert.notEqual(analyticsCode(a), analyticsCode(b));
-  assert.ok(!a.includes(analyticsCode(a)));
 });
