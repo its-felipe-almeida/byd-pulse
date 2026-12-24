@@ -25,6 +25,7 @@ Rotas usadas pelas páginas do painel e pelo cron-job.org. Não são uma API pú
 | `GET /api/history/[vin]/readings` | Leituras de um intervalo | Não |
 | `PUT /api/history/[vin]/trip-price` | Preço do kWh de uma viagem | Não |
 | `PUT /api/history/[vin]/charge-price` | Preço do kWh de uma carga | Não |
+| `GET /api/integrations` | Estado do Firebase, só para o administrador. Pergunta à Google | Não |
 | `GET`, `POST /api/people` | Pessoas com acesso e estado do painel, só para o administrador | Não |
 | `GET`, `PUT`, `POST /api/settings` | Definições e ações | Depende |
 | `GET /api/cron` | Consulta dos carros, só na Vercel. Pede `Authorization: Bearer <CRON_SECRET>` em vez de sessão | Só se for a altura |

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { track } from "@/lib/analytics/track";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import {
   CHARGE_LABEL,
@@ -48,6 +49,7 @@ import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
 import { AppHeader, Footer, VehicleSelect, appOpenInfo, useAdminHint } from "./nav";
 import { LiveEvents, LiveToast, announceRead, applyPatch, useLive } from "./live";
+import { MapsButton } from "./maps-button";
 import { PrivacyToggle } from "./privacy";
 import { TripMap } from "./trip-map";
 import { Hero, type NextChip, type Summary } from "./hero";
@@ -115,7 +117,10 @@ export function Dashboard() {
         const preferred = res.vehicles.find((v) => v.defaultCar) ?? res.vehicles[0];
         setVin(preferred ? String(preferred.vin) : null);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        track("load_error", { page: "home" });
+        setError(e.message);
+      });
   }, []);
 
   useEffect(() => {
@@ -138,12 +143,16 @@ export function Dashboard() {
       reading.current = true;
       setLoading(true);
       setError(null);
+      const trigger = manual ? "manual" : "auto";
       try {
         const res = (await (await fetch(`/api/vehicles/${encodeURIComponent(vin)}${force ? `?refresh=1${manual ? "&manual=1" : ""}` : ""}`, { signal: AbortSignal.timeout(READ_MS) })).json()) as OverviewResponse;
         if (res.error) throw new Error(res.error);
         setData(res);
+        track("car_refresh", { trigger, result: "success" });
       } catch (e) {
-        setError((e as Error).name === "TimeoutError" ? "O carro não respondeu a tempo." : (e as Error).message);
+        const timeout = (e as Error).name === "TimeoutError";
+        track("car_refresh", { trigger, result: timeout ? "timeout" : "error" });
+        setError(timeout ? "O carro não respondeu a tempo." : (e as Error).message);
       } finally {
         setLoading(false);
         reading.current = false;
@@ -292,7 +301,10 @@ export function Dashboard() {
   const allData = data ? !!data.allData : adminHint;
   // The search tool opens the raw data list at the bottom with its search field focused.
   const [searches, setSearches] = useState(0);
-  const search = () => setSearches((n) => n + 1);
+  const search = () => {
+    track("raw_data_open", { from: "search" });
+    setSearches((n) => n + 1);
+  };
   useEffect(() => {
     if (!searches) return;
     const box = document.getElementById("all-data");
@@ -513,14 +525,13 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
       error={error}
       action={
         valid ? (
-          <a
+          <MapsButton
+            from="location"
+            url={`https://www.google.com/maps?q=${lat},${lon}`}
             className="private-hide inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-line transition hover:bg-surface-2"
-            href={`https://www.google.com/maps?q=${lat},${lon}`}
-            target="_blank"
-            rel="noreferrer"
           >
             Google Maps <IconExternal size={12} />
-          </a>
+          </MapsButton>
         ) : null
       }
     >

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
 import { breakdownLabel, monthLabel, periodLabel, weekLabel, type BreakdownKind } from "@/lib/history/period";
@@ -8,6 +9,7 @@ import { fmt, fmtDate } from "@/lib/format";
 import { cleanNumber } from "./number-input";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconBolt, IconChart, IconEuro, IconExternal, IconChevron, IconLeaf, IconPin, IconPlug, IconRoute } from "./icons";
+import { MapsButton } from "./maps-button";
 import { TripMap } from "./trip-map";
 import { Card, EmptyState, Notice, Pill, Segmented, Skeleton, SkeletonCard, useTick } from "./ui";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
@@ -36,15 +38,14 @@ function day(t: number): string {
 function mapLink(p: { lat: number; lon: number } | null, label: string) {
   if (!p) return <span className="text-ink-3">—</span>;
   return (
-    <a
+    <MapsButton
+      from="charge"
+      url={`https://www.google.com/maps?q=${p.lat},${p.lon}`}
       className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2"
-      href={`https://www.google.com/maps?q=${p.lat},${p.lon}`}
-      target="_blank"
-      rel="noreferrer"
     >
       {label}
       <IconExternal size={11} />
-    </a>
+    </MapsButton>
   );
 }
 
@@ -67,7 +68,10 @@ export function History() {
         const preferred = list.find((v) => v.defaultCar) ?? list[0];
         setVin(preferred ? String(preferred.vin) : null);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        track("load_error", { page: "history" });
+        setError(e.message);
+      });
   }, []);
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -88,7 +92,10 @@ export function History() {
           setReport(res);
           setError(null);
         })
-        .catch((e: Error) => setError(e.message))
+        .catch((e: Error) => {
+          track("load_error", { page: "history" });
+          setError(e.message);
+        })
         .finally(() => setLoading(false));
     void load();
   }, [vin, reloadKey, period]);
@@ -206,6 +213,7 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
   const [metric, setMetric] = useState<DailyMetric>("km");
   const [mapTrip, setMapTrip] = useState<number | null>(null);
   const showOnMap = (start: number) => {
+    track("trip_map_open");
     setMapTrip(start);
     document.getElementById("trip-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -257,7 +265,10 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
             <Segmented
               label="Métrica"
               value={metric}
-              onChange={setMetric}
+              onChange={(m) => {
+                track("chart_metric", { metric: m });
+                setMetric(m);
+              }}
               options={[
                 { value: "km", label: "km" },
                 { value: "kwhUsed", label: "kWh" },
@@ -338,6 +349,7 @@ function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: 
   const older = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
   const newer = at > 0 ? list[at - 1] : null;
   const pick = (k: "all" | "month" | "week") => {
+    track("history_period", { period: k });
     if (k === "all") return onChange("all");
     const first = k === "month" ? r.periods.months[0] : r.periods.weeks[0];
     if (first) onChange(`${k === "month" ? "m" : "w"}:${first}`);
@@ -614,9 +626,9 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
                 {fmt(trip.km, "km")} · {trip.path.length} {trip.path.length === 1 ? "ponto GPS" : "pontos GPS"}
               </span>
               {trip.path.length > 1 ? (
-                <a className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2" href={directions(trip)} target="_blank" rel="noreferrer">
+                <MapsButton from="trip" url={directions(trip)} className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2">
                   Abrir no Google Maps <IconExternal size={11} />
-                </a>
+                </MapsButton>
               ) : null}
             </div>
           </>
@@ -657,13 +669,15 @@ function TripTable({
   const pages = Math.max(1, Math.ceil(filtered.length / TRIP_PAGE));
   const current = Math.min(page, pages - 1);
   const trips = filtered.slice(current * TRIP_PAGE, (current + 1) * TRIP_PAGE);
-  const toggle = (start: number) =>
+  const toggle = (start: number) => {
+    if (!open.has(start)) track("trip_data_open");
     setOpen((o) => {
       const n = new Set(o);
       if (n.has(start)) n.delete(start);
       else n.add(start);
       return n;
     });
+  };
   const approxTitle = "Viagem curta: a bateria é medida em passos de 1 %, por isso o valor é aproximado";
   const km = filtered.reduce((sum, t) => sum + t.km, 0);
   const expand = (t: Trip) => (
@@ -805,7 +819,10 @@ function TripTable({
               Página {current + 1} de {pages}
             </span>
             <button
-              onClick={() => setPage(current + 1)}
+              onClick={() => {
+                track("list_more", { list: "trips" });
+                setPage(current + 1);
+              }}
               disabled={current >= pages - 1}
               className="h-9 rounded-lg px-3 font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
             >
@@ -874,10 +891,20 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
           {data.readings.length} {data.readings.length === 1 ? "leitura" : "leituras"} desta viagem
         </span>
         <div className="flex items-center gap-3 text-xs">
-          <button onClick={() => setAllJson((v) => !v)} className="font-semibold text-accent hover:underline pointer-coarse:py-2">
+          <button
+            onClick={() => {
+              if (!allJson) track("trip_json_open");
+              setAllJson(!allJson);
+            }}
+            className="font-semibold text-accent hover:underline pointer-coarse:py-2">
             {allJson ? "Ver como tabela" : "Ver tudo em JSON"}
           </button>
-          <button onClick={() => void navigator.clipboard?.writeText(json)} className="font-semibold text-accent hover:underline pointer-coarse:py-2">
+          <button
+            onClick={() => {
+              track("trip_json_copy");
+              void navigator.clipboard?.writeText(json);
+            }}
+            className="font-semibold text-accent hover:underline pointer-coarse:py-2">
             Copiar JSON
           </button>
         </div>
@@ -972,6 +999,7 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
   if (!item.key) return <span>{money(item.cost, currency)}</span>;
 
   const save = (price: string | null) => {
+    const action = price === null || price.trim() === "" ? "default" : "set";
     setBusy(true);
     setError(null);
     fetch(`/api/history/${encodeURIComponent(vin)}/${kind}-price`, {
@@ -982,10 +1010,14 @@ function PriceCost({ kind, item, currency, vin, onSaved }: { kind: "trip" | "cha
       .then((r) => r.json())
       .then((j: { error?: string }) => {
         if (j.error) throw new Error(j.error);
+        track("price_save", { item: kind, action, result: "success" });
         setEditing(false);
         onSaved();
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => {
+        track("price_save", { item: kind, action, result: "error" });
+        setError(e.message);
+      })
       .finally(() => setBusy(false));
   };
 

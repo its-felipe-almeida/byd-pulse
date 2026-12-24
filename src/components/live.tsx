@@ -4,6 +4,7 @@ import { isSensitive, maskJson, usePrivate } from "./sensitive";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { changeRows } from "@/lib/live/pairs";
 import type { FieldChange, LiveEvent } from "@/lib/live/types";
@@ -273,7 +274,10 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          track("live_events_open");
+          setOpen(true);
+        }}
         className="tool"
         aria-label={`Eventos ao vivo (${liveLabel(status)})${unseen ? `, ${unseen} novos` : ""}`}
         title="Eventos ao vivo"
@@ -335,7 +339,10 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
             <Segmented
               label="Filtro"
               value={filter}
-              onChange={setFilter}
+              onChange={(v) => {
+                track("live_events_filter", { filter: v });
+                setFilter(v);
+              }}
               options={[
                 { value: "all", label: "Todos" },
                 { value: "changes", label: "Com alterações" },

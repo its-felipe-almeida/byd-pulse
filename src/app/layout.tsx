@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
+import { AnalyticsRoot } from "@/components/analytics";
 import { Scene } from "@/components/scene";
 import { PRIVATE_BOOT } from "@/components/privacy-boot";
 import "./globals.css";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Scene />
         {children}
+        <AnalyticsRoot />
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { track } from "@/lib/analytics/track";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import { IconChevron, IconData, IconSearch } from "./icons";
 import { isSensitive } from "./sensitive";
@@ -50,7 +51,10 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
     <section className="glass relative rounded-3xl">
       <button
         className="flex w-full items-center justify-between gap-3 rounded-3xl p-5 text-left transition hover:bg-surface-2/50"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) track("raw_data_open", { from: "list" });
+          setOpen(!open);
+        }}
         aria-expanded={open}
       >
         <div className="flex items-start gap-3">

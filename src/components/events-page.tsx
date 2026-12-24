@@ -2,6 +2,7 @@
 
 import { maskJson, usePrivate } from "./sensitive";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { LiveEvent } from "@/lib/live/types";
 import { fmt } from "@/lib/format";
@@ -42,7 +43,10 @@ export function EventsPage() {
         const preferred = list.find((v) => v.defaultCar) ?? list[0];
         setVin(preferred ? String(preferred.vin) : null);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        track("load_error", { page: "events" });
+        setError(e.message);
+      });
   }, []);
 
   const load = useCallback(() => {
@@ -55,7 +59,10 @@ export function EventsPage() {
         setStored(res.events);
         setTruncated(res.truncated);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        track("load_error", { page: "events" });
+        setError(e.message);
+      });
   }, [vin, period]);
 
   useEffect(() => {
@@ -109,6 +116,7 @@ export function EventsPage() {
 
   const hide = usePrivate();
   const exportJson = () => {
+    track("events_export");
     const blob = new Blob([JSON.stringify(hide ? maskJson(filtered) : filtered, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -163,10 +171,10 @@ export function EventsPage() {
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             { label: "Eventos", v: counts.total, on: () => reset() },
-            { label: "Pedidos ao carro", v: counts.requests, on: () => (reset(), setSource("request")) },
-            { label: "Da BYD", v: counts.byd, on: () => (reset(), setSource("byd")) },
-            { label: "Com alterações", v: counts.changes, on: () => (reset(), setOnlyChanges(true)) },
-            { label: "Erros e alertas", v: counts.errors, on: () => (reset(), setOnlyErrors(true)) },
+            { label: "Pedidos ao carro", v: counts.requests, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("request")) },
+            { label: "Da BYD", v: counts.byd, on: () => (track("events_filter", { filter: "source" }), reset(), setSource("byd")) },
+            { label: "Com alterações", v: counts.changes, on: () => (track("events_filter", { filter: "changes" }), reset(), setOnlyChanges(true)) },
+            { label: "Erros e alertas", v: counts.errors, on: () => (track("events_filter", { filter: "errors" }), reset(), setOnlyErrors(true)) },
           ].map((k) => (
             <button key={k.label} onClick={k.on} className="glass relative rounded-2xl p-4 text-left transition hover:bg-surface-3">
               <div className="text-xs font-medium text-ink-2">{k.label}</div>
@@ -183,6 +191,7 @@ export function EventsPage() {
               <input
                 value={query}
                 onChange={(e) => {
+                  if (!query && e.target.value) track("events_filter", { filter: "search" }); // once per search, never the text
                   setQuery(e.target.value);
                   setShown(PAGE);
                 }}
@@ -194,6 +203,7 @@ export function EventsPage() {
               label="Período"
               value={period}
               onChange={(v) => {
+                track("events_filter", { filter: "period" });
                 setPeriod(v);
                 setShown(PAGE);
               }}
@@ -206,7 +216,7 @@ export function EventsPage() {
             />
           </div>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <select aria-label="Origem" value={source} onChange={(e) => (setSource(e.target.value), setShown(PAGE))} className={SELECT}>
+            <select aria-label="Origem" value={source} onChange={(e) => (track("events_filter", { filter: "source" }), setSource(e.target.value), setShown(PAGE))} className={SELECT}>
               <option value="all">Todas as origens</option>
               {(["request", "byd", "panel"] as Origin[]).map((k) => (
                 <option key={k} value={k}>
@@ -214,7 +224,7 @@ export function EventsPage() {
                 </option>
               ))}
             </select>
-            <select aria-label="Tipo de evento" value={type} onChange={(e) => (setType(e.target.value), setShown(PAGE))} className={SELECT}>
+            <select aria-label="Tipo de evento" value={type} onChange={(e) => (track("events_filter", { filter: "type" }), setType(e.target.value), setShown(PAGE))} className={SELECT}>
               <option value="all">Todos os tipos</option>
               {types.map((t) => (
                 <option key={t} value={t}>
@@ -223,10 +233,10 @@ export function EventsPage() {
               ))}
             </select>
             <div className="flex flex-wrap gap-2">
-              <Toggle on={onlyChanges} onClick={() => (setOnlyChanges((v) => !v), setShown(PAGE))}>
+              <Toggle on={onlyChanges} onClick={() => (track("events_filter", { filter: "changes" }), setOnlyChanges((v) => !v), setShown(PAGE))}>
                 Só com alterações
               </Toggle>
-              <Toggle on={onlyErrors} onClick={() => (setOnlyErrors((v) => !v), setShown(PAGE))}>
+              <Toggle on={onlyErrors} onClick={() => (track("events_filter", { filter: "errors" }), setOnlyErrors((v) => !v), setShown(PAGE))}>
                 Só erros e alertas
               </Toggle>
             </div>

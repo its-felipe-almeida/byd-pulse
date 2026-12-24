@@ -97,6 +97,7 @@ As tabelas, colunas e funções estão explicadas em [Supabase: tabelas e dados]
 | [`src/lib/history/trip-prices.ts`](../src/lib/history/trip-prices.ts) | Preço do kWh de cada viagem e de cada carga |
 | [`src/lib/history/report.ts`](../src/lib/history/report.ts) | Junta tudo no relatório que a página usa |
 | [`src/lib/charging/estimate.ts`](../src/lib/charging/estimate.ts) | Estima a hora dos 80% e dos 100% durante a carga |
+| [`src/lib/integrations/firebase.ts`](../src/lib/integrations/firebase.ts) | Pergunta à Google se aceita a configuração do Firebase |
 | [`src/lib/live/bus.ts`](../src/lib/live/bus.ts) | Regista eventos, calcula alterações e avisa as páginas abertas |
 
 ### Interface
@@ -111,16 +112,20 @@ Cada `page.tsx` em `src/app` limita-se a mostrar um componente de `src/component
 | [`history.tsx`](../src/components/history.tsx) | Página Histórico |
 | [`events-page.tsx`](../src/components/events-page.tsx) | Página Eventos |
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Página Definições, gerada a partir do `schema.ts` |
-| [`admin-page.tsx`](../src/components/admin-page.tsx) | Página Administração: resumo, pessoas e sistema |
+| [`admin-page.tsx`](../src/components/admin-page.tsx) | Página Administração: resumo, pessoas, sistema e integrações |
 | [`people-card.tsx`](../src/components/people-card.tsx) | Cartão Pessoas, em Administração |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Formulário de login |
 | [`live.tsx`](../src/components/live.tsx) | Ligação em tempo real, painel de eventos e nomes legíveis dos campos |
 | [`nav.tsx`](../src/components/nav.tsx) | Barra lateral, cabeçalho, rodapé e redirecionamento quando a sessão termina |
+| [`analytics.tsx`](../src/components/analytics.tsx) | Pergunta do consentimento e contagem das páginas |
+| [`maps-button.tsx`](../src/components/maps-button.tsx) | Botão que abre o Google Maps |
 | [`trip-map.tsx`](../src/components/trip-map.tsx) | Mapa sem biblioteca externa |
 | [`charts.tsx`](../src/components/charts.tsx) | Gráficos em SVG |
 | [`raw-data.tsx`](../src/components/raw-data.tsx) | Tabela com todos os campos, só para o administrador |
 | [`scene.tsx`](../src/components/scene.tsx) | Fotografia de fundo |
 | [`ui.tsx`](../src/components/ui.tsx), [`icons.tsx`](../src/components/icons.tsx) | Peças reutilizáveis e ícones |
+
+[`src/lib/analytics/`](../src/lib/analytics) corre só no browser: `events.ts` tem a lista do que pode ser enviado ao [Firebase Analytics](analytics.md) e `track.ts` envia.
 
 [`src/lib/format.ts`](../src/lib/format.ts) é usado dos dois lados. Converte os valores da BYD em números, datas e textos, e concentra o significado dos códigos, por exemplo porta aberta ou trancada.
 
@@ -175,6 +180,7 @@ Foram tomadas por razões concretas. Convém não as desfazer sem querer.
 | O texto da interface é português de Portugal e os endereços são em inglês | Os endereços antigos em português são redirecionados em `next.config.ts` |
 | Só entra quem o dono autoriza | Uma conta BYD válida não chega: qualquer pessoa na rede poderia ter uma |
 | Um `users.json` danificado fecha o painel | Lido como vazio, deixaria o próximo a entrar ficar dono |
+| O Analytics só envia valores de uma lista fixa, e só depois do consentimento | O painel tem posições, matrículas e e-mails, que não podem ir para a Google |
 | O símbolo da aplicação é original | O logótipo da BYD não pode ser usado |
 
 ## Aspeto visual

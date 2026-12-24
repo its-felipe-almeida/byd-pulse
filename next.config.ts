@@ -3,17 +3,30 @@ import type { NextConfig } from "next";
 const dev = process.env.NODE_ENV === "development";
 
 /**
+ * Firebase Analytics, only when it is configured: Google's script, the Firebase set-up calls and the addresses that
+ * receive the events. The list is Google's own, without the advertising ones. No event is sent before consent.
+ */
+const analytics = !!process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID;
+const GOOGLE = {
+  script: analytics ? " https://*.googletagmanager.com" : "",
+  img: analytics ? " https://*.google-analytics.com https://*.googletagmanager.com" : "",
+  connect: analytics
+    ? " https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
+    : "",
+};
+
+/**
  * What a page may load and where it may send data: this server, the map tiles
- * and the car's photo from BYD. Inline scripts stay allowed because the pages
+ * and the car's photo from BYD, and Google Analytics when it is on. Inline scripts stay allowed because the pages
  * are prerendered and cannot carry a nonce per request; React escapes the data.
  */
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${GOOGLE.script}${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.byd.auto",
+  `img-src 'self' data: blob: https://tile.openstreetmap.org https://*.byd.auto${GOOGLE.img}`,
   "font-src 'self'",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${GOOGLE.connect}${dev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",

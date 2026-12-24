@@ -38,7 +38,7 @@ O detalhe de cada ligação está em [Como tudo comunica](docs/comunicacoes.md),
 | **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
 | **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
 | **Definições** | `/settings` | Conta, Modo Viagem, atualizações, bateria e custos |
-| **Administração** | `/admin` | Pessoas com acesso, estado geral do painel e espaço usado na Supabase. Só para o administrador |
+| **Administração** | `/admin` | Pessoas com acesso, estado geral do painel, integrações e espaço usado na Supabase. Só para o administrador |
 | **Entrar** | `/login` | Login com a conta da app BYD |
 
 O painel só lê dados. Não tranca, não climatiza nem envia qualquer outro comando ao carro.
@@ -78,6 +78,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 | [Supabase: tabelas e dados](docs/supabase.md) | As tabelas, o que é gravado, o que não é e durante quanto tempo |
 | [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
 | [Configuração](docs/configuracao.md) | Todas as definições e variáveis de ambiente |
+| [Estatísticas de utilização](docs/analytics.md) | Firebase Analytics: como ligar, consentimento, eventos e o que nunca é enviado |
 | [Operação](docs/operacao.md) | Manter o painel a funcionar, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
 | [Publicar na Vercel](docs/vercel.md) | Passo a passo para publicar, limites dos planos grátis, cópias de segurança e voltar ao Mac |
 | [HTTPS e telemóvel](docs/https.md) | Ligação cifrada na rede local e certificado do telemóvel |
@@ -94,7 +95,7 @@ A página de login está fixa para contas de Portugal (servidor da Europa, login
 
 ## Tecnologia
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. Publicado, usa Vercel, Supabase (PostgreSQL) e cron-job.org, nos planos grátis. No computador não há base de dados: tudo fica em ficheiros na pasta `data/`.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. Publicado, usa Vercel, Supabase (PostgreSQL) e cron-job.org, nos planos grátis, e opcionalmente o Firebase Analytics. No computador não há base de dados: tudo fica em ficheiros na pasta `data/`.
 
 ## Créditos e licenças
 

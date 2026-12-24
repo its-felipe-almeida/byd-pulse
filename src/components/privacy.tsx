@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics/track";
 import { IconEye, IconEyeOff } from "./icons";
 import { PRIVATE_KEY } from "./privacy-boot";
 
@@ -18,6 +19,7 @@ export function PrivacyToggle() {
   const toggle = () => {
     const next = !hidden;
     setHidden(next);
+    track("privacy_toggle", { state: next ? "on" : "off" });
     if (next) document.documentElement.dataset.private = "1";
     else delete document.documentElement.dataset.private;
     try {

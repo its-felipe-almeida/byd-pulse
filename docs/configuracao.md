@@ -78,8 +78,9 @@ Só no ambiente ou no `.env.local`, sem campo na página.
 | `BYD_SEND_APP_NAME` | `1` volta a enviar o nome da app no login. Só para diagnóstico: vê [erro 1033](nuvem-byd.md#limite-de-logins-e-erro-1033) |
 | `BYD_TBOX_VERSION` | Versão do módulo telemático indicada nas leituras |
 | `BYD_IMEI`, `BYD_IMEI_MD5`, `BYD_MOBILE_MODEL` | Identificação do dispositivo que o painel declara à BYD. As duas primeiras só valem para o dono |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | Ligam as [estatísticas de utilização](analytics.md#ligar). São precisas as quatro. Contam na compilação, por isso publica de novo depois de as mudar |
 
-As variáveis a partir de `BYD_APP_VERSION` são para diagnóstico. Os valores de origem estão em [`config.ts`](../src/lib/byd/config.ts).
+As quatro variáveis do Firebase são públicas e vão para o browser. As variáveis de `BYD_APP_VERSION` a `BYD_MOBILE_MODEL` são para diagnóstico. Os valores de origem estão em [`config.ts`](../src/lib/byd/config.ts).
 
 ## Usar uma conta de outro país
 

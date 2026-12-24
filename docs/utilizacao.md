@@ -139,6 +139,10 @@ Serve para poupar a bateria de 12 V quando o carro vai ficar parado muito tempo.
 
 As regras do Histórico para este intervalo estão em [Histórico](historico.md#modo-viagem).
 
+### Privacidade
+
+Aparece só se o painel tiver o [Firebase Analytics](analytics.md) configurado. **Estatísticas de utilização** liga ou desliga, neste browser, a contagem das páginas e dos botões usados. É a mesma escolha que o painel pede depois do login, e aplica-se logo.
+
 ## Administração (`/admin`)
 
 Só para o administrador, que tem um ícone próprio no menu, a seguir a Definições. As outras pessoas não veem o ícone e, se abrirem o endereço, vão para Agora.
@@ -146,6 +150,7 @@ Só para o administrador, que tem um ícone próprio no menu, a seguir a Defini�
 - **Resumo**: pessoas registadas, e-mails autorizados que ainda não entraram, pessoas com a recolha a gravar e lugares livres.
 - **Pessoas**: quem tem acesso, desde quando, quantos carros tem, a última consulta e o espaço que o histórico ocupa. **Modo Viagem** quer dizer que a pessoa desligou as leituras automáticas, não que haja um problema. É aqui que [autorizas ou removes alguém](#várias-pessoas) e que apagas os ficheiros da versão anterior.
 - **Sistema**: onde corre o painel, recolhas com problemas e tamanho total das leituras e eventos. Na Vercel mostra também se o cron está a chamar, a hora da última chamada e o [espaço usado na Supabase](supabase.md#espaço-usado). Se a recolha do teu carro falhar, aparece aqui o último erro.
+- **Integrações**: os serviços externos ligados ao painel. Por agora, só o [Firebase Analytics](analytics.md#estado-em-administração). A verificação é feita ao abrir a página e em **Verificar de novo**.
 
 O cartão **Sistema** tem ainda duas ações, só sobre a conta do administrador:
 

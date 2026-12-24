@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
+import { settingName } from "@/lib/analytics/events";
+import { ANALYTICS, setConsent, track } from "@/lib/analytics/track";
+import { useConsent } from "./analytics";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
-import { IconBattery, IconCar, IconLock, IconRefresh } from "./icons";
+import { IconBattery, IconCar, IconChart, IconLock, IconRefresh } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { Card, Notice, Row, SkeletonCard } from "./ui";
 
@@ -48,7 +51,10 @@ export function SettingsPage() {
         if (j.error) throw new Error(j.error);
         setState(j);
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => {
+        track("load_error", { page: "settings" });
+        setError(e.message);
+      });
   }, []);
   useEffect(load, [load]);
 
@@ -72,7 +78,17 @@ export function SettingsPage() {
 
   const save = (changes: Record<string, string | null>, done: string) =>
     run("save", async () => {
-      const j = await saveSettings({ changes });
+      const count = (result: "success" | "error") => {
+        for (const [key, value] of Object.entries(changes)) {
+          const setting = settingName(key);
+          if (setting) track("settings_save", { setting, action: value === null ? "default" : "set", result });
+        }
+      };
+      const j = await saveSettings({ changes }).catch((e: Error) => {
+        count("error");
+        throw e;
+      });
+      count("success");
       setState(j);
       setDraft({});
       setNotice({ tone: "good", text: j.changed?.length ? done : "Nada mudou." });
@@ -130,6 +146,7 @@ export function SettingsPage() {
                 </div>
               </Card>
             ))}
+            <AnalyticsCard />
           </div>
         )}
       </main>
@@ -187,19 +204,7 @@ function Field({
   const source = view?.source ?? "default";
   let control: ReactNode;
   if (def.kind === "toggle") {
-    const on = value === "1";
-    control = (
-      <button
-        id={id}
-        role="switch"
-        aria-checked={on}
-        disabled={disabled}
-        onClick={() => onChange(on ? "0" : "1")}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition before:absolute before:-inset-2.5 before:content-[""] ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
-      >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white"}`} />
-      </button>
-    );
+    control = <Switch id={id} on={value === "1"} disabled={disabled} onChange={(on) => onChange(on ? "1" : "0")} />;
   } else if (def.kind === "select") {
     control = (
       <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`${INPUT} sm:w-64`}>
@@ -274,6 +279,46 @@ function Field({
       </div>
       <div className={def.kind === "toggle" ? "self-start sm:pt-0.5" : "w-full sm:w-auto"}>{control}</div>
     </div>
+  );
+}
+
+/** This browser's choice about Google Analytics. Applies at once, outside "Guardar alterações". */
+function AnalyticsCard() {
+  const on = useConsent() === "granted";
+  if (!ANALYTICS) return null;
+  return (
+    <Card title="Privacidade" subtitle="Vale só para este browser e aplica-se logo." icon={<IconChart size={16} />}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="s-analytics" className="text-sm font-medium text-ink">
+            Estatísticas de utilização
+          </label>
+          <p className="mt-0.5 text-xs leading-snug text-ink-2">
+            {on
+              ? "Ligado: o Google Analytics, que usa cookies, conta as páginas e os botões que usas. O teu e-mail e os dados do carro, como a matrícula, o VIN e a localização, nunca são enviados."
+              : "Desligado: nada é enviado ao Google. Ligado, o Google Analytics, que usa cookies, conta as páginas e os botões que usas, nunca os dados do carro."}
+          </p>
+        </div>
+        <div className="self-start sm:pt-0.5">
+          <Switch id="s-analytics" on={on} onChange={setConsent} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Switch({ id, on, disabled, onChange }: { id: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      id={id}
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition before:absolute before:-inset-2.5 before:content-[""] ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white"}`} />
+    </button>
   );
 }
 

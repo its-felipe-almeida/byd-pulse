@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { noteLogin, track } from "@/lib/analytics/track";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
 import { IconLock } from "./icons";
 import { AppMark } from "./nav";
@@ -72,12 +73,14 @@ export function LoginForm() {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    let status = 0; // 0: no answer
     try {
       const r = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password, region, country, language, timeZone, identifierType }),
       });
+      status = r.status;
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!r.ok || !j.ok) throw new Error(j.error ?? `Erro ${r.status}`);
       const next = safeNext(params.get("next"));
@@ -85,8 +88,10 @@ export function LoginForm() {
       try {
         sessionStorage.setItem("byd-read-on-open", "1");
       } catch {}
+      noteLogin();
       window.location.href = next;
     } catch (err) {
+      track("login_failed", { reason: status === 0 ? "network" : status === 429 ? "rate_limited" : status >= 500 ? "unavailable" : "refused" });
       setError((err as Error).message);
       setBusy(false);
     }

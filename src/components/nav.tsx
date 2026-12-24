@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ADMIN_HINT } from "@/lib/auth/admin-hint";
+import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
@@ -52,7 +53,10 @@ export function VehicleSelect({ vehicles, vin, onChange }: { vehicles: Json[] | 
       <select
         className="h-10 max-w-32 appearance-none truncate rounded-full bg-white/15 pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
         value={vin ?? ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          track("vehicle_switch");
+          onChange(e.target.value);
+        }}
       >
         {vehicles.map((v) => (
           <option key={String(v.vin)} value={String(v.vin)}>
@@ -84,6 +88,7 @@ function LogoutButton() {
   const [busy, setBusy] = useState(false);
   const logout = async () => {
     setBusy(true);
+    track("logout");
     await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
     // Full reload: drop the live stream and every cached state.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

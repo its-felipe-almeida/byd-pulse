@@ -21,7 +21,7 @@ flowchart LR
   byd <-->|"rede móvel"| carro
 ```
 
-Tudo passa pela Vercel. O browser nunca fala com a Supabase nem com a API da BYD, e o cron-job.org só dá o sinal: não recebe nenhum dado do carro.
+Tudo o que diz respeito ao carro passa pela Vercel. O browser nunca fala com a Supabase nem com a API da BYD, e o cron-job.org só dá o sinal: não recebe nenhum dado do carro.
 
 ## Resumo
 
@@ -33,6 +33,8 @@ Tudo passa pela Vercel. O browser nunca fala com a Supabase nem com a API da BYD
 | Vercel → BYD | Só ao ler o carro ou confirmar uma conta | HTTPS, `POST` cifrado | Sessão da BYD, obtida com a conta de cada pessoa |
 | BYD → Vercel | Só durante uma leitura do carro | MQTT sobre TLS, numa ligação aberta pela Vercel | Credenciais tiradas da sessão da BYD |
 | Browser → OpenStreetMap e BYD | Ao mostrar um mapa ou a fotografia do carro | HTTPS, só imagens | Nenhuma |
+| Browser → Google (Firebase Analytics) | Só se estiver configurado e a pessoa tiver aceitado: ao abrir uma página ou usar um botão | HTTPS, eventos de utilização sem dados do carro | Valores públicos da app Web do Firebase |
+| Vercel → Google (Firebase) | Só com o Firebase configurado, quando o administrador abre a Administração | HTTPS, pergunta se a configuração é aceite | Chave pública da app Web |
 | Computador → Supabase | Só quando corres `npm run nuvem` | HTTPS, API REST da Supabase | A mesma chave secreta |
 | GitHub → Vercel | A cada push para a `main` | Integração da Vercel | Conta do GitHub ligada à Vercel |
 
@@ -53,6 +55,8 @@ As páginas pedem os dados às [rotas `/api`](api.md) do próprio painel.
 | Administração | Pessoas e estado da recolha | Só em **Testar o meu login na BYD**, que fala com a BYD mas não acorda o carro |
 
 **Eventos na página aberta.** `GET /api/live/[vin]` envia os eventos recentes uma vez e fecha. A página volta a pedi-los quando regressas ao separador e depois de uma leitura. Quando chega a hora de uma leitura automática com a página à vista, Agora vê até cinco vezes, em três minutos, se ela já acabou. Só lê a cópia guardada. Não há outros pedidos periódicos.
+
+**Estatísticas de utilização.** Se o [Firebase Analytics](analytics.md) estiver configurado, o browser de quem aceitou envia eventos diretamente à Google, sem passar pela Vercel. Antes de a pessoa aceitar, o browser não faz nenhum pedido à Google. A Administração verifica a configuração a partir da Vercel, sem dados de ninguém.
 
 ## cron-job.org e Vercel
 
@@ -121,6 +125,7 @@ Nenhum está no código nem no GitHub. Os valores nunca devem ser escritos neste
 | BYD (HTTPS) | As páginas abrem com os dados guardados. A falha fica nos Eventos e em Administração |
 | BYD (MQTT) | A leitura continua. Pode faltar a posição |
 | BYD recusa o login (1033) | A recolha para e não insiste. Vê [Limite de logins](nuvem-byd.md#limite-de-logins-e-erro-1033) |
+| Google (Analytics) | Nada muda no painel. Os eventos desse período perdem-se |
 | Vercel | Nada funciona e não há leituras desse período. Os dados continuam na Supabase |
 
 ## No computador

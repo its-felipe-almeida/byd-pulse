@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { EventParams } from "@/lib/analytics/events";
+import { track } from "@/lib/analytics/track";
 import { bytes, timeAgo } from "@/lib/format";
 import { IconPeople } from "./icons";
 import { Card, Notice, Pill, type Tone } from "./ui";
@@ -73,12 +75,13 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
 
-  const run = async (body: object, done: string, confirmText?: string) => {
+  const run = async (body: { action: EventParams<"admin_action">["action"]; id?: string; email?: string }, done: string, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return false;
     setBusy(true);
     setNotice(null);
     try {
       const j = await peopleCall(body);
+      track("admin_action", { action: body.action, result: "success" });
       if (j.transferred) {
         window.location.reload();
         return true;
@@ -87,6 +90,7 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
       setNotice({ tone: "good", text: done });
       return true;
     } catch (e) {
+      track("admin_action", { action: body.action, result: "error" });
       setNotice({ tone: "critical", text: (e as Error).message });
       return false;
     } finally {
