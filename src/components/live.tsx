@@ -15,6 +15,7 @@ import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconBell, IconChevron, IconX } from "./icons";
 import { AdminMark, Segmented } from "./ui";
 import { useI18n } from "./language";
+import { useAdminHint } from "./nav";
 
 export type LiveStatus = "connecting" | "open" | "snapshot" | "closed";
 
@@ -150,7 +151,7 @@ function describeChange(c: FieldChange, i: I18n): { label: string; from: string;
 
 /** The changes of an event as listed: hours and minutes of the same time in one row. */
 export function describeChanges(changes: FieldChange[], i: I18n) {
-  return changeRows(changes).map(({ change, text }) => ({ id: `${change.section}.${change.key}`, key: change.key, ...(text ? { ...text, label: i.t(text.label) } : describeChange(change, i)) }));
+  return changeRows(changes).map(({ change, text }) => ({ id: `${change.section}.${change.key}`, key: change.key, code: !text && !FIELDS[change.key], ...(text ? { ...text, label: i.t(text.label) } : describeChange(change, i)) }));
 }
 
 /** Shown wherever events are listed: BYD only reports state when asked. */
@@ -172,6 +173,9 @@ export const EVENT_TITLE: Record<string, Pair> = {
   encrypted: pair("Encrypted message", "Mensagem cifrada"),
   settings: pair("Settings", "Definições"),
 };
+
+/** Events only the administrator receives (byd/visible.ts), besides BYD pushes with an unknown name. */
+const DIAGNOSTIC = new Set(["mqtt-connected", "mqtt-error", "encrypted"]);
 
 /** Type label of an event, e.g. "Estado do veículo". */
 export function eventTitle(ev: LiveEvent, { t }: I18n): string {
@@ -400,6 +404,7 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
   const { say, seconds, t, timeAgo } = loc;
   const [raw, setRaw] = useState(false);
   const hide = usePrivate();
+  const admin = useAdminHint();
   const tone = ev.level === "error" ? "text-critical" : ev.level === "warning" ? "text-warning" : "text-ink";
   const dot = ev.level === "error" ? "bg-critical" : ev.level === "warning" ? "bg-warning" : ev.changes.length ? "bg-accent" : "bg-surface-3";
   return (
@@ -413,7 +418,13 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
             <span>·</span>
             <OriginTag ev={ev} />
             {ev.source === "poll" || ev.source === "refresh" ? <span>{t(SOURCE[ev.source])}</span> : null}
-            {EVENT_TITLE[ev.event] && ev.source === "mqtt" ? <span className="font-mono">{ev.event}</span> : null}
+            {admin && ev.source === "mqtt" ? (
+              <span className="inline-flex items-center gap-1 font-mono">
+                {ev.event} <AdminMark />
+              </span>
+            ) : admin && DIAGNOSTIC.has(ev.event) ? (
+              <AdminMark />
+            ) : null}
           </div>
         </div>
         <span className="tabular shrink-0 text-right text-xs text-ink-2" title={new Date(ev.at).toLocaleString(loc.locale)}>
@@ -427,7 +438,9 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
           {describeChanges(ev.changes, loc).map((d) => {
             return (
               <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="text-ink-2">{d.label}</span>
+                <span className="inline-flex items-center gap-1 text-ink-2">
+                  {d.label} {d.code ? <AdminMark /> : null}
+                </span>
                 <span className={`tabular ${isSensitive(d.key) ? "private-text" : ""}`}>
                   <span className="text-ink-3 line-through decoration-ink-3/50">{d.from}</span> <span className="text-ink-3">→</span>{" "}
                   <span className="font-medium">{d.to}</span>

@@ -126,7 +126,10 @@ export interface HistoryReport {
     charges: number;
     trips: number;
   };
-  collector: { running: boolean; mqtt: string; lastPoll: number | null; lastError: string | null; pollMinutes: number; next: NextReading };
+  /** `mqtt` and `lastError` only reach the administrator (byd/visible.ts). */
+  collector: { running: boolean; mqtt?: string; lastPoll: number | null; lastError?: string | null; pollMinutes: number; next: NextReading };
+  /** Sent to the administrator, whose pages also show the diagnostics. */
+  admin?: true;
   /** SoC readings for the chart: the chosen period, or the last 14 days for "all". */
   socSeries: { t: number; soc: number; charging: boolean | null; afterGap?: boolean }[];
   /** The slice shown: trips, charges, totals, days and socSeries are limited to it. */

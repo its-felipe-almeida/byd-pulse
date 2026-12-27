@@ -39,6 +39,7 @@ const TEXTS: Pair[] = [
 
   // People
   pair("Only the dashboard's administrator can open this page.", "Só o administrador do painel tem acesso a esta página."),
+  pair("Only the dashboard's administrator has access to this.", "Só o administrador do painel tem acesso a isto."),
   pair("Enter a valid e-mail.", "Escreve um e-mail válido."),
   pair("Person not found.", "Pessoa não encontrada."),
   pair("The dashboard is run by the account set in BYD_OWNER_EMAIL. Change it there.", "Quem administra o painel é a conta definida em BYD_OWNER_EMAIL. Muda-a lá."),
@@ -121,6 +122,19 @@ const TEXTS: Pair[] = [
   pair("Set the BYD account's e-mail and password in Settings", "Define o e-mail e a palavra-passe da conta BYD em Configurações"),
   pair("Unknown BYD region: {region}", "Região BYD desconhecida: {region}"),
   pair("BYD_BASE_URL must start with https://", "BYD_BASE_URL tem de começar por https://"),
+
+  // The same errors for people who don't run the dashboard (byd/plain-error.ts)
+  pair("BYD is limiting this account's logins. The dashboard tries again at {time}.", "A BYD está a limitar os logins desta conta. O painel volta a tentar às {time}."),
+  pair("BYD refused the e-mail or the password. Check them on the login page.", "A BYD recusou o e-mail ou a palavra-passe. Confirma-os na página de login."),
+  pair("BYD is limiting this account's logins. Wait a few minutes.", "A BYD está a limitar os logins desta conta. Espera alguns minutos."),
+  pair("The car didn't answer: it is asleep or without signal.", "O carro não respondeu: está em repouso ou sem sinal."),
+  pair("The car has no GPS signal.", "O carro está sem sinal de GPS."),
+  pair("This car doesn't give this information.", "Este carro não dá esta informação."),
+  pair("Your BYD account doesn't have access to this information.", "A tua conta BYD não tem acesso a esta informação."),
+  pair("BYD's server is busy. Try again in a moment.", "O servidor da BYD está ocupado. Tenta de novo em instantes."),
+  pair("BYD's server couldn't be reached. Try again in a while.", "Não foi possível falar com o servidor da BYD. Tenta de novo daqui a pouco."),
+  pair("BYD didn't answer as expected. Try again later.", "A BYD não respondeu como esperado. Tenta de novo mais tarde."),
+  pair("Incomplete reading of the car", "Leitura do carro incompleta"),
 
   // Firebase
   pair("Google couldn't answer right now ({status}). Try later.", "A Google não conseguiu responder agora ({status}). Tenta mais tarde."),

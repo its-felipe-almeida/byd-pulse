@@ -1,3 +1,4 @@
+import { VIEW } from "@/lib/auth/admin-hint";
 import { alone, stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
 import { SETTINGS } from "@/lib/settings/schema";
@@ -76,5 +77,6 @@ export const POST = stored(async (req: Request) => {
   await ask?.succeeded();
   const jar = await cookies();
   jar.set(SESSION_COOKIE, createSession(res.user), sessionCookie(isHttps(req)));
+  jar.delete(VIEW);
   return Response.json({ ok: true });
 });

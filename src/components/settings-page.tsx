@@ -9,9 +9,9 @@ import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView }
 import { problem } from "@/lib/i18n";
 import { pair, type Pair } from "@/lib/i18n/lang";
 import { LanguageSwitch, useI18n } from "./language";
-import { IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconRefresh } from "./icons";
-import { AppHeader, Footer } from "./nav";
-import { Card, Notice, Row, SkeletonCard } from "./ui";
+import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconRefresh } from "./icons";
+import { AppHeader, Footer, useAdminHint, useViewing, viewAsOther } from "./nav";
+import { AdminMark, Card, Notice, Row, SkeletonCard } from "./ui";
 
 interface State {
   role: "owner" | "member";
@@ -128,6 +128,7 @@ export function SettingsPage() {
         <div className="mb-4">
           <LanguageCard />
         </div>
+        <ViewCard />
 
         {!state ? (
           <div className="space-y-4">
@@ -140,7 +141,7 @@ export function SettingsPage() {
             {SECTIONS.map((sec) => (
               <Card key={sec.id} title={t(sec.title)} subtitle={t(sec.description)} icon={ICON[sec.id]}>
                 <div className="divide-y divide-line">
-                  {SETTINGS.filter((d) => d.section === sec.id).map((def) => (
+                  {SETTINGS.filter((d) => d.section === sec.id && view.has(d.key)).map((def) => (
                     <Field
                       key={def.key}
                       def={def}
@@ -279,6 +280,7 @@ function Field({
         <label htmlFor={id} className="text-sm font-medium text-ink">
           {t(def.label)}
         </label>
+        {def.admin ? <span className="ml-1.5 inline-flex align-[-2px]"><AdminMark /></span> : null}
         {(() => {
           const cloudHelp = cloud && def.key === "BYD_MQTT" && value === "1" ? t("On: during each reading, the dashboard also gets BYD's notices, such as the car's position.", "Ligado: durante cada leitura, o painel recebe também os avisos da BYD, como a posição do carro.") : undefined;
           const text = (def.kind === "toggle" ? ((value === "1" ? def.helpOn : def.helpOff) ?? def.help) : def.help);
@@ -306,6 +308,40 @@ function LanguageCard() {
     <Card title={t("Language", "Idioma")} subtitle={t("Of the pages, only for this browser. Applied at once.", "O das páginas, só para este browser. Aplica-se logo.")} icon={<IconGlobe size={16} />}>
       <LanguageSwitch />
     </Card>
+  );
+}
+
+/** The administrator sees the dashboard as anybody else does: the server answers them the same way. The only thing left of Administração while on. */
+function ViewCard() {
+  const { t } = useI18n();
+  const viewing = useViewing();
+  const admin = useAdminHint();
+  if (!viewing && !admin) return null;
+  return (
+    <div className="mb-4">
+      <Card
+        title={t("See without administrator access", "Ver sem acesso de administrador")}
+        subtitle={t("Your car and your data, as someone who isn't the administrator sees them. Only for this browser.", "O teu carro e os teus dados, como os vê quem não é administrador. Só para este browser.")}
+        icon={<IconAdmin size={16} />}
+        action={<AdminMark tag />}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="s-view" className="text-sm font-medium text-ink">
+              {t("See as someone who isn't the administrator", "Ver como quem não é administrador")}
+            </label>
+            <p className="mt-0.5 text-xs leading-snug text-ink-2">
+              {viewing
+                ? t("On: everything marked with the shield is gone, and the server doesn't send it. What you change here still counts. To go back, turn this off or press the violet shield in the menu.", "Ligado: tudo o que tem o escudo desapareceu, e o servidor não o envia. O que alterares continua a contar. Para voltar, desliga aqui ou carrega no escudo violeta do menu.")
+                : t("Off: you see everything. When on, the violet shield in the menu brings you back. Signing out also turns it off.", "Desligado: vês tudo. Ligado, o escudo violeta do menu traz-te de volta. Sair da conta também o desliga.")}
+            </p>
+          </div>
+          <div className="self-start sm:pt-0.5">
+            <Switch id="s-view" on={viewing} onChange={viewAsOther} />
+          </div>
+        </div>
+      </Card>
+    </div>
   );
 }
 

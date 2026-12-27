@@ -204,7 +204,7 @@ export function EventsPage() {
                   setQuery(e.target.value);
                   setShown(PAGE);
                 }}
-                placeholder={t("Search (e.g. locked, door, battery, vehicleInfo)…", "Pesquisar (ex.: trancado, porta, bateria, vehicleInfo)…")}
+                placeholder={t("Search (e.g. locked, door, battery, charging)…", "Pesquisar (ex.: trancado, porta, bateria, carga)…")}
                 className="h-10 w-full rounded-lg bg-surface-1 pl-9 pr-3 text-sm outline-none ring-1 ring-inset ring-line focus:ring-2 focus:ring-accent"
               />
             </label>
@@ -237,7 +237,7 @@ export function EventsPage() {
               <option value="all">{t("All types", "Todos os tipos")}</option>
               {types.map((id) => (
                 <option key={id} value={id}>
-                  {EVENT_TITLE[id] ? `${t(EVENT_TITLE[id])} (${id})` : id}
+                  {EVENT_TITLE[id] ? t(EVENT_TITLE[id]) : id}
                 </option>
               ))}
             </select>

@@ -152,7 +152,11 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
         </span>
         {c.running ? t("Recording", "A gravar") : travelling ? t("Travel Mode on", "Modo Viagem ligado") : t("Recording stopped", "Coletor parado")}
       </span>
-      <Meta label={t("Real-time notifications", "Notificações em tempo real")} value={mqtt} />
+      {r.admin ? (
+        <span className="inline-flex items-center gap-1.5">
+          <Meta label={t("Real-time notifications", "Notificações em tempo real")} value={mqtt} /> <AdminMark />
+        </span>
+      ) : null}
       <Meta
         label={t("Car check", "Consulta ao carro")}
         value={[
@@ -163,7 +167,13 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
           .join(", ")}
       />
       <Meta label={t("Readings", "Leituras")} value={r.since ? t(`${fmt(r.snapshots, "", 0)} since ${fmtDate(r.since)}`, `${fmt(r.snapshots, "", 0)} desde ${fmtDate(r.since)}`) : fmt(r.snapshots, "", 0)} />
-      {c.lastError ? <span className="text-serious">{say(c.lastError)}</span> : null}
+      {c.lastError ? (
+        <span className="text-serious">
+          {say(c.lastError)} <span className="ml-1 inline-flex align-[-2px]"><AdminMark /></span>
+        </span>
+      ) : c.next.state === "paused" ? (
+        <span className="text-serious">{t("Paused: BYD refused the last login. Press Refresh on the Now page to try again.", "Em pausa: a BYD recusou o último login. Carrega em Atualizar na página Agora para tentar de novo.")}</span>
+      ) : null}
     </div>
   );
 }
@@ -294,7 +304,7 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
 
       <Card title={t("Trips", "Viagens")} icon={<IconRoute size={16} />} subtitle={t("Consumption worked out from the battery's change between departure and arrival", "Consumo calculado pela variação da bateria entre a partida e a chegada")} padded={false}>
-        <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} vin={r.vin} onPriceChange={onReload} />
+        <TripTable key={r.period.id} trips={r.trips} currency={cur} onShow={showOnMap} admin={!!r.admin} vin={r.vin} onPriceChange={onReload} />
       </Card>
     </div>
   );
@@ -743,12 +753,15 @@ function TripTable({
   trips: all,
   currency,
   onShow,
+  admin,
   vin,
   onPriceChange,
 }: {
   trips: Trip[];
   currency: string;
   onShow: (start: number) => void;
+  /** Shows the readings behind each trip, a diagnostic. */
+  admin: boolean;
   vin: string;
   onPriceChange: () => void;
 }) {
@@ -820,10 +833,12 @@ function TripTable({
                   <IconPin size={12} /> {t("See on map", "Ver no mapa")}
                 </button>
               ) : null}
-              <button onClick={() => toggle(x.start)} aria-expanded={open.has(x.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
-                <IconChevron size={12} className={`transition ${open.has(x.start) ? "rotate-180" : ""}`} />
-                {open.has(x.start) ? t("Hide readings", "Esconder leituras") : t("Readings", "Leituras")}
-              </button>
+              {admin ? (
+                <button onClick={() => toggle(x.start)} aria-expanded={open.has(x.start)} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
+                  <IconChevron size={12} className={`transition ${open.has(x.start) ? "rotate-180" : ""}`} />
+                  {open.has(x.start) ? t("Hide readings", "Esconder leituras") : t("Readings", "Leituras")} <AdminMark />
+                </button>
+              ) : null}
             </div>
             {open.has(x.start) ? (
               <div className="mt-3">
@@ -837,9 +852,12 @@ function TripTable({
         <table className="tabular w-full text-sm">
           <thead className="border-y border-line bg-surface-2/60 text-xs text-ink-2">
             <tr>
-              <th className={`${TH} w-10`}>
-                <span className="sr-only">{t("Readings", "Leituras")}</span>
-              </th>
+              {admin ? (
+                <th className={`${TH} w-10`}>
+                  <AdminMark />
+                  <span className="sr-only">{t("Readings", "Leituras")}</span>
+                </th>
+              ) : null}
               <th className={`${TH} text-left`}>{t("Date", "Data")}</th>
               <th className={`${TH} text-left`}>{t("Time", "Horário")}</th>
               <th className={`${TH} text-right`}>{t("Distance", "Distância")}</th>
@@ -855,7 +873,7 @@ function TripTable({
             {trips.map((x) => (
               <Fragment key={x.start}>
                 <tr className={`border-b border-line transition hover:bg-surface-2/60 ${open.has(x.start) ? "bg-surface-2/40" : ""}`}>
-                  <td className={TD}>{expand(x)}</td>
+                  {admin ? <td className={TD}>{expand(x)}</td> : null}
                   <td className={`${TD} font-medium first-letter:uppercase`}>{date(x.start, DAY)}</td>
                   <td className={`${TD} text-ink-2`}>
                     {x.approximate ? "≈ " : ""}
@@ -902,10 +920,10 @@ function TripTable({
 
 const SRC_LABEL: Record<string, Pair> = { poll: pair("Check", "Consulta"), mqtt: pair("BYD notice", "Aviso BYD"), manual: pair("Refresh", "Atualizar") };
 
-/** The readings behind one trip, with BYD's raw replies when the server sends them (administrator). Loaded when opened. */
+/** The readings behind one trip, with BYD's raw replies: a diagnostic, only for the administrator. Loaded when opened. */
 function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
   const { fmt, say, t, time } = useI18n();
-  const [data, setData] = useState<{ readings: Snapshot[]; raw: boolean } | null>(null);
+  const [data, setData] = useState<Snapshot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rawOpen, setRawOpen] = useState<Set<number>>(new Set());
   const [allJson, setAllJson] = useState(false);
@@ -913,10 +931,10 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
     let off = false;
     fetch(`/api/history/${encodeURIComponent(vin)}/readings?from=${trip.start}&to=${trip.end}`)
       .then((r) => r.json())
-      .then((j: { readings?: Snapshot[]; raw?: boolean; error?: string }) => {
+      .then((j: { readings?: Snapshot[]; error?: string }) => {
         if (off) return;
         if (j.error) setError(j.error);
-        else setData({ readings: j.readings ?? [], raw: !!j.raw });
+        else setData(j.readings ?? []);
       })
       .catch((e: Error) => !off && setError(problem(e)));
     return () => {
@@ -926,7 +944,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
 
   if (error) return <Notice tone="critical">{t("The readings couldn't be loaded:", "Não foi possível carregar as leituras:")} {say(error)}</Notice>;
   if (!data) return <Skeleton className="h-24 w-full" />;
-  if (!data.readings.length) return <p className="text-xs text-ink-2">{t("No readings stored for this trip.", "Sem leituras guardadas para esta viagem.")}</p>;
+  if (!data.length) return <p className="text-xs text-ink-2">{t("No readings stored for this trip.", "Sem leituras guardadas para esta viagem.")}</p>;
   const toggleRaw = (at: number) =>
     setRawOpen((o) => {
       const n = new Set(o);
@@ -935,7 +953,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
       return n;
     });
   const json = JSON.stringify(
-    data.readings.map((r) => ({ t: new Date(r.t).toISOString(), byd: r.raw ?? null })),
+    data.map((r) => ({ t: new Date(r.t).toISOString(), byd: r.raw ?? null })),
     null,
     2,
   );
@@ -954,9 +972,8 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
     <div className="rounded-xl border border-line bg-surface-1">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <span className="text-xs font-semibold text-ink">
-          {data.readings.length === 1 ? t("1 reading of this trip", "1 leitura desta viagem") : t(`${data.readings.length} readings of this trip`, `${data.readings.length} leituras desta viagem`)}
+          {data.length === 1 ? t("1 reading of this trip", "1 leitura desta viagem") : t(`${data.length} readings of this trip`, `${data.length} leituras desta viagem`)}
         </span>
-        {data.raw ? (
           <div className="flex items-center gap-3 text-xs">
             <AdminMark />
             <button
@@ -976,7 +993,6 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
               {t("Copy JSON", "Copiar JSON")}
             </button>
           </div>
-        ) : null}
       </div>
       <dl className="grid gap-1 border-b border-line px-4 py-2.5 text-xs sm:grid-cols-2">
         <div className="flex flex-wrap items-center gap-x-2">
@@ -996,7 +1012,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
         <pre className="scroll-thin max-h-96 overflow-auto px-4 py-3 font-mono text-[11px] leading-relaxed text-ink-2">{json}</pre>
       ) : (
         <ul className="divide-y divide-line">
-          {data.readings.map((r) => (
+          {data.map((r) => (
             <li key={r.t} className="px-4 py-2">
               <div className="tabular flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 <span className="w-12 font-medium text-ink">{time(r.t)}</span>
@@ -1005,7 +1021,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
                   {fmt(r.soc, "%", 0)} · {fmt(r.odoKm, "km")} · {fmt(r.speed, "km/h", 0)}
                 </span>
                 <span className="font-mono text-[11px] text-ink-3">{r.lat != null && r.lon != null ? `${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}` : t("no GPS", "sem GPS")}</span>
-                {!data.raw ? null : r.raw ? (
+                {r.raw ? (
                   <button onClick={() => toggleRaw(r.t)} aria-expanded={rawOpen.has(r.t)} className="ml-auto inline-flex items-center gap-1 font-semibold text-accent hover:underline pointer-coarse:py-2">
                     <IconChevron size={12} className={`transition ${rawOpen.has(r.t) ? "rotate-180" : ""}`} /> {t("BYD's JSON", "JSON da BYD")} <AdminMark />
                   </button>
@@ -1022,7 +1038,7 @@ function TripReadings({ vin, trip }: { vin: string; trip: Trip }) {
           ))}
         </ul>
       )}
-      {data.raw && data.readings.some((r) => !r.raw) ? (
+      {data.some((r) => !r.raw) ? (
         <p className="border-t border-line px-4 py-2 text-[11px] text-ink-3">
           {t("BYD's full reply is stored with every reading from now on. Older readings only have it when it was kept in the event log.", "A resposta completa da BYD é guardada em cada leitura a partir de agora. Leituras mais antigas só a têm quando ficou no registo de eventos.")}
         </p>

@@ -1,7 +1,7 @@
 import { stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
 import { CLOUD } from "@/lib/cloud/queue";
-import { errorMessage, vehicleParam } from "@/lib/byd/service";
+import { shownError, vehicleParam } from "@/lib/byd/service";
 import { quickPoll } from "@/lib/history/collector";
 
 // Asking the car and waiting for its answer can take ~30 s.
@@ -18,6 +18,6 @@ export const POST = stored(async (_request: NextRequest, ctx: RouteContext<"/api
   try {
     return Response.json(await quickPoll(car.uid, car.vin));
   } catch (err) {
-    return Response.json({ error: errorMessage(err) }, { status: 502 });
+    return Response.json({ error: shownError(car.admin, err) }, { status: 502 });
   }
 });

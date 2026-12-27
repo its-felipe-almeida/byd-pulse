@@ -1,17 +1,22 @@
 import { alone, stored } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
 import { currentUser } from "@/lib/auth/session";
-import { clearCache, errorMessage, listVehicles, resetByd, signedOut } from "@/lib/byd/service";
+import { adminOnly, clearCache, errorMessage, listVehicles, resetByd, signedOut } from "@/lib/byd/service";
 import { applySettings } from "@/lib/settings/apply";
 import { collectorStatus, restartCollector } from "@/lib/history/collector";
 import { record } from "@/lib/live/bus";
 import { SETTINGS } from "@/lib/settings/schema";
+import { visibleCollector } from "@/lib/byd/visible";
 import { settingsView } from "@/lib/settings/store";
 import { readJson } from "@/lib/security/request";
-import { MEMBER_MIN_POLL, type User } from "@/lib/users/registry";
+import { MEMBER_MIN_POLL, isAdmin, type User } from "@/lib/users/registry";
+
+const ADMIN_SETTINGS = new Set(SETTINGS.filter((s) => s.admin).map((s) => s.key));
 
 function state(user: User) {
-  return { cloud: CLOUD, role: user.role, settings: settingsView(user.id), collector: collectorStatus(user.id) };
+  const admin = isAdmin(user);
+  const settings = settingsView(user.id).filter((s) => admin || !ADMIN_SETTINGS.has(s.key));
+  return { cloud: CLOUD, role: user.role, settings, collector: visibleCollector(admin, collectorStatus(user.id)) };
 }
 
 export const maxDuration = 120;
@@ -61,6 +66,7 @@ export const PUT = stored(async (req: Request) => {
   if (!user) return signedOut();
   const body = (await readJson(req)) as { changes?: Record<string, unknown> } | null;
   if (!body?.changes || typeof body.changes !== "object") return Response.json({ error: "Pedido inválido" }, { status: 400 });
+  if (!isAdmin(user) && Object.keys(body.changes).some((k) => ADMIN_SETTINGS.has(k))) return adminOnly();
   const checked = validate(user, body.changes);
   if ("error" in checked) return Response.json({ error: checked.error }, { status: 400 });
 
@@ -70,9 +76,11 @@ export const PUT = stored(async (req: Request) => {
   return Response.json({ ...state(user), changed, relogin }, { headers: { "Cache-Control": "no-store" } });
 });
 
+/** Maintenance of the administrator's own account (Administração). */
 export const POST = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
+  if (!isAdmin(user)) return adminOnly();
   const body = (await readJson(req)) as { action?: string } | null;
   if (body?.action === "clear-cache") {
     const n = clearCache(user.id);

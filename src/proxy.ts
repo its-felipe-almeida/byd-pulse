@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { pullDocs } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
-import { SESSION_COOKIE, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
+import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
 import { LANG_COOKIE, asLang } from "@/lib/i18n/lang";
 import { serverText } from "@/lib/i18n/server-text";
-import { ADMIN_HINT } from "@/lib/auth/admin-hint";
+import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
@@ -66,10 +66,11 @@ export async function proxy(request: NextRequest) {
     return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
   }
   if (user) {
-    const admin = isAdmin(user);
+    const seen = asSeen(user, request.cookies.get(VIEW)?.value);
+    const admin = isAdmin(seen);
     const res = !admin && /^\/admin(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
     // Only tells the menu whether to draw the icon; /admin and /api/people check the account themselves.
-    const hint = admin ? "1" : "0";
+    const hint = admin ? "1" : seen.viewing ? "view" : "0";
     if (!isApi && request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
     return res;
   }

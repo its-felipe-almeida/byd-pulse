@@ -1,5 +1,6 @@
 import { stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
+import { VIEW } from "@/lib/auth/admin-hint";
 import { SESSION_COOKIE, currentUser, revokeSession } from "@/lib/auth/session";
 import { forgetAccountData, signedOut } from "@/lib/byd/service";
 import { readJson } from "@/lib/security/request";
@@ -26,5 +27,6 @@ export const POST = stored(async (req: Request) => {
   if (body?.everywhere === true || body?.forget === true) endSessions(user.id);
   else if (token) revokeSession(token);
   jar.delete(SESSION_COOKIE);
+  jar.delete(VIEW);
   return Response.json({ ok: true });
 });

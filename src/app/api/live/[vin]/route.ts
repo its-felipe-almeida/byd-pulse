@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
   const { uid, vin, admin } = car;
-  const backlog = () => recentEvents(uid, vin, 200).map((e) => visibleEvent(admin, { ...e, patch: undefined }));
+  const backlog = () => recentEvents(uid, vin, 200).map((e) => visibleEvent(admin, { ...e, patch: undefined })).filter((e) => e !== null);
   if (CLOUD) {
     // Events of one server do not reach a page connected to another, and an open connection uses up the free plan.
     // The page gets the log once and asks again when it is looked at (see useLive).
@@ -47,7 +47,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
       send("hello", { at: Date.now(), events: backlog() });
       const unsubscribe = subscribe(uid, (ev: LiveEvent) => {
         if (ev.vin && ev.vin !== vin) return;
-        send("live", visibleEvent(admin, ev));
+        const seen = visibleEvent(admin, ev);
+        if (seen) send("live", seen);
       });
       const ping = setInterval(() => {
         try {

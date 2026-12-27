@@ -2,11 +2,12 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
+import { VIEW } from "@/lib/auth/admin-hint";
 import { cloudKeys } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
 import { DATA_DIR, writePrivate } from "@/lib/security/files";
 import { setting } from "@/lib/settings/store";
-import { registry, type User } from "@/lib/users/registry";
+import { isAdmin, registry, type User } from "@/lib/users/registry";
 
 /**
  * Browser sessions for the dashboard. The cookie holds an expiry, the person's
@@ -84,7 +85,14 @@ export function sessionUser(token: string | undefined): User | null {
 
 /** The signed-in person of the request being answered. API routes ask here, never the browser. */
 export async function currentUser(): Promise<User | null> {
-  return sessionUser((await cookies()).get(SESSION_COOKIE)?.value);
+  const jar = await cookies();
+  const user = sessionUser(jar.get(SESSION_COOKIE)?.value);
+  return user && asSeen(user, jar.get(VIEW)?.value);
+}
+
+/** The administrator who chose to see the dashboard as somebody else is a guest in every answer. Nobody else changes. */
+export function asSeen(user: User, view: string | undefined): User {
+  return view === "1" && isAdmin(user) ? { ...user, role: "member", viewing: true } : user;
 }
 
 export function sameSecret(a: string, b: string): boolean {

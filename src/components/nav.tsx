@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { ADMIN_HINT } from "@/lib/auth/admin-hint";
+import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
@@ -22,19 +22,29 @@ const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", 
 
 const never = () => () => {};
 /** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
-export const useAdminHint = () => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=1`), () => false);
+const useHint = (value: string) => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=${value}`), () => false);
+export const useAdminHint = () => useHint("1");
+/** The administrator is seeing the dashboard as somebody who isn't. */
+export const useViewing = () => useHint("view");
+
+/** See the dashboard as anybody else does, or stop. A full reload drops everything the page already had. It ends with the browser. */
+export function viewAsOther(on: boolean) {
+  document.cookie = `${VIEW}=${on ? "1" : "0"}; path=/; samesite=lax${on ? "" : "; max-age=0"}`;
+  window.location.reload();
+}
 
 /** Glass sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
   const { t } = useI18n();
   const admin = useAdminHint() || current === "admin";
+  const viewing = useViewing();
   const sections = admin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
   return (
     <div className="sidebar a-side" style={{ "--d": ".05s" } as CSSProperties}>
       <Link href="/home" className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} aria-label={t("BYD Pulse, home", "BYD Pulse, início")}>
         <AppMark />
       </Link>
-      <nav aria-label={t("Sections", "Secções")} style={{ "--icons": sections.length } as CSSProperties}>
+      <nav aria-label={t("Sections", "Secções")} style={{ "--icons": sections.length + (viewing ? 1 : 0) } as CSSProperties}>
         {sections.map((s, i) => (
           <Link key={s.id} href={s.href} title={t(s.label)} aria-current={current === s.id ? "page" : undefined} className="a-rise" style={{ "--d": `${0.36 + i * 0.05}s` } as CSSProperties}>
             {current === s.id ? <span className="pip" /> : null}
@@ -42,6 +52,14 @@ function Sidebar({ current }: { current: Section }) {
             <span className="label">{t(s.label)}</span>
           </Link>
         ))}
+        {viewing ? (
+          <button onClick={() => viewAsOther(false)} title={t("Back to administrator", "Voltar a administrador")} aria-label={t("Back to administrator", "Voltar a administrador")} className="a-rise" style={{ "--d": `${0.36 + sections.length * 0.05}s` } as CSSProperties}>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#c9b3ff] text-[#1c2733]">
+              <IconAdmin size={21} />
+            </span>
+            <span className="label">{t("Back to admin", "Voltar a admin")}</span>
+          </button>
+        ) : null}
       </nav>
       <LogoutButton />
     </div>

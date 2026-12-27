@@ -85,14 +85,66 @@ test("only the administrator receives BYD's payloads in events and trip readings
     const live = await app.listen(car, cookie);
     await until(() => live.text.includes("\n\n"), "registo em direto");
     live.stop();
-    assert.ok(events.json.events.length > 0 && readings.json.readings.length > 0);
-    assert.ok(readings.json.readings.every((s) => s.soc > 0));
-    for (const r of [events, readings]) assert.equal(r.json.raw, admin);
+    assert.ok(events.json.events.length > 0);
+    assert.equal(events.json.raw, admin);
     assert.equal(events.json.events.some((e) => e.raw !== undefined), admin);
-    assert.equal(readings.json.readings.some((s) => s.raw !== undefined), admin);
+    assert.equal(events.json.events.some((e) => e.event === "mqtt-connected"), admin);
+    assert.equal(readings.status, admin ? 200 : 403);
+    if (admin) assert.ok(readings.json.readings.length > 0 && readings.json.readings.every((s) => s.soc > 0) && readings.json.readings.some((s) => s.raw !== undefined));
+    else assert.equal(readings.json.readings, undefined);
     if (!admin) for (const r of [events, readings, live]) assert.doesNotMatch(r.text, /MARCA|"raw":\{/);
     else for (const r of [events, readings, live]) assert.match(r.text, /MARCA-ANA/);
   }
+});
+
+test("only the administrator gets the diagnostics and the technical settings", async () => {
+  for (const [cookie, car, admin] of [[ana, CAR_A, true], [rui, CAR_B, false]]) {
+    const extra = { cookie, headers: { cookie: `byd_session=${cookie}; byd_admin=1` } };
+    const [history, settings, overview] = [await app.request(`/api/history/${car}`, extra), await app.request("/api/settings", extra), await app.request(`/api/vehicles/${car}?peek=1`, extra)];
+    assert.equal(history.json.admin, admin || undefined);
+    for (const c of [history.json.collector, settings.json.collector]) {
+      assert.equal("mqtt" in c || "lastError" in c, admin);
+      assert.ok(c.next.state && c.pollMinutes > 0);
+    }
+    const keys = settings.json.settings.map((s) => s.key);
+    for (const k of ["BYD_MQTT", "BYD_CACHE_SECONDS"]) assert.equal(keys.includes(k), admin, k);
+    assert.ok(keys.includes("BYD_POLL_MINUTES") && keys.includes("BYD_TRAVEL_MODE"));
+    if (!admin) assert.equal(overview.json.vehicle.tboxVersion, undefined);
+    assert.equal((await app.request("/api/settings", { method: "PUT", ...extra, body: { changes: { BYD_CACHE_SECONDS: "200", BYD_PRICE_KWH: "0.3" } } })).status, admin ? 200 : 403);
+    for (const action of ["clear-cache", "restart-collector", "test-login"]) assert.equal((await app.request("/api/settings", { method: "POST", ...extra, body: { action } })).status, admin ? 200 : 403, action);
+  }
+  assert.equal((await app.request("/api/settings", { cookie: rui })).json.settings.find((s) => s.key === "BYD_PRICE_KWH").value, "", "a refused change saves nothing");
+});
+
+test("the administrator can be answered as anybody else, and nobody gets more with that cookie", async () => {
+  const as = (cookie, view) => ({ cookie, headers: { cookie: `byd_session=${cookie}; byd_admin=1; byd_view=${view}` } });
+  const v = as(ana, "1");
+  const [car, history, settings] = [await app.request(`/api/vehicles/${CAR_A}?peek=1`, v), await app.request(`/api/history/${CAR_A}`, v), await app.request("/api/settings", v)];
+  assert.equal(car.json.realtime.elecPercent, 40);
+  assert.equal(car.json.allData, undefined);
+  assert.equal(history.json.admin, undefined);
+  assert.equal(settings.json.role, "member");
+  assert.ok(!settings.json.settings.some((s) => s.key === "BYD_MQTT"));
+  const events = await app.request(`/api/events/${CAR_A}`, v);
+  assert.equal(events.json.raw, false);
+  for (const r of [car, history, settings, events]) assert.doesNotMatch(r.text, /MARCA|"raw":\{/);
+  assert.equal((await app.request(`/api/history/${CAR_A}/readings?from=1&to=2`, v)).status, 403);
+  assert.equal((await app.request("/api/people", v)).status, 403);
+  assert.equal((await app.request("/api/integrations", v)).status, 403);
+  const page = await open(ana, "; byd_view=1");
+  assert.equal(page.status, 307);
+  assert.match(page.headers.get("set-cookie") ?? "", /byd_admin=view/);
+  assert.equal(users(dir).users.find((u) => u.email === ANA).role, "owner", "nothing is stored");
+  // Turned off, everything is back. For a guest the cookie changes nothing, whatever it says.
+  assert.equal((await app.request(`/api/vehicles/${CAR_A}?peek=1`, as(ana, "0"))).json.allData, true);
+  assert.equal((await open(ana)).status, 200);
+  for (const view of ["0", "1", "admin"]) {
+    assert.equal((await app.request("/api/people", as(rui, view))).status, 403);
+    assert.match((await open(rui, `; byd_view=${view}`)).headers.get("set-cookie") ?? "", /byd_admin=0/);
+  }
+  const other = (await app.login(ANA, "pass.ana")).cookie;
+  const out = await fetch(`${app.url}/api/auth/logout`, { method: "POST", headers: { "Content-Type": "application/json", origin: app.url, cookie: `byd_session=${other}; byd_view=1` }, body: "{}" });
+  assert.match(out.headers.get("set-cookie") ?? "", /byd_view=;/, "signing out turns it off");
 });
 
 test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () => {

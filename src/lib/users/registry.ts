@@ -21,6 +21,8 @@ export interface User {
   /** Signs this person's cookies: a new one ends every session of theirs. */
   salt: string;
   createdAt: number;
+  /** Only in the answer being made, never stored: the administrator asked to be treated as anybody else (asSeen in auth/session.ts). */
+  viewing?: true;
 }
 
 export interface Registry {
@@ -91,6 +93,7 @@ export const ownerEmail = () => normalizeEmail(process.env.BYD_OWNER_EMAIL ?? ""
 
 /** Who may open Administração and manage people: the account in BYD_OWNER_EMAIL or, on a computer without it, the owner. */
 export function isAdmin(user: User): boolean {
+  if (user.viewing) return false;
   const fixed = ownerEmail();
   return fixed ? user.email === fixed : user.role === "owner";
 }

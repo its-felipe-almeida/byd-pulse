@@ -6,7 +6,7 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { withLastGps } from "@/lib/history/last-gps";
 import { historyFile } from "@/lib/history/store";
 import { travelMode } from "@/lib/settings/store";
-import { errorMessage, getOverview, peekOverview, vehicleParam } from "@/lib/byd/service";
+import { getOverview, peekOverview, shownError, vehicleParam } from "@/lib/byd/service";
 import { visibleOverview } from "@/lib/byd/visible";
 
 // Waking the car and polling its answer can take ~30 s.
@@ -33,6 +33,6 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/v
     const data = await (CLOUD ? readCar(car.uid, car.vin, force) : getOverview(car.uid, car.vin, force));
     return Response.json(visibleOverview(car.admin, await withLastGps(car.uid, data)));
   } catch (err) {
-    return Response.json({ error: errorMessage(err) }, { status: 502 });
+    return Response.json({ error: shownError(car.admin, err) }, { status: 502 });
   }
 });

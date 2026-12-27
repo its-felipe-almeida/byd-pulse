@@ -22,6 +22,8 @@ export interface SettingDef {
   step?: number;
   unit?: string;
   placeholder?: Pair;
+  /** Technical: only the administrator sees and changes it. */
+  admin?: boolean;
   /** Changing it signs in to BYD again. */
   relogin?: boolean;
   /** Changing it restarts the background collector. */
@@ -61,12 +63,12 @@ export const SETTINGS: SettingDef[] = [
   },
 
   // Modo Viagem
-  { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: pair("Travel Mode", "Modo Viagem"), helpOn: pair("On: no automatic readings. The car is only contacted when you press Refresh, on the Now page.", "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Agora."), helpOff: pair("Off: the dashboard reads the car by itself, as set in Updates and cache.", "Desligado: o painel lê o carro sozinho, como está definido em Atualizações e cache."), fallback: "0", restart: true },
+  { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: pair("Travel Mode", "Modo Viagem"), helpOn: pair("On: no automatic readings. The car is only contacted when you press Refresh, on the Now page.", "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Agora."), helpOff: pair("Off: the dashboard reads the car by itself, as set in Automatic readings.", "Desligado: o painel lê o carro sozinho, como está definido em Leituras automáticas."), fallback: "0", restart: true },
 
   // Atualizações
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: pair("Background check", "Consulta em segundo plano"), help: pair("With the page closed. Every 5 min during a charge or trip. 0 turns it off.", "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga."), fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },
-  { key: "BYD_CACHE_SECONDS", section: "updates", kind: "number", label: pair("Reuse the last full reading for", "Reaproveitar a última leitura completa durante"), help: pair("Opening the page within this time doesn't ask the car again.", "Abrir a página dentro deste tempo não volta a perguntar ao carro."), fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
-  { key: "BYD_MQTT", section: "updates", kind: "toggle", label: pair("BYD real-time notifications (MQTT)", "Notificações em tempo real da BYD (MQTT)"), helpOn: pair("On: the dashboard gets BYD's notices as soon as they arrive (doors, locks, charging).", "Ligado: o painel recebe os avisos da BYD logo que chegam (portas, fecho, carga)."), helpOff: pair("Off: the page only shows what comes from the readings of the car.", "Desligado: a página só mostra o que vem das leituras do carro."), fallback: "1", restart: true },
+  { key: "BYD_CACHE_SECONDS", section: "updates", admin: true, kind: "number", label: pair("Reuse the last full reading for", "Reaproveitar a última leitura completa durante"), help: pair("Opening the page within this time doesn't ask the car again.", "Abrir a página dentro deste tempo não volta a perguntar ao carro."), fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
+  { key: "BYD_MQTT", section: "updates", admin: true, kind: "toggle", label: pair("BYD real-time notifications (MQTT)", "Notificações em tempo real da BYD (MQTT)"), helpOn: pair("On: the dashboard gets BYD's notices as soon as they arrive (doors, locks, charging).", "Ligado: o painel recebe os avisos da BYD logo que chegam (portas, fecho, carga)."), helpOff: pair("Off: the page only shows what comes from the readings of the car.", "Desligado: a página só mostra o que vem das leituras do carro."), fallback: "1", restart: true },
   { key: "BYD_COLLECTOR", section: "updates", kind: "toggle", label: pair("Record history in the background", "Gravar histórico em segundo plano"), helpOn: pair("On: the dashboard reads the car by itself and records trips and charges, even with the page closed.", "Ligado: o painel lê o carro sozinho e grava viagens e cargas, mesmo com a página fechada."), helpOff: pair("Off: History gets no new trips or charges.", "Desligado: o Histórico não recebe novas viagens nem cargas."), fallback: "1", restart: true },
 
   // Bateria e custos
@@ -80,7 +82,7 @@ export const SETTINGS: SettingDef[] = [
 
 export const SECTIONS: { id: SettingDef["section"]; title: Pair; description: Pair }[] = [
   { id: "travel", title: pair("Travel Mode", "Modo Viagem"), description: pair("Saves the 12 V battery when the car will be parked for a long time. While it is on, trips and charges have no detail or don't appear in History, and can't be recovered later. When you turn it off, automatic readings start again by themselves.", "Para poupar a bateria de 12 V quando o carro vai ficar parado muito tempo. Enquanto está ligado, as viagens e as cargas ficam sem detalhe ou não aparecem no Histórico, e não são recuperadas depois. Ao desligar, as leituras automáticas recomeçam sozinhas.") },
-  { id: "updates", title: pair("Updates and cache", "Atualizações e cache"), description: pair("With the page open, the dashboard reads the car when it opens and when you press Refresh. Here you set what runs in the background.", "Com a página aberta, o painel lê o carro ao abrir e quando carregas em Atualizar. Aqui defines o que corre em segundo plano.") },
+  { id: "updates", title: pair("Automatic readings", "Leituras automáticas"), description: pair("With the page open, the dashboard reads the car when it opens and when you press Refresh. Here you set what runs in the background.", "Com a página aberta, o painel lê o carro ao abrir e quando carregas em Atualizar. Aqui defines o que corre em segundo plano.") },
   { id: "battery", title: pair("Battery and costs", "Bateria e custos"), description: pair("Used in History to work out energy and costs.", "Usados no Histórico para calcular energia e custos.") },
 ];
 

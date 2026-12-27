@@ -401,13 +401,13 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
       <SecurityCard rt={rt} />
       <TiresCard rt={rt} />
       <ClimateCard rt={rt} />
-      <SystemsCard rt={rt} />
+      <SystemsCard rt={rt} admin={!!data.allData} />
       <ChargingCard ch={data.charging} rt={rt} error={data.errors.charging} />
       <NotificationsCard items={data.notifications} error={data.errors.notifications} />
 
       <SectionTitle>{t("Vehicle", "Veículo")}</SectionTitle>
       <MaintenanceCard records={data.maintenance} error={data.errors.maintenance} />
-      <VehicleCard vehicle={data.vehicle} />
+      <VehicleCard vehicle={data.vehicle} admin={!!data.allData} />
       {data.allData ? (
         <div id="all-data" className="scroll-mt-20 md:col-span-2 xl:col-span-3">
           {/* Each use of the search tool remounts it, already open. */}
@@ -786,7 +786,7 @@ function ClimateCard({ rt }: { rt: Json | null }) {
   );
 }
 
-function SystemsCard({ rt }: { rt: Json | null }) {
+function SystemsCard({ rt, admin }: { rt: Json | null; admin: boolean }) {
   const { t } = useI18n();
   const epb = num(rt?.epb);
   const items = SYSTEMS.map(([label, k]) => ({ label: t(label), v: num(rt?.[k], { negativeIsNull: true }) })).filter((i) => i.v !== null);
@@ -813,7 +813,7 @@ function SystemsCard({ rt }: { rt: Json | null }) {
                 )}
                 <span className={i.v === 0 ? "" : "font-medium text-ink"}>{i.label}</span>
               </span>
-              <span className={`text-xs font-medium ${i.v === 0 ? "text-ink-3" : "text-critical"}`}>{i.v === 0 ? "OK" : t(`Alert (${i.v})`, `Alerta (${i.v})`)}</span>
+              <span className={`text-xs font-medium ${i.v === 0 ? "text-ink-3" : "text-critical"}`}>{i.v === 0 ? "OK" : admin ? <span className="inline-flex items-center gap-1.5">{t(`Alert (${i.v})`, `Alerta (${i.v})`)} <AdminMark /></span> : t("Alert", "Alerta")}</span>
             </li>
           ))}
         </ul>
@@ -910,7 +910,7 @@ function MaintenanceCard({ records, error }: { records: Json[] | null; error?: s
   );
 }
 
-function VehicleCard({ vehicle }: { vehicle: Json }) {
+function VehicleCard({ vehicle, admin }: { vehicle: Json; admin: boolean }) {
   const { fmt, fmtDate, t } = useI18n();
   const energy = ({ 0: t("Electric (BEV)", "Elétrico (BEV)"), 1: t("Combustion", "Combustão"), 2: t("Plug-in hybrid (DM-i)", "Híbrido plug-in (DM-i)") } as Record<number, string>)[Number(vehicle.energyType)];
   return (
@@ -935,7 +935,13 @@ function VehicleCard({ vehicle }: { vehicle: Json }) {
           <Row label={t("Purchase date", "Data de compra")}>
             <span className="private-text">{fmtDate(vehicle.autoBoughtTime)}</span>
           </Row>
-          <Row label={t("T-Box version", "Versão T-Box")}>{str(vehicle.tboxVersion) ?? "—"}</Row>
+          {admin ? (
+            <Row label={t("T-Box version", "Versão T-Box")}>
+              <span className="inline-flex items-center gap-1.5">
+                {str(vehicle.tboxVersion) ?? "—"} <AdminMark />
+              </span>
+            </Row>
+          ) : null}
           <Row label={t("Odometer", "Conta-quilómetros")}>{fmt(num(vehicle.totalMileage), "km", 0)}</Row>
         </div>
       </div>

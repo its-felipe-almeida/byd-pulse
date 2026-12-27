@@ -1,7 +1,6 @@
 import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
-import { vehicleParam } from "@/lib/byd/service";
-import { visibleReading } from "@/lib/byd/visible";
+import { adminOnly, vehicleParam } from "@/lib/byd/service";
 import { historyFile, readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
 import { allEvents, eventsFile } from "@/lib/live/bus";
@@ -12,16 +11,17 @@ const MATCH_MS = 2 * 60_000;
 
 /**
  * The readings behind one trip (GET ?from=ms&to=ms): the last reading before
- * departure plus every reading until arrival. For the administrator (raw: true)
- * each one brings what BYD returned.
+ * departure plus every reading until arrival, each with what BYD returned.
+ * A diagnostic: only for the administrator.
  * Readings stored before BYD's reply was kept get it from the event log when
  * one was received within two minutes.
  */
 export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/history/[vin]/readings">) => {
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
+  if (!car.admin) return adminOnly();
   await Promise.all([pullLines(historyFile(car.uid, car.vin), true), pullLines(eventsFile(car.uid), true)]);
-  const { uid, vin, admin } = car;
+  const { uid, vin } = car;
   const from = Number(request.nextUrl.searchParams.get("from"));
   const to = Number(request.nextUrl.searchParams.get("to"));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {
@@ -48,7 +48,7 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   const tail = arrival && !(last.lat != null && (last.speed ?? 0) === 0) ? after.slice(0, after.indexOf(arrival) + 1) : [];
   const readings = [...before.slice(Math.max(0, k)), ...inside, ...tail];
 
-  const missing = admin ? readings.filter((s) => !s.raw) : [];
+  const missing = readings.filter((s) => !s.raw);
   let fromLog = 0;
   if (missing.length) {
     const withRaw = events.filter((e) => e.raw && (e.source === "poll" || e.source === "refresh" || e.source === "mqtt"));
@@ -64,5 +64,5 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
       }
     }
   }
-  return Response.json({ readings: readings.map((s) => visibleReading(admin, s)), fromLog, raw: admin }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ readings, fromLog }, { headers: { "Cache-Control": "no-store" } });
 });

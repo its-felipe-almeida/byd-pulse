@@ -1,6 +1,7 @@
 import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
-import { errorMessage, vehicleParam } from "@/lib/byd/service";
+import { shownError, vehicleParam } from "@/lib/byd/service";
+import { visibleCollector } from "@/lib/byd/visible";
 import { historyFile } from "@/lib/history/store";
 import { eventsFile } from "@/lib/live/bus";
 import { buildReport } from "@/lib/history/report";
@@ -10,8 +11,9 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   if ("denied" in car) return car.denied;
   await Promise.all([pullLines(historyFile(car.uid, car.vin), true), pullLines(eventsFile(car.uid), true)]);
   try {
-    return Response.json(await buildReport(car.uid, car.vin, request.nextUrl.searchParams.get("period")));
+    const report = await buildReport(car.uid, car.vin, request.nextUrl.searchParams.get("period"));
+    return Response.json({ ...report, collector: visibleCollector(car.admin, report.collector), ...(car.admin ? { admin: true } : {}) });
   } catch (err) {
-    return Response.json({ error: errorMessage(err) }, { status: 502 });
+    return Response.json({ error: shownError(car.admin, err) }, { status: 502 });
   }
 });

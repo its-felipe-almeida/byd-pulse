@@ -2,6 +2,7 @@ import "server-only";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { CLOUD } from "@/lib/cloud/queue";
 import { BydApiError, BydClient } from "./client";
+import { plainError } from "./plain-error";
 import { loadConfig } from "./config";
 import { currentUser } from "@/lib/auth/session";
 import { removePrivate, writePrivate } from "@/lib/security/files";
@@ -95,6 +96,12 @@ export function errorMessage(err: unknown): string {
   }
   return String(err);
 }
+
+/** The error as sent to a page: with BYD's codes only for the administrator. */
+export const shownError = (admin: boolean, err: unknown): string => (admin ? errorMessage(err) : plainError(errorMessage(err)));
+
+/** The answer to anybody else who asks for what is only the administrator's. */
+export const adminOnly = () => Response.json({ error: "Só o administrador do painel tem acesso a isto." }, { status: 403 });
 
 const vehiclesFile = (uid: UserId) => userFile(uid, "vehicles.json");
 
