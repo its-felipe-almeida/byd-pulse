@@ -13,7 +13,6 @@ import stateEn from "@/assets/landing/state-en.webp";
 import statePt from "@/assets/landing/state-pt.webp";
 import statePhoneEn from "@/assets/landing/state-phone-en.webp";
 import statePhonePt from "@/assets/landing/state-phone-pt.webp";
-import { MAX_USERS } from "@/lib/users/limits";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
 
@@ -64,8 +63,8 @@ export function Landing() {
     </Link>
   );
   const places = open
-    ? t(`Free. Currently open to users in Portugal, up to ${MAX_USERS} accounts.`, `Grátis. Atualmente aberto a utilizadores em Portugal, até ${MAX_USERS} contas.`)
-    : t(`Registration is closed: all ${MAX_USERS} places are taken. If you already have an account, sign in as usual.`, `O registo está fechado: os ${MAX_USERS} lugares estão ocupados. Se já tens conta, entra como sempre.`);
+    ? t("Free. Currently open to users in Portugal.", "Grátis. Atualmente aberto a utilizadores em Portugal.")
+    : t("Registration is closed for now. If you already have an account, sign in as usual.", "O registo está fechado de momento. Se já tens conta, entra como sempre.");
 
   return (
     <>
@@ -151,14 +150,14 @@ export function Landing() {
             <div>
               <h2 className="text-5xl font-semibold leading-none tracking-tight sm:text-7xl">{t("It's free", "É grátis")}</h2>
               <p className="mt-5 max-w-md text-pretty text-lg leading-relaxed">
-                {t(`No subscription, no paid version and no card to give. It's a personal project, with ${MAX_USERS} places in all.`, `Sem mensalidade, sem versão paga e sem cartão para dar. É um projeto pessoal, com ${MAX_USERS} lugares ao todo.`)}
+                {t("No subscription, no paid version and no card to give. It's a personal project.", "Sem mensalidade, sem versão paga e sem cartão para dar. É um projeto pessoal.")}
               </p>
             </div>
             <div>
               <h3 className="text-xl font-semibold">{t("To start", "Para começar")}</h3>
               <ol className="mt-4 list-decimal space-y-3 pl-5 text-base leading-relaxed marker:font-semibold">
                 <li>{t("You need a BYD app account with your car in it.", "Precisas de uma conta da app da BYD com o teu carro.")}</li>
-                <li>{t("Sign in with that same e-mail and password. Your place is created the first time.", "Entra com esse mesmo e-mail e palavra-passe. O teu lugar é criado na primeira vez.")}</li>
+                <li>{t("Sign in with that same e-mail and password. Your account is created the first time.", "Entra com esse mesmo e-mail e palavra-passe. A tua conta é criada na primeira vez.")}</li>
                 <li>{t("The history starts then. Earlier trips and charges don't appear.", "O histórico começa nessa altura. As viagens e cargas anteriores não aparecem.")}</li>
               </ol>
               <div className="mt-7">{enter("bg-accent-ink text-white")}</div>
