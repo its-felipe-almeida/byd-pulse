@@ -3,6 +3,7 @@ import { pullLines, stored } from "@/lib/cloud/mirror";
 import type { NextRequest } from "next/server";
 import { TRAVEL_NOTE } from "@/lib/settings/schema";
 import { CLOUD } from "@/lib/cloud/queue";
+import { withLastGps } from "@/lib/history/last-gps";
 import { historyFile } from "@/lib/history/store";
 import { travelMode } from "@/lib/settings/store";
 import { errorMessage, getOverview, peekOverview, vehicleParam } from "@/lib/byd/service";
@@ -25,12 +26,12 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/v
       await pullLines(historyFile(car.uid, car.vin), false);
       hit = peekOverview(car.uid, car.vin);
     }
-    if (hit) return Response.json(visibleOverview(car.admin, hit));
+    if (hit) return Response.json(visibleOverview(car.admin, await withLastGps(car.uid, hit)));
     return peek ? new Response(null, { status: 204 }) : Response.json({ error: TRAVEL_NOTE }, { status: 409 });
   }
   try {
     const data = await (CLOUD ? readCar(car.uid, car.vin, force) : getOverview(car.uid, car.vin, force));
-    return Response.json(visibleOverview(car.admin, data));
+    return Response.json(visibleOverview(car.admin, await withLastGps(car.uid, data)));
   } catch (err) {
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }

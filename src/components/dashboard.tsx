@@ -393,7 +393,7 @@ function Overview({ data, searches }: { data: OverviewResponse; searches: number
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       <SectionTitle>{t("Location and consumption", "Localização e consumo")}</SectionTitle>
-      <LocationCard gps={data.gps} error={data.errors.gps} />
+      <LocationCard gps={data.gps} last={data.lastGps} error={data.errors.gps} />
       <ConsumptionCard energy={data.energy} rt={rt} error={data.errors.energy} />
       <DistributionCard energy={data.energy} />
 
@@ -520,17 +520,22 @@ function ConsumptionCard({ energy, rt, error }: { energy: Json | null; rt: Json 
   );
 }
 
-function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
-  const { t, timeAgo } = useI18n();
-  const lat = num(gps?.latitude);
-  const lon = num(gps?.longitude);
-  const valid = lat !== null && lon !== null && !(lat === 0 && lon === 0);
+function LocationCard({ gps, last, error }: { gps: Json | null; last?: OverviewResponse["lastGps"]; error?: string }) {
+  const { t, timeAgo, fmtDate } = useI18n();
+  const nowLat = num(gps?.latitude);
+  const nowLon = num(gps?.longitude);
+  const current = nowLat !== null && nowLon !== null && !(nowLat === 0 && nowLon === 0);
+  // Without a position in this reading, the last one stored, always with its time.
+  const old = current ? null : (last ?? null);
+  const lat = old ? old.lat : nowLat;
+  const lon = old ? old.lon : nowLon;
+  const valid = lat !== null && lon !== null && (current || old !== null);
   return (
     <Card
       title={t("Location", "Localização")}
       icon={<IconPin size={16} />}
       className="md:col-span-2 xl:col-span-1"
-      subtitle={gps ? `GPS ${timeAgo(gps.gpsTimeStamp ?? gps.time)}` : undefined}
+      subtitle={old ? `${t("Last known location", "Última localização conhecida")} · ${timeAgo(old.t)}` : current ? `GPS ${timeAgo(gps?.gpsTimeStamp ?? gps?.time)}` : undefined}
       error={error}
       action={
         valid ? (
@@ -546,6 +551,15 @@ function LocationCard({ gps, error }: { gps: Json | null; error?: string }) {
     >
       {valid ? (
         <div className="flex flex-1 flex-col">
+          {old ? (
+            <p className="mb-3 flex items-start gap-1.5 text-xs leading-snug text-ink-2">
+              <IconAlert size={14} className="mt-px shrink-0 text-warning" />
+              <span>
+                {t("The car didn't send its current position. This one was recorded on", "O carro não enviou a posição atual. Esta foi registada em")}{" "}
+                <span className="font-semibold text-ink">{fmtDate(old.t)}</span>.
+              </span>
+            </p>
+          ) : null}
           <div className="private-text">
             <TripMap points={[{ lat, lon }]} height={210} />
           </div>

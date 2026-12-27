@@ -60,6 +60,7 @@ export async function fakeByd(accounts, dir) {
       return { code: "8002", message: "not yours" };
     }
     if (endpoint.includes("RealTime")) return ok(realtime(car));
+    if (endpoint.includes("Gps") && car.noGps) return { code: "6051", message: "no gps" };
     if (endpoint.includes("Gps") && car.gpsByPush) {
       // What the real one often does: nothing useful over HTTP, the position by MQTT.
       if (endpoint.endsWith("getGpsInfo")) setTimeout(() => send(a.email, { event: "remoteControl", vin: inner.vin, data: { respondData: { res: 2, data: { latitude: car.lat, longitude: -9.1, gpsTimeStamp: Math.floor(Date.now() / 1000) } } } }), 300);
@@ -125,6 +126,7 @@ export async function fakeByd(accounts, dir) {
       const msg = { event: "vehicleInfo", vin, data: { respondData: { time: Math.floor(Date.now() / 1000) + 1, ...fields } } };
       subscribers.get(a.userId)({ cmd: "publish", topic: `oversea/res/${a.userId}`, qos: 0, retain: false, dup: false, payload: aesEncryptHex(JSON.stringify(msg), md5Hex(a.tokens.encryToken)) });
     },
+    send,
     session: (email) => ({ userId: accounts[email].userId, contentKey: md5Hex(accounts[email].tokens.encryToken), signKey: md5Hex(accounts[email].tokens.signToken), signToken: accounts[email].tokens.signToken, createdAt: Date.now() }),
     close() {
       api.close();

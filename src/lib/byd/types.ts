@@ -1,3 +1,5 @@
+import type { LastGps } from "@/lib/history/analytics";
+
 export type Json = Record<string, unknown>;
 
 /** Everything the dashboard shows for one car. Raw BYD payloads are kept as-is. */
@@ -6,6 +8,8 @@ export interface VehicleOverview {
   vehicle: Json;
   realtime: Json | null;
   gps: Json | null;
+  /** When gps has no position: the last one stored, and when it was taken (null when there was never one). */
+  lastGps?: LastGps | null;
   energy: Json | null;
   charging: Json | null;
   maintenance: Json[] | null;

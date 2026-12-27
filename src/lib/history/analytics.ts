@@ -239,6 +239,24 @@ export function fixFromGps(gps: unknown, at: number): GpsFix | null {
   return { t: at, lat, lon, gpsT };
 }
 
+/** A stored position and when the car's GPS took it (or, without that, when it was received). */
+export interface LastGps {
+  lat: number;
+  lon: number;
+  t: number;
+}
+
+/** The newest position among the readings and the GPS replies of the event log. */
+export function newestFix(snaps: Snapshot[], replies: (GpsFix | null)[]): LastGps | null {
+  let best: LastGps | null = null;
+  for (const p of [...snaps, ...replies]) {
+    if (p?.lat == null || p.lon == null) continue;
+    const t = p.gpsT ?? p.t;
+    if (!best || t > best.t) best = { lat: p.lat, lon: p.lon, t };
+  }
+  return best;
+}
+
 const hasPos = (s: Snapshot | undefined): s is Snapshot & { lat: number; lon: number } => !!s && s.lat != null && s.lon != null;
 
 /**

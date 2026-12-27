@@ -82,6 +82,8 @@ With Travel Mode on, any request without `refresh=1&manual=1` returns what the s
 
 The answer follows the `VehicleOverview` type, in [`types.ts`](../src/lib/byd/types.ts). The `realtime`, `gps`, `energy`, `charging`, `maintenance` and `notifications` sections carry BYD's original fields, or `null` if they fail. The reason for each failure is in `errors`.
 
+When `gps` has no position, `lastGps` has the last one stored, from the readings or the event log: `{"lat", "lon", "t"}`, with `t` in milliseconds, or `null` if there was never one. Finding it doesn't contact the car.
+
 Only the administrator gets every field, with `"allData": true`. Everyone else gets only the ones that the cards on Now show, chosen in [`visible.ts`](../src/lib/byd/visible.ts). The same goes for the list of cars and for the `patch` in live events. BYD's original payloads, in the `raw` field of events and readings, also go only to the administrator.
 
 On Vercel there is only one reading at a time per person. If another is in progress, it waits up to 45 seconds and, if that one brought new data, uses it. If its turn doesn't come, it answers `502` and asks to try again in a minute.

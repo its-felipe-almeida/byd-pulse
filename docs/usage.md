@@ -81,7 +81,7 @@ Background readings appear when you come back to the tab. On a computer, they ap
 
 | Card | Contents |
 |---|---|
-| Location | Last GPS position on a map, with a link to Google Maps |
+| Location | GPS position on a map, with a link to Google Maps. When the latest reading has no position, it shows the last known one, says so, and gives the date and time it was recorded |
 | Consumption | Overall average and last 50 km, worked out by BYD |
 | Where the energy went | Driving, climate, electronics and other, over the last 50 km |
 | Doors and locks | Doors, locks, boot, bonnet, windows and sentry mode |
