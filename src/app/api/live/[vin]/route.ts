@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vi
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
   const { uid, vin, admin } = car;
-  const backlog = () => recentEvents(uid, vin, 200).map((e) => ({ ...e, patch: undefined }));
+  const backlog = () => recentEvents(uid, vin, 200).map((e) => visibleEvent(admin, { ...e, patch: undefined }));
   if (CLOUD) {
     // Events of one server do not reach a page connected to another, and an open connection uses up the free plan.
     // The page gets the log once and asks again when it is looked at (see useLive).

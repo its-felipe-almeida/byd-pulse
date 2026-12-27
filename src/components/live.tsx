@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
+import { isLocationReply } from "@/lib/live/location";
 import { changeRows } from "@/lib/live/pairs";
 import type { FieldChange, LiveEvent } from "@/lib/live/types";
 import { num } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
 import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconBell, IconChevron, IconX } from "./icons";
-import { Segmented } from "./ui";
+import { AdminMark, Segmented } from "./ui";
 import { useI18n } from "./language";
 
 export type LiveStatus = "connecting" | "open" | "snapshot" | "closed";
@@ -171,14 +172,6 @@ export const EVENT_TITLE: Record<string, Pair> = {
   encrypted: pair("Encrypted message", "Mensagem cifrada"),
   settings: pair("Settings", "Definições"),
 };
-
-/** True when a remoteControl push is only BYD's reply to our location request, not a command. */
-function isLocationReply(ev: LiveEvent): boolean {
-  if (ev.event !== "remoteControl") return false;
-  const raw = ev.raw as { data?: { respondData?: { data?: Record<string, unknown> } } } | undefined;
-  const d = raw?.data?.respondData?.data;
-  return !!d && ("latitude" in d || "longitude" in d);
-}
 
 /** Type label of an event, e.g. "Estado do veículo". */
 export function eventTitle(ev: LiveEvent, { t }: I18n): string {
@@ -447,6 +440,7 @@ export function EventItem({ ev }: { ev: LiveEvent }) {
       {ev.raw !== undefined ? (
         <div className="mt-2">
           <button onClick={() => setRaw((r) => !r)} className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline pointer-coarse:py-2" aria-expanded={raw}>
+            <AdminMark />
             {raw ? t("Hide data", "Esconder dados") : t("See received data", "Ver dados recebidos")}
             <IconChevron size={12} className={raw ? "rotate-180" : ""} />
           </button>

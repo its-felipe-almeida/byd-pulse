@@ -99,7 +99,8 @@ test("two people with the same car keep separate readings, history and events", 
   assert.equal(e.json.vehicle.autoAlias, `carro de ${EVA}`);
   assert.equal(e.json.realtime.elecPercent, 41);
   const log = await app.request(`/api/events/${CAR_A}`, { cookie: eva });
-  assert.doesNotMatch(log.text, /MARCA-ANA/);
+  assert.ok(log.json.events.length > 0);
+  assert.doesNotMatch(log.text, /MARCA/);
 });
 
 test("settings are personal, and the owner's .env.local values stay with the owner", async () => {
@@ -119,9 +120,9 @@ test("live events reach only the person BYD sent them to", async () => {
   const [a, r, e] = await Promise.all([app.listen(CAR_A, ana), app.listen(CAR_B, rui), app.listen(CAR_A, eva)]);
   byd.push(ANA, CAR_A, { elecPercent: 40, note: "AVISO-ANA" });
   byd.push(RUI, CAR_B, { elecPercent: 61, note: "AVISO-RUI" });
-  await until(() => a.text.includes("AVISO-ANA") && r.text.includes("AVISO-RUI"), "avisos em direto");
+  await until(() => a.text.includes("AVISO-ANA") && r.text.includes('"to":61'), "avisos em direto");
   assert.doesNotMatch(a.text, /AVISO-RUI|MARCA-RUI|MARCA-EVA/);
-  assert.doesNotMatch(r.text, /AVISO-ANA|MARCA-ANA/);
+  assert.doesNotMatch(r.text, /AVISO|MARCA|"raw"/, "a guest gets the change, not the payload");
   assert.doesNotMatch(e.text, /AVISO|MARCA-ANA/);
   for (const s of [a, r, e]) s.stop();
 });

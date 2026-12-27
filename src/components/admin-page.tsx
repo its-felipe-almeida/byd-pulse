@@ -8,7 +8,7 @@ import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconBolt, IconChart, IconExternal, IconPlug } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { PeopleCard, peopleCall, type PeopleState } from "./people-card";
-import { Card, Notice, Pill, Row, SkeletonCard, Stat, type Tone } from "./ui";
+import { AdminMark, Card, Notice, Pill, Row, SkeletonCard, Stat, type Tone } from "./ui";
 import { useI18n } from "./language";
 
 /** Database size included in the free plan of Supabase. */
@@ -35,8 +35,13 @@ export function AdminPage() {
       <AppHeader current="admin" />
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Administration", "Administração")}</h1>
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {t("Administration", "Administração")} <AdminMark tag />
+          </h1>
           <p className="mt-1.5 text-sm text-ink-2">{t("Who uses the dashboard and how it is running. Only you can see this page.", "Quem usa o painel e como está a correr. Só tu vês esta página.")}</p>
+          <p className="mt-1.5 text-sm text-ink-2">
+            <AdminMark /> {t("On the other pages, this shield marks what only you see: other people don't get those options or that data.", "Nas outras páginas, este escudo marca o que só tu vês: as outras pessoas não têm essas opções nem recebem esses dados.")}
+          </p>
         </div>
 
         {error ? (

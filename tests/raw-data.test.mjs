@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SHOWN, visibleEvent, visibleOverview, visibleVehicles } from "../src/lib/byd/visible.ts";
+import { SHOWN, visibleEvent, visibleOverview, visibleReading, visibleVehicles } from "../src/lib/byd/visible.ts";
+import { isLocationReply } from "../src/lib/live/location.ts";
 import { bydMinutesLeft, chargeLimit, chargeStatus } from "../src/lib/format.ts";
 import { sampleOverview } from "./sample-car.mjs";
 
@@ -39,6 +40,17 @@ test("a live event does not bring the other fields back", () => {
   const ev = { patch: { realtime: { elecPercent: 50, secretField: "BRUTO" } } };
   assert.deepEqual(visibleEvent(false, ev).patch, { realtime: { elecPercent: 50 } });
   assert.equal(visibleEvent(true, ev), ev);
+});
+
+test("events and readings go without BYD's payload, except to the administrator", () => {
+  const push = { id: 1, event: "remoteControl", changes: [], raw: { data: { respondData: { data: { latitude: 1, secretField: "BRUTO" } } } } };
+  const seen = visibleEvent(false, push);
+  assert.deepEqual(seen, { id: 1, event: "remoteControl", changes: [], location: true });
+  assert.ok(isLocationReply(push) && isLocationReply(seen), "still called a location, not a command");
+  const command = visibleEvent(false, { event: "remoteControl", changes: [], raw: { data: {} } });
+  assert.equal(isLocationReply(command), false);
+  assert.deepEqual(visibleReading(false, { t: 1, soc: 50, raw: { realtime: {} } }), { t: 1, soc: 50 });
+  assert.equal(visibleReading(true, push), push);
 });
 
 test("every field the cards read is sent to everybody", () => {

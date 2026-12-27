@@ -7,6 +7,7 @@ import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconChevron, IconData, IconSearch } from "./icons";
 import { isSensitive } from "./sensitive";
 import { useI18n } from "./language";
+import { AdminMark } from "./ui";
 
 const SECTIONS: [keyof VehicleOverview, Pair][] = [
   ["realtime", pair("Real-time telemetry", "Telemetria em tempo real")],
@@ -65,7 +66,9 @@ export function RawData({ data, startOpen = false }: { data: VehicleOverview; st
             <IconData size={16} />
           </span>
           <div>
-            <h2 className="text-[15px] font-semibold leading-tight">{t("All data", "Todos os dados")}</h2>
+            <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold leading-tight">
+              {t("All data", "Todos os dados")} <AdminMark tag />
+            </h2>
             <p className="mt-1 text-xs text-ink-2">{t(`${total} raw fields returned by BYD's cloud, for diagnosis`, `${total} campos em bruto devolvidos pela nuvem da BYD, para diagnóstico`)}</p>
           </div>
         </div>

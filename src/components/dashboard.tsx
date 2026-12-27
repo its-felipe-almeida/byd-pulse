@@ -26,7 +26,7 @@ import {
   IconUnlock,
   IconWrench,
 } from "./icons";
-import { Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
+import { AdminMark, Card, EmptyState, Pill, Row, Stat, useTick } from "./ui";
 import { RawData } from "./raw-data";
 import { AppHeader, Footer, VehicleSelect, appOpenInfo, useAdminHint } from "./nav";
 import { LiveEvents, LiveToast, announceRead, applyPatch, useLive } from "./live";
@@ -327,6 +327,7 @@ export function Dashboard() {
         {allData ? (
           <button onClick={search} disabled={!data} className="tool disabled:opacity-60" title={t("Search all data", "Pesquisar em todos os dados")} aria-label={t("Search all data", "Pesquisar em todos os dados")}>
             <IconSearch size={21} />
+            <AdminMark corner />
           </button>
         ) : null}
         <LiveEvents events={live.events} status={live.status} backlogMax={live.backlogMax} />

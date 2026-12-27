@@ -1,4 +1,6 @@
+import type { Snapshot } from "@/lib/history/types";
 import type { LiveEvent } from "@/lib/live/types";
+import { isLocationReply } from "../live/location.ts";
 import type { Json, VehicleOverview } from "./types";
 
 /**
@@ -71,9 +73,21 @@ export function visibleOverview<T extends VehicleOverview>(admin: boolean, data:
   };
 }
 
-/** The same for the fields a live event merges into the page. The event itself (changes, raw) is shown to its owner in Eventos. */
+/** The same for an event: its text and changes, and the fields it merges into the page, without BYD's payload. */
 export function visibleEvent(admin: boolean, ev: LiveEvent): LiveEvent {
-  if (admin || !ev.patch) return ev;
-  const { realtime: rt, charging: ch } = ev.patch;
-  return { ...ev, patch: { ...(rt ? { realtime: pick(rt, SHOWN.realtime) } : {}), ...(ch ? { charging: charging(ch) } : {}) } };
+  if (admin) return ev;
+  const { raw: _raw, patch, ...event } = ev;
+  void _raw;
+  if (isLocationReply(ev)) event.location = true;
+  if (!patch) return event;
+  const { realtime: rt, charging: ch } = patch;
+  return { ...event, patch: { ...(rt ? { realtime: pick(rt, SHOWN.realtime) } : {}), ...(ch ? { charging: charging(ch) } : {}) } };
+}
+
+/** The same for a stored reading: its values, without BYD's reply. */
+export function visibleReading(admin: boolean, reading: Snapshot): Snapshot {
+  if (admin) return reading;
+  const { raw: _raw, ...rest } = reading;
+  void _raw;
+  return rest;
 }

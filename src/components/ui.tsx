@@ -2,7 +2,29 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "./language";
-import { IconAlert, IconCheck, IconInfo, IconX } from "./icons";
+import { IconAdmin, IconAlert, IconCheck, IconInfo, IconX } from "./icons";
+
+/**
+ * The one sign of what only the administrator sees: the shield of Administração, in violet. Beside a button it is
+ * the shield alone; `tag` adds the word, for a section or a page; `corner` puts it on a round button.
+ */
+export function AdminMark({ tag = false, corner = false }: { tag?: boolean; corner?: boolean }) {
+  const { t } = useI18n();
+  const note = t("Only the administrator sees this", "Só o administrador vê isto");
+  if (tag)
+    return (
+      <span data-admin title={note} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#c9b3ff]/15 px-2 py-0.5 align-middle text-[11px] font-semibold leading-4 tracking-normal text-[#c9b3ff] ring-1 ring-inset ring-[#c9b3ff]/40">
+        <IconAdmin size={12} />
+        {t("Admin only", "Só admin")}
+      </span>
+    );
+  return (
+    <span data-admin title={note} className={`shrink-0 text-[#c9b3ff] ${corner ? "absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#1c2733] ring-1 ring-[#c9b3ff]/50" : "inline-flex"}`}>
+      <IconAdmin size={corner ? 13 : 14} style={corner ? { width: 13, height: 13 } : undefined} />
+      <span className="sr-only">{note}</span>
+    </span>
+  );
+}
 
 export function Card({
   title,

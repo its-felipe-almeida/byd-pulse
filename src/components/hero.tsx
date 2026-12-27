@@ -12,6 +12,7 @@ import { ChargeSimulator } from "./charge-simulator";
 import { useAdminHint } from "./nav";
 import { IconAlert, IconBattery, IconBolt, IconCar, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 import { useI18n } from "./language";
+import { AdminMark } from "./ui";
 
 const d = (s: number) => ({ "--d": `${s}s` }) as CSSProperties;
 
@@ -124,6 +125,7 @@ export function Hero({
             <Link href="/admin" className="chip a-rise" style={d(0.47)} title={t("See why in Administration", "Ver o motivo na Administração")}>
               <IconAlert size={15} className="text-warning" />
               {next.text}
+              <AdminMark />
             </Link>
           ) : (
             <span className="chip a-rise tabular" style={d(0.47)}>

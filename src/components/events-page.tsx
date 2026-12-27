@@ -9,7 +9,7 @@ import { problem } from "@/lib/i18n";
 import { IconBell, IconSearch } from "./icons";
 import { EVENT_TITLE, ORIGIN, STALE_NOTE, eventTitle, EventItem, OriginTag, StatusDot, originOf, type Origin, dayLabel, headline, describeChanges, liveLabel, useLive } from "./live";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
-import { EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
+import { AdminMark, EmptyState, Notice, Segmented, SkeletonCard } from "./ui";
 import { useI18n } from "./language";
 
 type Period = "1d" | "7d" | "30d" | "all";
@@ -27,6 +27,8 @@ export function EventsPage() {
   const [vin, setVin] = useState<string | null>(null);
   const [stored, setStored] = useState<LiveEvent[] | null>(null);
   const [truncated, setTruncated] = useState(false);
+  /** The answer has BYD's payloads: only the administrator's, who may also export. */
+  const [raw, setRaw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("7d");
   const [source, setSource] = useState<string>("all");
@@ -57,10 +59,11 @@ export function EventsPage() {
     const since = PERIOD_MS[period] ? Date.now() - PERIOD_MS[period] : 0;
     fetch(`/api/events/${encodeURIComponent(vin)}?since=${since}`)
       .then((r) => r.json())
-      .then((res: { events: LiveEvent[]; truncated: boolean; error?: string }) => {
+      .then((res: { events: LiveEvent[]; truncated: boolean; raw?: boolean; error?: string }) => {
         if (res.error) throw new Error(res.error);
         setStored(res.events);
         setTruncated(res.truncated);
+        setRaw(!!res.raw);
       })
       .catch((e: Error) => {
         track("load_error", { page: "events" });
@@ -142,13 +145,16 @@ export function EventsPage() {
               {liveLabel(live.status, loc)} · {t("everything the server received from the car and from BYD", "tudo o que o servidor recebeu do carro e da BYD")}
             </p>
           </div>
-          <button
-            onClick={exportJson}
-            disabled={!filtered.length}
-            className="h-9 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-          >
-            {t("Export JSON", "Exportar JSON")}
-          </button>
+          {raw ? (
+            <button
+              onClick={exportJson}
+              disabled={!filtered.length}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+            >
+              <AdminMark />
+              {t("Export JSON", "Exportar JSON")}
+            </button>
+          ) : null}
         </div>
 
         <div className="mb-4">

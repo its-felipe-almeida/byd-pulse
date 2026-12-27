@@ -26,6 +26,8 @@ export interface LiveEvent {
   changes: FieldChange[];
   /** Fields to merge into the page's data. */
   patch?: { realtime?: Json; charging?: Json };
-  /** The payload as received (decrypted for MQTT). */
+  /** The payload as received (decrypted for MQTT). Only the administrator's browser gets it (byd/visible.ts). */
   raw?: unknown;
+  /** Stands for `raw` in what other people get: this push only brought the location. */
+  location?: true;
 }

@@ -18,7 +18,7 @@ const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = 
   { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} /> },
   { id: "settings", href: "/settings", label: pair("Settings", "Definições"), icon: <IconGear size={23} /> },
 ];
-const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} /> };
+const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} className="text-[#c9b3ff]" /> };
 
 const never = () => () => {};
 /** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
