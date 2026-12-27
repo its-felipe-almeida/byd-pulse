@@ -9,7 +9,7 @@ import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView }
 import { problem } from "@/lib/i18n";
 import { pair, type Pair } from "@/lib/i18n/lang";
 import { LanguageSwitch, useI18n } from "./language";
-import { IconBattery, IconCar, IconChart, IconGlobe, IconLock, IconRefresh } from "./icons";
+import { IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconRefresh } from "./icons";
 import { AppHeader, Footer } from "./nav";
 import { Card, Notice, Row, SkeletonCard } from "./ui";
 
@@ -158,6 +158,11 @@ export function SettingsPage() {
             <AnalyticsCard />
           </div>
         )}
+
+        {/* Outside the settings that come from the server: help is needed most when they fail to load. */}
+        <div className="mt-4">
+          <SupportCard />
+        </div>
       </main>
 
       {dirty.length ? (
@@ -325,6 +330,30 @@ function AnalyticsCard() {
         <div className="self-start sm:pt-0.5">
           <Switch id="s-analytics" on={on} onChange={setConsent} />
         </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Where to ask for help: the contact form on the developer's own site. */
+function SupportCard() {
+  const { t } = useI18n();
+  return (
+    <Card title={t("Support", "Suporte")} subtitle={t("For questions, problems or suggestions about BYD Pulse.", "Para dúvidas, problemas ou sugestões sobre o BYD Pulse.")} icon={<IconHelp size={16} />}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <p className="min-w-0 flex-1 text-sm text-ink-2">
+          {t("Write to the developer, Felipe Almeida. Say what happened and on which page, but never send your BYD password.", "Escreve ao programador, Felipe Almeida. Diz o que aconteceu e em que página, mas nunca envies a tua palavra-passe da BYD.")}
+        </p>
+        <a
+          href="https://felipealmeida.xyz/#contact"
+          target="_blank"
+          rel="noopener"
+          data-testid="support"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line-strong transition hover:bg-surface-2 sm:h-10"
+        >
+          {t("Contact the developer", "Contactar o programador")}
+          <IconExternal size={15} />
+        </a>
       </div>
     </Card>
   );

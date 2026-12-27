@@ -37,7 +37,7 @@ flowchart LR
 | **Now** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
 | **History** | `/history` | Charges, trips, consumption, costs and route maps |
 | **Events** | `/events` | A log of everything the server received from the car and from BYD, with filters |
-| **Settings** | `/settings` | Language, account, Travel Mode, updates, battery and costs |
+| **Settings** | `/settings` | Language, account, Travel Mode, updates, battery, costs and support |
 | **Administration** | `/admin` | People with access, how the dashboard is running, integrations and space used in Supabase. Administrator only |
 | **Sign in** | `/login` | Sign in with the BYD app account |
 

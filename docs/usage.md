@@ -163,6 +163,10 @@ The first card. It sets the [language of the pages](#language) in this browser, 
 
 Only appears if [Firebase Analytics](analytics.md) is set up. **Usage statistics** turns the counting of pages and buttons on or off in this browser. It is the same choice the dashboard asks for after login, and it applies at once.
 
+### Support
+
+The last card. **Contact the developer** opens the contact form at [felipealmeida.xyz](https://felipealmeida.xyz/#contact) in a new tab. It stays on the page even if the settings can't be loaded. The dashboard sends nothing along with it.
+
 ## Administration (`/admin`)
 
 For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Now.
