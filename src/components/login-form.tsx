@@ -119,7 +119,11 @@ export function LoginForm() {
           <LanguageSwitch />
         </div>
         <div className="mb-7 flex flex-col items-center text-center">
-          <AppMark className="h-14 w-14" />
+          {/* A full load on purpose: this page has no background photo, and the public one picks it while loading. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" aria-label={t("What BYD Pulse is", "O que é o BYD Pulse")}>
+            <AppMark className="h-14 w-14" />
+          </a>
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t("Sign in to BYD Pulse", "Entrar no BYD Pulse")}</h1>
           <p className="mt-1.5 text-sm text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
         </div>

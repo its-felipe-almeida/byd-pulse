@@ -65,7 +65,6 @@ const nextConfig: NextConfig = {
       { source: "/eventos", destination: "/events", permanent: true },
       { source: "/definicoes", destination: "/settings", permanent: true },
       { source: "/configuracoes", destination: "/settings", permanent: true },
-      { source: "/", destination: "/home", permanent: false },
       { source: "/now", destination: "/home", permanent: false },
       { source: "/agora", destination: "/home", permanent: false },
     ];

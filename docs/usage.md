@@ -2,13 +2,19 @@
 
 What each page shows and how to read the values. To change how it behaves, see [Configuration](configuration.md).
 
+## The public page (`/`)
+
+The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, and what to know before giving it a BYD password. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Now.
+
+Its pictures are of the app itself, with a made-up car. The logo on the login page leads there.
+
 ## Signing in and out
 
 Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked, and so is signing in by mobile phone.
 
 The first time you sign in, your account is created. There is no separate registration form. A notice on the page says that the dashboard is currently open to users in Portugal, with a link to contact the developer from another country. It is only text: nothing checks the country. When there are no places left, it says instead that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
 
-You stay signed in on that browser for 30 days. Every page needs you to be signed in.
+You stay signed in on that browser for 30 days. Every page except the public one needs you to be signed in.
 
 The footer of every page, login included, says that BYD Pulse isn't an official BYD app and who developed it.
 
@@ -20,7 +26,7 @@ If you change your password in the BYD app, sign out and sign in again with the 
 
 The dashboard is in English and Portuguese. It opens in English until you choose otherwise, whatever language your browser uses.
 
-You can change it in two places: at the top of the login page, and in the **Language** card, the first one in Settings. The page changes at once, without reloading or contacting the car. Dates, numbers and prices follow the language too.
+You can change it in three places: at the top of the public page, at the top of the login page, and in the **Language** card, the first one in Settings. The page changes at once, without reloading or contacting the car. Dates, numbers and prices follow the language too.
 
 This browser remembers the choice for 400 days, even after you sign out. Each person and each device has their own. Clearing the site's cookies takes it back to English.
 

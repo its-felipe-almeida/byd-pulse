@@ -319,6 +319,7 @@ test("without Supabase nothing is answered as if it was saved", { skip }, async 
   down = true;
   assert.equal((await a.request("/api/settings", { cookie: ana })).status, 503);
   assert.equal((await a.request("/home", { cookie: ana })).status, 503);
+  assert.equal((await a.request("/")).status, 200, "the public page doesn't need the database");
   down = false;
   assert.equal((await a.request("/api/settings", { cookie: ana })).status, 200);
 });

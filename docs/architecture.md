@@ -122,6 +122,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Settings page, generated from `schema.ts` |
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
 | [`people-card.tsx`](../src/components/people-card.tsx) | People card, in Administration |
+| [`landing.tsx`](../src/components/landing.tsx) | Public page at the site's address, with pictures from `src/assets/landing` |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Login form |
 | [`live.tsx`](../src/components/live.tsx) | Real-time connection, events panel and readable field names |
 | [`nav.tsx`](../src/components/nav.tsx) | Sidebar, header, footer, and redirecting when the session ends |

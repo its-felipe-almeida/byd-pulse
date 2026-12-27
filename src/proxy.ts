@@ -8,8 +8,8 @@ import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
-/** Pages and files anyone may open: the login page and what it needs. /api/cron asks for its own secret. */
-const PUBLIC = [/^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
+/** Pages and files anyone may open: the public page, the login page and what it needs. /api/cron asks for its own secret. */
+const PUBLIC = [/^\/$/, /^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
 
 function basicPassword(header: string): string | null {
   if (!header.startsWith("Basic ")) return null;
@@ -18,8 +18,8 @@ function basicPassword(header: string): string | null {
 
 /**
  * Every page and API needs a signed-in session (see /login), because the
- * dashboard shows the car's location and can change its settings. No
- * exceptions. Which person it is, and what they may see, is
+ * dashboard shows the car's location and can change its settings. The only
+ * exceptions are in PUBLIC, and none of them shows anything about a car. Which person it is, and what they may see, is
  * decided again in each API route. DASHBOARD_PASSWORD in .env.local still adds
  * HTTP Basic auth in front, as before. Requests that another site makes
  * through the browser are refused here, for every route.
@@ -41,9 +41,13 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
   const open = PUBLIC.some((r) => r.test(pathname));
+  // The public page and the login page: whoever is signed in goes on to the dashboard.
+  const front = /^\/(login\/?)?$/.test(pathname);
+  // Visitors without a session see the public page without a question to Supabase, also when it can't be reached.
+  if (pathname === "/" && !request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   let cloudError = cloudProblem();
   // Who is signed in comes from Supabase. Public files do not need it, and API routes check again by themselves.
-  if (CLOUD && !cloudError && (!open || /^\/login\/?$/.test(pathname))) {
+  if (CLOUD && !cloudError && (!open || front)) {
     await pullDocs().catch((err: Error) => {
       console.error("[byd-pulse] Supabase:", err.message);
       cloudError = `Não foi possível chegar aos dados do painel: ${err.message}`;
@@ -58,11 +62,10 @@ export async function proxy(request: NextRequest) {
   if ((isApi && crossSite(request.headers)) || (!reads && !sameOrigin(request.headers))) {
     return NextResponse.json({ error: "Pedido recusado" }, { status: 403 });
   }
-  const login = /^\/login\/?$/.test(pathname);
-  if (open && !login) return NextResponse.next();
+  if (open && !front) return NextResponse.next();
   const user = sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
 
-  if (login) {
+  if (front) {
     return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
   }
   if (user) {
@@ -79,7 +82,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: "Sessão terminada. Entra de novo.", login: true }, { status: 401 });
   }
   const to = new URL("/login", request.url);
-  if (pathname !== "/" && pathname !== "/home") to.searchParams.set("next", pathname + search);
+  if (pathname !== "/home") to.searchParams.set("next", pathname + search);
   return NextResponse.redirect(to);
 }
 

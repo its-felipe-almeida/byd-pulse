@@ -192,6 +192,8 @@ test("English until a language is chosen, and the page already comes in the chos
   assert.match(pt, /<html lang="pt-PT"/);
   assert.match(pt, /Entrar no BYD Pulse/);
   assert.equal(pt.match(/<title>/g).length, 1);
+  assert.match((await page("/")).html, /It(&#x27;|')s free/);
+  assert.match((await page("/", "byd_lang=pt")).html, /É grátis/);
   assert.match((await page("/login", "byd_lang=xx")).html, /<html lang="en-GB"/);
   assert.equal(JSON.parse((await page("/manifest.webmanifest?lang=pt")).html).lang, "pt-PT");
   assert.equal(JSON.parse((await page("/manifest.webmanifest")).html).lang, "en-GB");

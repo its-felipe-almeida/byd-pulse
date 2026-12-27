@@ -26,8 +26,8 @@ export function AnalyticsRoot() {
     if (answer === "granted") trackPage();
   }, [pathname, answer]);
 
-  // Not over the login form. Definições has the same choice in a card, and its save bar uses this place.
-  if (!ANALYTICS || answer !== "unknown" || pathname === "/login" || pathname === "/settings") return null;
+  // Not over the login form or the public page: it is asked after signing in. Definições has the same choice in a card, and its save bar uses this place.
+  if (!ANALYTICS || answer !== "unknown" || pathname === "/" || pathname === "/login" || pathname === "/settings") return null;
   return (
     <div className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 px-3 desk:bottom-4">
       <section aria-label={t("Usage statistics", "Estatísticas de utilização")} className="pop animate-in mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-line-strong p-4 sm:flex-row sm:items-center sm:gap-5">
