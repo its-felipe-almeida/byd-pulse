@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Pair } from "@/lib/i18n/lang";
-import { LanguageSwitch, Title, useI18n } from "./language";
+import { Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
 
 export const MESSAGE_BUTTON = "h-11 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-ink transition hover:brightness-105 inline-flex items-center";
@@ -19,10 +19,7 @@ export function MessagePage({ title, text, children }: { title: Pair; text: Pair
         <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t(title)}</h1>
         <p className="mb-6 mt-1.5 text-sm text-ink-2">{t(text)}</p>
         {children}
-        <div className="mt-8">
-          <LanguageSwitch />
-        </div>
-        <footer className="mt-5 px-1 text-xs text-ink-3">
+        <footer className="mt-8 px-1 text-xs text-ink-3">
           <Disclaimer />
         </footer>
       </div>

@@ -1,9 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { i18n, type I18n } from "@/lib/i18n";
 import { LANG_COOKIE, LANG_SECONDS, LANGS, LOCALE, asLang, type Lang } from "@/lib/i18n/lang";
-import { IconGlobe } from "./icons";
 import { Segmented } from "./ui";
 
 const Language = createContext<{ i: I18n; choose: (lang: Lang) => void } | null>(null);
@@ -46,25 +45,6 @@ export function LanguageProvider({ lang: initial, children }: { lang: Lang; chil
 
   const value = useMemo(() => ({ i: i18n(lang), choose }), [lang, choose]);
   return <Language.Provider value={value}>{children}</Language.Provider>;
-}
-
-/** In the menu of every page. The browser's own list, over the icon: it works the same by touch, mouse and keyboard. */
-export function LanguageMenu({ style }: { style?: CSSProperties }) {
-  const { i, choose } = useLanguage();
-  const label = i.t("Language", "Idioma");
-  return (
-    <label className="lang a-rise" title={label} style={style}>
-      <IconGlobe size={20} />
-      <span aria-hidden>{i.lang}</span>
-      <select aria-label={label} value={i.lang} onChange={(e) => choose(asLang(e.target.value))} data-testid="language">
-        {LANGS.map((l) => (
-          <option key={l.value} value={l.value} lang={LOCALE[l.value]}>
-            {l.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 }
 
 /** The two languages by name, for the login page and Definições. */

@@ -7,7 +7,7 @@ import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
 import { pair, type Pair } from "@/lib/i18n/lang";
-import { LanguageMenu, Title, useI18n } from "./language";
+import { Title, useI18n } from "./language";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
 
 export type Section = "live" | "history" | "events" | "settings" | "admin";
@@ -43,7 +43,6 @@ function Sidebar({ current }: { current: Section }) {
           </Link>
         ))}
       </nav>
-      <LanguageMenu style={{ "--d": ".64s" } as CSSProperties} />
       <LogoutButton />
     </div>
   );

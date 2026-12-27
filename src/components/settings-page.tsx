@@ -124,6 +124,11 @@ export function SettingsPage() {
           </div>
         ) : null}
 
+        {/* Outside the settings that come from the server: this is the only place to change it once signed in, even if they fail to load. */}
+        <div className="mb-4">
+          <LanguageCard />
+        </div>
+
         {!state ? (
           <div className="space-y-4">
             <SkeletonCard lines={5} />
@@ -150,7 +155,6 @@ export function SettingsPage() {
                 </div>
               </Card>
             ))}
-            <LanguageCard />
             <AnalyticsCard />
           </div>
         )}
@@ -290,7 +294,7 @@ function Field({
   );
 }
 
-/** This browser's language. Applies at once, like the button in the menu. */
+/** This browser's language. Applies at once, outside "Guardar alterações". */
 function LanguageCard() {
   const { t } = useI18n();
   return (
