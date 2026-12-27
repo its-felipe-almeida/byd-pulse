@@ -3,6 +3,7 @@ import { BydClient } from "@/lib/byd/client";
 import { hasAccount, loadConfig } from "@/lib/byd/config";
 import { errorMessage, keepVehicles, listVehicles, resetByd } from "@/lib/byd/service";
 import type { Json } from "@/lib/byd/types";
+import { changingPeople } from "@/lib/cloud/mirror";
 import { restartCollector } from "@/lib/history/collector";
 import { noteTravel } from "@/lib/history/travel";
 import { record } from "@/lib/live/bus";
@@ -36,18 +37,21 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
     }
   }
   if (!user) {
-    let joined: User;
+    // A BYD account is free, a place here is not: without a car there would be nothing to show.
+    if (!vehicles!.length) return { ok: false, error: "Esta conta BYD não tem nenhum carro associado." };
     try {
-      joined = addUser(changes.BYD_USERNAME!);
+      return await changingPeople(() => {
+        const joined = addUser(changes.BYD_USERNAME!);
+        saveSettings(joined.id, changes);
+        checked!.keepSession(joined.id);
+        keepVehicles(joined.id, vehicles!);
+        adoptLegacyHistory(joined);
+        restartCollector(joined.id);
+        return { ok: true, user: joined };
+      });
     } catch (err) {
       return { ok: false, error: (err as Error).message };
     }
-    saveSettings(joined.id, changes);
-    checked!.keepSession(joined.id);
-    keepVehicles(joined.id, vehicles!);
-    adoptLegacyHistory(joined);
-    restartCollector(joined.id);
-    return { ok: true, user: joined };
   }
   checked?.keepSession(user.id);
   // Values that already apply are left alone, so signing in again never contacts BYD.
@@ -55,7 +59,7 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
   const res = await applySettings(user.id, Object.fromEntries(Object.entries(changes).filter(([k, v]) => v === null || changed.includes(k) || account.includes(k))));
   if (!res.ok) return res;
   // A new password ends the sessions opened with the old one.
-  if (changed.includes("BYD_PASSWORD")) endSessions(user.id);
+  if (changed.includes("BYD_PASSWORD")) await changingPeople(() => endSessions(user.id));
   const now = getUser(user.id);
   return now ? { ok: true, user: now } : { ok: false, error: "O acesso deste e-mail mudou entretanto. Tenta de novo." };
 }

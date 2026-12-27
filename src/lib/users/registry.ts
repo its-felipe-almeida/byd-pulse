@@ -3,10 +3,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { CLOUD, noteDropUser } from "@/lib/cloud/queue";
 import { DATA_DIR, PRIVATE_DIR, writePrivate } from "@/lib/security/files";
+import { MAX_USERS } from "./limits";
 
 /**
- * Who uses this dashboard. data/users.json lists the people and the e-mails the
- * owner allowed to join; everything about one person lives in data/users/<id>/.
+ * Who uses this dashboard. data/users.json lists the people: anybody with a BYD
+ * account can join until MAX_USERS. Everything about one person lives in
+ * data/users/<id>/.
  * Server code always receives a UserId explicitly, so nothing can fall back to
  * "the" account by accident. The type is branded: a VIN or an e-mail does not
  * compile in its place.
@@ -28,16 +30,11 @@ export interface User {
 export interface Registry {
   version: 1;
   users: User[];
-  /** E-mails the owner authorised that have not signed in yet. */
+  /** No longer used: e-mails authorised when only those could join. Kept because older versions refuse a list without it. */
   allowed: { email: string; addedAt: number }[];
   /** What was brought from the single-user version (see upgrade.ts). */
   legacy?: { backup: string | null; files: Record<string, string> };
 }
-
-/** Each person adds background requests to BYD from the same address. */
-export const MAX_USERS = 10;
-/** Shortest background interval (minutes) for anybody but the owner. */
-export const MEMBER_MIN_POLL = 15;
 
 export const REGISTRY_FILE = path.join(DATA_DIR, "users.json");
 export const USERS_DIR = path.join(DATA_DIR, "users");
@@ -98,18 +95,27 @@ export function isAdmin(user: User): boolean {
   return fixed ? user.email === fixed : user.role === "owner";
 }
 
-/** What an e-mail that is not a user yet may become: the owner when there is nobody, a member when authorised. */
+/** What an e-mail that is not a user yet may become: the owner when there is nobody, a member while there are places. */
 export function seatFor(email: string): User["role"] | null {
   const r = registry();
   // On the internet, an empty dashboard must not belong to whoever arrives first.
   if (!r.users.length) return !CLOUD || normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "") === normalizeEmail(email) ? "owner" : null;
-  return r.allowed.some((a) => a.email === normalizeEmail(email)) ? "member" : null;
+  return r.users.length < MAX_USERS ? "member" : null;
 }
 
-/** Add somebody BYD has just accepted. Checked again here, because asking BYD took a while. */
+/** Whether somebody new can join now. */
+export function registrationOpen(): boolean {
+  const n = registry().users.length;
+  return n < MAX_USERS && (n > 0 || !CLOUD);
+}
+
+export const CLOSED = `O registo está fechado: os ${MAX_USERS} lugares estão ocupados. Se já tens conta, confirma o e-mail.`;
+
+/** Add somebody BYD has just accepted. Checked again here, because asking BYD took a while: call it inside changingPeople(). */
 export function addUser(email: string): User {
   return updateRegistry((r) => {
     const role = seatFor(email);
+    if (!role && r.users.length >= MAX_USERS) throw new Error(CLOSED);
     if (!role || r.users.some((u) => u.email === normalizeEmail(email))) throw new Error("O acesso deste e-mail mudou entretanto. Tenta de novo.");
     const user = newUser(email, role);
     r.users.push(user);
@@ -123,22 +129,6 @@ export function endSessions(id: UserId): void {
   updateRegistry((r) => {
     const u = r.users.find((x) => x.id === id);
     if (u) u.salt = randomBytes(16).toString("hex");
-  });
-}
-
-export function allowEmail(email: string): void {
-  updateRegistry((r) => {
-    const e = normalizeEmail(email);
-    if (r.users.some((u) => u.email === e)) throw new Error("Esta pessoa já usa o painel.");
-    if (r.allowed.some((a) => a.email === e)) throw new Error("Este e-mail já está autorizado.");
-    if (r.users.length + r.allowed.length >= MAX_USERS) throw new Error(`O painel aceita no máximo ${MAX_USERS} pessoas.`);
-    r.allowed.push({ email: e, addedAt: Date.now() });
-  });
-}
-
-export function disallowEmail(email: string): void {
-  updateRegistry((r) => {
-    r.allowed = r.allowed.filter((a) => a.email !== normalizeEmail(email));
   });
 }
 

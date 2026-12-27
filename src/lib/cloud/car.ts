@@ -6,7 +6,7 @@ import { ACTIVE_POLL_MS, collectionPaused, parkFixes, pollMinutes, pollOnce, sho
 import { historyFile } from "@/lib/history/store";
 import { eventsFile, record } from "@/lib/live/bus";
 import { travelMode } from "@/lib/settings/store";
-import { registry, type UserId } from "@/lib/users/registry";
+import { isAdmin, registry, type UserId } from "@/lib/users/registry";
 import { rowKey } from "./format.mjs";
 import { alone, cloudKeys, db, flush, pullDocs, pullLines } from "./mirror";
 import { isDue } from "./pace";
@@ -54,8 +54,12 @@ export async function runDue(): Promise<void> {
   await flush();
   // Read every saved login pause first: a 1033 of one person holds the logins of all.
   for (const u of people) loginBlockedUntil(getClient(u.id).config);
-  const due = () => people.filter((u) => isDue(savedStatus(u.id).nextAt, Date.now()));
-  for (const u of due()) {
+  // One call may not get to everybody: the administrator first, then whoever has waited longest.
+  const waiting = people
+    .map((u) => ({ id: u.id, first: isAdmin(u), nextAt: savedStatus(u.id).nextAt }))
+    .filter((u) => isDue(u.nextAt, Date.now()))
+    .sort((a, b) => Number(b.first) - Number(a.first) || a.nextAt - b.nextAt);
+  for (const u of waiting) {
     if (Date.now() - started > LAST_START_MS) break; // the next call goes on
     try {
       await alone(u.id, 0, () => check(u.id));

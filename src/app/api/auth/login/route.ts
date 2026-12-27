@@ -4,20 +4,22 @@ import { cookies } from "next/headers";
 import { SETTINGS } from "@/lib/settings/schema";
 import { applyLogin } from "@/lib/settings/apply";
 import { setting } from "@/lib/settings/store";
-import { findUser, normalizeEmail, seatFor } from "@/lib/users/registry";
+import { CLOSED, findUser, normalizeEmail, registrationOpen, registry, seatFor } from "@/lib/users/registry";
+import { MAX_USERS } from "@/lib/users/limits";
 import { SESSION_COOKIE, createSession, sameSecret, sessionCookie } from "@/lib/auth/session";
-import { startAttempt, startBydAttempt } from "@/lib/auth/limiter";
+import { startAttempt, startBydAttempt, startJoinAttempt } from "@/lib/auth/limiter";
 import { isHttps, readJson } from "@/lib/security/request";
-
-const REFUSED = "Este e-mail não tem acesso a este painel. Confirma o e-mail ou pede ao dono do painel para o autorizar.";
 
 export const maxDuration = 120;
 
+/** For the login page: whether somebody new can still join. Says nothing about who already did. */
+export const GET = stored(async () => Response.json({ open: registrationOpen(), max: MAX_USERS }, { headers: { "Cache-Control": "no-store" } }));
+
 /**
- * Sign in. The first account becomes the owner. After that, only people who
- * already joined and the e-mails the owner authorised in Administração get in, so
- * somebody else's BYD login never opens this dashboard. A saved password is
- * compared here; BYD is only asked about somebody new or a new password.
+ * Sign in, or join: the first time somebody signs in with their BYD account
+ * creates theirs here, until MAX_USERS. The first of all becomes the owner. A
+ * saved password is compared here; BYD is only asked about somebody new or a
+ * new password.
  */
 export const POST = stored(async (req: Request) => {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
@@ -58,12 +60,14 @@ export const POST = stored(async (req: Request) => {
   }
 
   const user = findUser(username) ?? null;
-  if (!user && !seatFor(username)) return Response.json({ error: REFUSED }, { status: 400 });
+  // Checked before asking BYD, and again when the person is added (addUser).
+  if (!user && !seatFor(username)) return Response.json({ error: registry().users.length ? CLOSED : "O dono do painel tem de ser o primeiro a entrar." }, { status: 400 });
   const saved = user ? (setting(user.id, "BYD_PASSWORD") ?? "").trim() : "";
   const known = saved !== "" && sameSecret(password, saved);
   if (known) changes.BYD_USERNAME = setting(user!.id, "BYD_USERNAME") ?? username; // same account, however it was typed
 
-  const ask = known ? null : await startBydAttempt(normalizeEmail(username));
+  const ask = known ? null : user ? await startBydAttempt(normalizeEmail(username)) : await startJoinAttempt(ip);
+  if (!user && !ask) return Response.json({ error: "Há demasiados registos neste momento. Tenta de novo daqui a uma hora." }, { status: 429 });
   if (!known && !ask) {
     return Response.json({ error: "Demasiadas tentativas recusadas pela BYD. Para a BYD não bloquear a conta, espera uma hora." }, { status: 429 });
   }

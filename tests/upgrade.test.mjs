@@ -152,7 +152,6 @@ describe("upgrade from the single-user version", { concurrency: true }, () => {
     const { dir, byd } = await legacy({ BYD_COLLECTOR: "1" });
     let app = await startApp(dir, byd);
     const { cookie } = await app.login(ANA, "pass.ana");
-    await app.request("/api/people", { method: "POST", cookie, body: { action: "allow", email: RUI } });
     const rui = (await app.login(RUI, "pass.rui")).cookie;
     assert.ok(rui);
     await app.stop();

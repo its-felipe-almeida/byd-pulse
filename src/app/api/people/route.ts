@@ -1,7 +1,7 @@
 import { CLOUD } from "@/lib/cloud/queue";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { db, stored } from "@/lib/cloud/mirror";
+import { changingPeople, db, stored } from "@/lib/cloud/mirror";
 import { schedulerStatus } from "@/lib/cloud/status";
 import { currentUser } from "@/lib/auth/session";
 import { loginBlockedUntil } from "@/lib/byd/client";
@@ -9,7 +9,8 @@ import { getClient, savedVehicles, signedOut } from "@/lib/byd/service";
 import { collectorStatus, stopCollector } from "@/lib/history/collector";
 import { readJson } from "@/lib/security/request";
 import { setting, travelMode } from "@/lib/settings/store";
-import { MAX_USERS, allowEmail, deleteUser, disallowEmail, isAdmin, normalizeEmail, ownerEmail, registry, transferOwnership, userFile, type User, type UserId } from "@/lib/users/registry";
+import { MAX_USERS } from "@/lib/users/limits";
+import { deleteUser, isAdmin, ownerEmail, registry, transferOwnership, userFile, type User, type UserId } from "@/lib/users/registry";
 import { legacyState, removeLegacy } from "@/lib/users/upgrade";
 
 /** How somebody's background recording is going. Nothing about their car leaves their own account. */
@@ -73,7 +74,6 @@ async function state(me: User) {
   return {
     max: MAX_USERS,
     people,
-    allowed: r.allowed,
     legacy: legacyState(),
     cloud: CLOUD,
     scheduler: CLOUD ? schedulerStatus() : null,
@@ -92,32 +92,24 @@ export const GET = stored(async () => {
   return Response.json(await state(user), { headers: { "Cache-Control": "no-store" } });
 });
 
-/** { action: "allow" | "disallow", email }, { action: "remove" | "transfer", id } or { action: "remove-legacy" }. */
+/** { action: "remove" | "transfer", id } or { action: "remove-legacy" }. */
 export const POST = stored(async (req: Request) => {
   const user = await currentUser();
   if (!user) return signedOut();
   if (!isAdmin(user)) return onlyAdmin();
   const body = await readJson(req);
-  const email = typeof body?.email === "string" ? normalizeEmail(body.email) : "";
   const target = registry().users.find((u) => u.id === body?.id);
   try {
     switch (body?.action) {
-      case "allow":
-        if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: "Escreve um e-mail válido." }, { status: 400 });
-        allowEmail(email);
-        break;
-      case "disallow":
-        disallowEmail(email);
-        break;
       case "remove":
         if (!target || target.role === "owner" || target.id === user.id) return Response.json({ error: "Pessoa não encontrada." }, { status: 400 });
         stopCollector(target.id);
-        deleteUser(target.id);
+        await changingPeople(() => deleteUser(target.id));
         break;
       case "transfer":
         if (ownerEmail()) return Response.json({ error: "Quem administra o painel é a conta definida em BYD_OWNER_EMAIL. Muda-a lá." }, { status: 400 });
         if (!target || target.id === user.id) return Response.json({ error: "Pessoa não encontrada." }, { status: 400 });
-        transferOwnership(target.id);
+        await changingPeople(() => transferOwnership(target.id));
         return Response.json({ transferred: true });
       case "remove-legacy":
         removeLegacy();

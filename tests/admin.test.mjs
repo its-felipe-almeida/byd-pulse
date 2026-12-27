@@ -19,7 +19,6 @@ before(async () => {
   byd = await fakeByd(accounts, dir);
   app = await startApp(dir, byd);
   ana = (await app.login(ANA, "pass.ana")).cookie;
-  assert.equal((await post("/api/people", ana, { action: "allow", email: RUI })).status, 200);
   rui = (await app.login(RUI, "pass.rui")).cookie;
   assert.ok(ana && rui);
 });
@@ -153,7 +152,7 @@ test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () =
   assert.equal(users(dir).users.find((u) => u.email === ANA).role, "owner");
   assert.equal((await open(ana)).status, 307);
   assert.equal((await app.request("/api/people", { cookie: ana })).status, 403);
-  assert.equal((await post("/api/people", ana, { action: "allow", email: "x@exemplo.pt" })).status, 403);
+  assert.equal((await post("/api/people", ana, { action: "remove", id: users(dir).users[1].id })).status, 403);
   assert.equal((await open(rui)).status, 200);
   assert.equal((await app.request(`/api/vehicles/${CAR_A}?peek=1`, { cookie: ana })).json.allData, undefined);
   assert.equal((await app.request(`/api/vehicles/${CAR_B}?peek=1`, { cookie: rui })).json.allData, true);

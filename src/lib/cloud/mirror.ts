@@ -271,3 +271,14 @@ export async function alone<T>(id: string, waitMs: number, fn: () => Promise<T>)
   }
 }
 
+/**
+ * Every change to the list of people goes through here. The list is one file
+ * and the last one to save it wins, so two servers changing it at once would
+ * lose a person or go past the limit of accounts.
+ */
+export async function changingPeople<T>(fn: () => T): Promise<T> {
+  const turn = await alone("people", 30_000, async () => fn());
+  if (!turn) throw new Error("O painel está ocupado. Tenta de novo daqui a um minuto.");
+  return turn.value;
+}
+

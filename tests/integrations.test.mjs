@@ -70,7 +70,6 @@ after(async () => {
 
 test("only the administrator sees the state of the integrations", async () => {
   const ana = (await app.login(ANA, "pass.ana")).cookie;
-  assert.equal((await app.request("/api/people", { method: "POST", cookie: ana, body: { action: "allow", email: RUI } })).status, 200);
   const rui = (await app.login(RUI, "pass.rui")).cookie;
   assert.equal((await app.request("/api/integrations")).status, 401);
   assert.equal((await app.request("/api/integrations", { cookie: rui })).status, 403);

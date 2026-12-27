@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fakeByd } from "./fake-byd.mjs";
 import { startApp, tree, until, users, workspace } from "./helpers.mjs";
 
-// Ana owns the dashboard, Rui has another car, Eva shares Ana's car through BYD, Zé is a stranger with a real BYD account.
-const ANA = "ana@exemplo.pt", RUI = "rui@exemplo.pt", EVA = "eva@exemplo.pt", ZE = "ze@exemplo.pt";
+// Ana owns the dashboard, Rui has another car, Eva shares Ana's car through BYD, Zé, Bia and Leo arrive when almost every place is taken, and Gil has a BYD account without a car.
+const ANA = "ana@exemplo.pt", RUI = "rui@exemplo.pt", EVA = "eva@exemplo.pt", ZE = "ze@exemplo.pt", BIA = "bia@exemplo.pt", LEO = "leo@exemplo.pt", GIL = "gil@exemplo.pt";
+const MAX = 10;
 const CAR_A = "LGXAAAAAAAAAAAAA1", CAR_B = "LGXBBBBBBBBBBBBB2";
 const accounts = {
   [ANA]: { password: "pass.ana", cars: { [CAR_A]: { soc: 41, lat: 38.11111, marker: "MARCA-ANA" } } },
   [RUI]: { password: "pass.rui", cars: { [CAR_B]: { soc: 62, lat: 41.22222, marker: "MARCA-RUI" } } },
   [EVA]: { password: "pass.eva", cars: { [CAR_A]: { soc: 41, lat: 38.11111, marker: "MARCA-EVA" } } },
   [ZE]: { password: "pass.ze", cars: { LGXZZZZZZZZZZZZZ9: { soc: 9, lat: 1, marker: "MARCA-ZE" } } },
+  [BIA]: { password: "pass.bia", cars: { LGXCCCCCCCCCCCCC3: { soc: 9, lat: 1, marker: "MARCA-BIA" } } },
+  [LEO]: { password: "pass.leo", cars: { LGXDDDDDDDDDDDDD4: { soc: 9, lat: 1, marker: "MARCA-LEO" } } },
+  [GIL]: { password: "pass.gil", cars: {} },
 };
 let dir, byd, app, ana, rui, eva;
 const post = (route, cookie, body) => app.request(route, { method: "POST", cookie, body });
@@ -29,31 +33,28 @@ after(async () => {
   byd?.close();
 });
 
-test("the first account becomes the owner; strangers are refused without asking BYD", async () => {
+test("the first account becomes the owner", async () => {
   ana = (await app.login(ANA, "pass.ana")).cookie;
   assert.ok(ana);
   assert.equal(users(dir).users[0].role, "owner");
-  const before = byd.log.logins.length;
-  const r = await app.login(ZE, "pass.ze");
-  assert.equal(r.status, 400);
-  assert.equal(r.cookie, undefined);
-  assert.equal(byd.log.logins.length, before);
 });
 
-test("only the owner manages people, and only authorised e-mails join", async () => {
-  assert.equal((await post("/api/people", ana, { action: "allow", email: " RUI@exemplo.pt " })).status, 200);
-  assert.equal((await post("/api/people", ana, { action: "allow", email: EVA })).status, 200);
+test("anybody with a BYD account and a car joins, as a guest; only the owner manages people", async () => {
+  assert.deepEqual((await app.request("/api/auth/login")).json, { open: true, max: MAX });
   assert.equal((await app.login(RUI, "errada")).status, 400);
-  assert.equal(users(dir).users.length, 1, "a wrong password creates nobody");
+  assert.equal((await app.login(ZE, "x")).status, 400);
+  const noCar = await app.login(GIL, "pass.gil");
+  assert.equal(noCar.status, 400);
+  assert.match(noCar.json.error, /nenhum carro/);
+  assert.equal(users(dir).users.length, 1, "a wrong password or an account without a car creates nobody");
   rui = (await app.login(RUI, "pass.rui")).cookie;
   eva = (await app.login(EVA, "pass.eva")).cookie;
   assert.ok(rui && eva);
   assert.deepEqual(users(dir).users.map((u) => u.role), ["owner", "member", "member"]);
   assert.equal((await app.request("/api/people", { cookie: rui })).status, 403);
-  for (const body of [{ action: "allow", email: ZE }, { action: "remove", id: users(dir).users[0].id }, { action: "transfer", id: users(dir).users[1].id }, { action: "remove-legacy" }]) {
+  for (const body of [{ action: "remove", id: users(dir).users[0].id }, { action: "transfer", id: users(dir).users[1].id }, { action: "remove-legacy" }]) {
     assert.equal((await post("/api/people", rui, body)).status, 403);
   }
-  assert.equal((await app.login(ZE, "pass.ze")).status, 400);
 });
 
 test("nobody reaches another person's car, whatever they change in the request", async () => {
@@ -181,7 +182,10 @@ test("a removed person loses access at once and their data is deleted", async ()
   assert.equal((await app.request("/api/settings", { cookie: rui })).status, 401);
   await until(() => open.closed, "fim da ligação em direto", 25_000);
   assert.ok(!existsSync(dirRui), "nothing brings the folder back");
-  assert.equal((await app.login(RUI, "nova.rui")).status, 400);
+  // Registration is open, so Rui can come back, as somebody new and without what was deleted.
+  assert.ok((await app.login(RUI, "nova.rui")).cookie);
+  assert.notEqual(users(dir).users.find((u) => u.email === RUI).id, id);
+  assert.ok(!existsSync(dirRui));
 });
 
 test("ownership can be handed over", async () => {
@@ -189,4 +193,24 @@ test("ownership can be handed over", async () => {
   assert.equal((await post("/api/people", ana, { action: "transfer", id })).status, 200);
   assert.equal((await app.request("/api/people", { cookie: ana })).status, 403);
   assert.equal((await app.request("/api/people", { cookie: eva })).status, 200);
+});
+
+test("the last place goes to one person, also when several arrive at once, and then registration is closed", async () => {
+  const file = path.join(dir, "data/users.json");
+  const list = users(dir);
+  const free = MAX - 1 - list.users.length;
+  const extra = Array.from({ length: free }, (_, i) => ({ id: `${i}`.padStart(16, "a"), email: `x${i}@exemplo.pt`, role: "member", salt: "s", createdAt: 1 }));
+  writeFileSync(file, JSON.stringify({ ...list, users: [...list.users, ...extra] }));
+  const r = await Promise.all([app.login(ZE, "pass.ze"), app.login(BIA, "pass.bia"), app.login(LEO, "pass.leo")]);
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 400, 400], r.map((x) => x.text).join());
+  for (const x of r.filter((y) => y.status === 400)) assert.match(x.json.error, /registo está fechado/);
+  assert.equal(users(dir).users.length, MAX);
+  assert.deepEqual((await app.request("/api/auth/login")).json, { open: false, max: MAX });
+  const before = byd.log.logins.length;
+  assert.equal((await app.login(GIL, "pass.gil")).status, 400);
+  assert.equal(byd.log.logins.length, before, "refused without asking BYD");
+  const again = await app.login(ANA, "pass.ana");
+  assert.equal(again.status, 200, "who has an account still signs in");
+  assert.equal((await post("/api/people", eva, { action: "remove", id: extra[0].id })).status, 200);
+  assert.equal((await app.request("/api/auth/login")).json.open, true, "a place that is free again can be taken");
 });

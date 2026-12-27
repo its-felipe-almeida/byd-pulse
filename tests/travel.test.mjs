@@ -116,7 +116,6 @@ test("Agora and Administração say it is on, not that something failed", async 
 });
 
 test("somebody else's car goes on being read", async () => {
-  await app.request("/api/people", { method: "POST", cookie: ana, body: { action: "allow", email: ZE } });
   const ze = (await app.login(ZE, "pass.ze")).cookie;
   await until(() => car(ZE) > 0, "leitura do carro do Zé");
   assert.equal((await app.request("/api/vehicles", { cookie: ze })).json.travelMode, false);

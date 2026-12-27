@@ -69,17 +69,16 @@ export function AdminPage() {
 
 function SummaryCard({ state }: { state: PeopleState }) {
   const { t } = useI18n();
-  const { people, allowed, max } = state;
+  const { people, max } = state;
   const recording = people.filter((p) => p.status === "recording").length;
   const travelling = people.filter((p) => p.status === "travel").length;
-  const free = Math.max(0, max - people.length - allowed.length);
+  const free = Math.max(0, max - people.length);
   return (
     <Card title={t("Summary", "Resumo")} icon={<IconChart size={16} />}>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
         <Stat label={t("Registered people", "Pessoas registadas")} value={people.length} size="lg" hint={t(`of ${max} at most`, `de ${max} no máximo`)} />
-        <Stat label={t("Yet to sign in", "Por entrar")} value={allowed.length} size="lg" hint={allowed.length === 1 ? t("authorised e-mail", "e-mail autorizado") : t("authorised e-mails", "e-mails autorizados")} />
         <Stat label={t("Recording now", "A gravar agora")} value={recording} size="lg" hint={travelling ? t(`${travelling} in Travel Mode`, `${travelling} em Modo Viagem`) : t(`of ${people.length} ${people.length === 1 ? "person" : "people"}`, `de ${people.length} ${people.length === 1 ? "pessoa" : "pessoas"}`)} />
-        <Stat label={t("Free places", "Lugares livres")} value={free} size="lg" hint={t("for new invitations", "para novos convites")} />
+        <Stat label={t("Free places", "Lugares livres")} value={free} size="lg" hint={free ? t("for new accounts", "para novas contas") : t("registration closed", "registo fechado")} />
       </div>
     </Card>
   );

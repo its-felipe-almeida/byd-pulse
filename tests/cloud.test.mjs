@@ -17,10 +17,11 @@ import { ROOT, sleep, startApp, tree, until, users, workspace } from "./helpers.
 const REST = process.env.PULSE_TEST_POSTGREST;
 const JWT = process.env.PULSE_TEST_JWT;
 const skip = !REST;
-const ANA = "ana@exemplo.pt", ZE = "ze@exemplo.pt", CAR = "LGXAAAAAAAAAAAAA1";
+const ANA = "ana@exemplo.pt", ZE = "ze@exemplo.pt", BIA = "bia@exemplo.pt", CAR = "LGXAAAAAAAAAAAAA1";
 const accounts = {
   [ANA]: { password: "pass.ana", cars: { [CAR]: { soc: 41, lat: 38.11111, marker: "MARCA-ANA", gpsByPush: true } } },
   [ZE]: { password: "pass.ze", cars: { LGXZZZZZZZZZZZZZ9: { soc: 9, lat: 1, marker: "MARCA-ZE" } } },
+  [BIA]: { password: "pass.bia", cars: { LGXCCCCCCCCCCCCC3: { soc: 9, lat: 1, marker: "MARCA-BIA" } } },
 };
 const car = accounts[ANA].cars[CAR];
 let mac, byd, gate, env, a, b, ana, sent = "", down = false;
@@ -123,8 +124,19 @@ test("both servers have the data and the saved password, without asking BYD", { 
   for (const route of ["/login", "/home"]) assert.ok([200, 307].includes((await b.request(route, { cookie: ana })).status));
 });
 
-test("strangers stay out: other accounts, no cookie, wrong cron secret", { skip }, async () => {
-  assert.equal((await a.login(ZE, "pass.ze")).status, 400);
+test("two people who join at once on different servers are both kept", { skip }, async () => {
+  const [x, y] = await Promise.all([a.login(ZE, "pass.ze"), b.login(BIA, "pass.bia")]);
+  assert.deepEqual([x.status, y.status], [200, 200], x.text + y.text);
+  const { people } = (await b.request("/api/people", { cookie: ana })).json;
+  assert.deepEqual(people.map((p) => p.email).sort(), [ANA, BIA, ZE]);
+  // Removed on both servers at once, neither comes back.
+  const gone = await Promise.all([ZE, BIA].map((e, i) => post(i ? a : b, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === e).id })));
+  assert.deepEqual(gone.map((r) => r.status), [200, 200]);
+  for (const s of [a, b]) assert.deepEqual((await s.request("/api/people", { cookie: ana })).json.people.map((p) => p.email), [ANA]);
+  assert.deepEqual((await b.request("/api/auth/login")).json, { open: true, max: 10 });
+});
+
+test("strangers stay out: no cookie, wrong cron secret", { skip }, async () => {
   assert.equal((await a.request("/api/settings")).status, 401);
   assert.equal((await cron(a, "errado")).status, 401);
   assert.equal((await a.request("/api/cron")).status, 401);
@@ -211,7 +223,6 @@ test("a price set on one server is there on the other; signing out counts on bot
 test("only BYD_OWNER_EMAIL gets the size of the database", { skip }, async () => {
   const size = (await b.request("/api/people", { cookie: ana })).json.supabaseBytes;
   assert.ok(Number.isInteger(size) && size > 1024 * 1024, String(size));
-  assert.equal((await post(a, "/api/people", ana, { action: "allow", email: ZE })).status, 200);
   const ze = (await a.login(ZE, "pass.ze")).cookie;
   assert.ok(ze);
   assert.equal((await a.request("/api/people", { cookie: ze })).status, 403);
@@ -246,7 +257,6 @@ test("only BYD_OWNER_EMAIL opens Administração, also on a server that has just
   assert.equal(r.json.scheduler.calling, true);
   assert.ok(r.json.people[0].bytes > 0 && r.json.people[0].lastPoll > 0, r.text);
   assert.doesNotMatch(r.text, /MARCA|LGX/);
-  assert.equal((await post(a, "/api/people", ana, { action: "allow", email: ZE })).status, 200);
   const ze = (await a.login(ZE, "pass.ze")).cookie;
   assert.ok(ze);
   assert.equal((await b.request("/admin", { cookie: ze })).status, 307);

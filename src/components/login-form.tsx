@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { noteLogin, track } from "@/lib/analytics/track";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
+import { MAX_USERS } from "@/lib/users/limits";
 import { problem } from "@/lib/i18n";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { IconLock } from "./icons";
@@ -69,8 +70,17 @@ export function LoginForm() {
   const [timeZone, setTimeZone] = useState(DEFAULTS.timeZone);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
   const phone = identifierType === "1";
   const exposed = useSyncExternalStore(noChange, isExposed, () => false);
+
+  // Not knowing is not a problem: the server refuses by itself when there are no places left.
+  useEffect(() => {
+    fetch("/api/auth/login", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { open?: boolean } | null) => setOpen(j?.open !== false))
+      .catch(() => {});
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -114,9 +124,20 @@ export function LoginForm() {
           <p className="mt-1.5 text-sm text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
         </div>
 
-        <Notice tone="warning">
-          <strong className="font-semibold">{t("Not open to users yet.", "Ainda não está aberto a utilizadores.")}</strong> {t("For now, only authorised accounts can sign in.", "Por agora, só entram as contas autorizadas.")}
-        </Notice>
+        {open ? (
+          <Notice tone="neutral">
+            <strong className="font-semibold">{t("New here? Just sign in.", "Primeira vez? Basta entrares.")}</strong>{" "}
+            {t(
+              `Your account is created with your BYD login, while there are places (${MAX_USERS} in all). Your BYD password is kept encrypted, so that the dashboard can read your car by itself. Whoever runs the dashboard can, technically, open the data kept here.`,
+              `A tua conta é criada com o login da BYD, enquanto houver lugares (${MAX_USERS} no total). A palavra-passe da BYD fica guardada, cifrada, para o painel ler o teu carro sozinho. Quem gere o painel consegue, tecnicamente, abrir os dados aqui guardados.`,
+            )}
+          </Notice>
+        ) : (
+          <Notice tone="warning">
+            <strong className="font-semibold">{t("Registration is closed.", "O registo está fechado.")}</strong>{" "}
+            {t(`All ${MAX_USERS} places are taken. If you already have an account, sign in as usual.`, `Os ${MAX_USERS} lugares estão ocupados. Se já tens conta, entra como sempre.`)}
+          </Notice>
+        )}
 
         <form onSubmit={submit} className="glass animate-in space-y-5 rounded-3xl p-5 sm:p-6">
           {error ? <Notice tone="critical">{say(error)}</Notice> : null}

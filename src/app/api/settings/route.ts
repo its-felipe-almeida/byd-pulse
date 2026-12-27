@@ -9,7 +9,8 @@ import { SETTINGS } from "@/lib/settings/schema";
 import { visibleCollector } from "@/lib/byd/visible";
 import { settingsView } from "@/lib/settings/store";
 import { readJson } from "@/lib/security/request";
-import { MEMBER_MIN_POLL, isAdmin, type User } from "@/lib/users/registry";
+import { MEMBER_MIN_POLL } from "@/lib/users/limits";
+import { isAdmin, type User } from "@/lib/users/registry";
 
 const ADMIN_SETTINGS = new Set(SETTINGS.filter((s) => s.admin).map((s) => s.key));
 

@@ -40,7 +40,7 @@ export const EVENTS = {
     result: RESULT,
   },
   // Administração: what was done, never to whom
-  admin_action: { action: ["allow", "disallow", "remove", "transfer", "remove-legacy", "test-login", "restart-collector", "check-integrations"], result: RESULT },
+  admin_action: { action: ["remove", "transfer", "remove-legacy", "test-login", "restart-collector", "check-integrations"], result: RESULT },
   // A page that could not get its data
   load_error: { page: ["home", "history", "events", "settings", "admin"] },
 } as const satisfies Record<string, Record<string, readonly string[]>>;

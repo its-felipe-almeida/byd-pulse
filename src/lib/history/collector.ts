@@ -11,7 +11,8 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { cloudStatus, requestPoll, savedParkFix } from "@/lib/cloud/status";
 import { appendSnapshot as storeSnapshot, lastSnapshot, readSnapshots, snapshotFrom } from "./store";
 import { fixFromGps, type GpsFix } from "./analytics";
-import { MEMBER_MIN_POLL, getUser, registry, userState, type UserId } from "@/lib/users/registry";
+import { MEMBER_MIN_POLL } from "@/lib/users/limits";
+import { getUser, registry, userState, type UserId } from "@/lib/users/registry";
 import type { NextReading, Snapshot } from "./types";
 
 /** Store a reading and tell open pages when the history changed. */

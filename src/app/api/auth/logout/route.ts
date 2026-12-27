@@ -1,4 +1,4 @@
-import { stored } from "@/lib/cloud/mirror";
+import { changingPeople, stored } from "@/lib/cloud/mirror";
 import { cookies } from "next/headers";
 import { VIEW } from "@/lib/auth/admin-hint";
 import { SESSION_COOKIE, currentUser, revokeSession } from "@/lib/auth/session";
@@ -24,7 +24,7 @@ export const POST = stored(async (req: Request) => {
     await applySettings(user.id, { BYD_USERNAME: none("BYD_USERNAME"), BYD_PASSWORD: none("BYD_PASSWORD", "BYD_PASSWORD_BASE64") });
     forgetAccountData(user.id);
   }
-  if (body?.everywhere === true || body?.forget === true) endSessions(user.id);
+  if (body?.everywhere === true || body?.forget === true) await changingPeople(() => endSessions(user.id));
   else if (token) revokeSession(token);
   jar.delete(SESSION_COOKIE);
   jar.delete(VIEW);

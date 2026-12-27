@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { EventParams } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/track";
 import { problem, type I18n } from "@/lib/i18n";
@@ -30,7 +30,6 @@ export interface Person {
 export interface PeopleState {
   max: number;
   people: Person[];
-  allowed: { email: string; addedAt: number }[];
   legacy: { present: boolean; backup: string | null };
   /** Running on Vercel instead of on a computer. */
   cloud: boolean;
@@ -75,11 +74,10 @@ export async function peopleCall(body?: object): Promise<PeopleState & { transfe
 export function PeopleCard({ state, setState }: { state: PeopleState; setState: (s: PeopleState) => void }) {
   const loc = useI18n();
   const { say, t } = loc;
-  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string | Pair } | null>(null);
 
-  const run = async (body: { action: EventParams<"admin_action">["action"]; id?: string; email?: string }, done: string | Pair, confirmText?: string) => {
+  const run = async (body: { action: EventParams<"admin_action">["action"]; id?: string }, done: string | Pair, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return false;
     setBusy(true);
     setNotice(null);
@@ -102,15 +100,10 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
     }
   };
 
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run({ action: "allow", email }, pair(`${email.trim()} can now sign in with their own BYD account.`, `${email.trim()} já pode entrar com a própria conta BYD.`))) setEmail("");
-  };
-
-  const full = state.people.length + state.allowed.length >= state.max;
+  const full = state.people.length >= state.max;
 
   return (
-    <Card title={t("People", "Pessoas")} subtitle={t("Only people you authorise here can sign in, with their own BYD account. Each person sees only their own car.", "Só entra quem autorizares aqui, com a própria conta BYD. Cada pessoa vê apenas o seu carro.")} icon={<IconPeople size={16} />}>
+    <Card title={t("People", "Pessoas")} subtitle={t(`Anyone can register with their own BYD account, up to ${state.max} people. Each person sees only their own car.`, `Qualquer pessoa pode registar-se com a própria conta BYD, até ${state.max} pessoas. Cada uma vê apenas o seu carro.`)} icon={<IconPeople size={16} />}>
       {notice ? <Notice tone={notice.tone}>{say(notice.text)}</Notice> : null}
       <ul className="divide-y divide-line">
         {state.people.map((p) => (
@@ -143,7 +136,7 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
                     void run(
                       { action: "remove", id: p.id },
                       pair(`${p.email} was removed and their data was deleted.`, `${p.email} foi removido e os dados foram apagados.`),
-                      t(`Remove ${p.email}? This person's history, settings and password are deleted from the dashboard. They can't be recovered.`, `Remover ${p.email}? O histórico, as definições e a palavra-passe desta pessoa são apagados do painel. Não é possível recuperar.`),
+                      t(`Remove ${p.email}? This person's history, settings and password are deleted from the dashboard. They can't be recovered. The person can register again while there are free places.`, `Remover ${p.email}? O histórico, as definições e a palavra-passe desta pessoa são apagados do painel. Não é possível recuperar. A pessoa pode voltar a registar-se enquanto houver lugares livres.`),
                     )
                   }
                 >
@@ -153,46 +146,12 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
             )}
           </li>
         ))}
-        {state.allowed.map((a) => (
-          <li key={a.email} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="break-all text-sm font-medium">{a.email}</p>
-              <p className="mt-1.5 text-xs text-ink-2">{t("Authorised, hasn't signed in yet", "Autorizado, ainda não entrou")}</p>
-            </div>
-            <button className={`${SMALL} self-start text-ink-2 sm:self-auto`} disabled={busy} onClick={() => void run({ action: "disallow", email: a.email }, pair(`${a.email} can no longer sign in.`, `${a.email} já não pode entrar.`))}>
-              {t("Cancel", "Cancelar")}
-            </button>
-          </li>
-        ))}
       </ul>
 
-      <form onSubmit={add} className="mt-3 border-t border-line pt-4">
-        <label htmlFor="person-email" className="text-sm font-medium">
-          {t("Authorise an e-mail", "Autorizar um e-mail")}
-        </label>
-        <p className="mt-0.5 text-xs leading-snug text-ink-2">{t("The e-mail of that person's BYD account. They sign in on the login page with their own password.", "O e-mail da conta BYD dessa pessoa. Ela entra na página de login com a palavra-passe dela.")}</p>
-        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-          <input
-            id="person-email"
-            type="email"
-            required
-            autoComplete="off"
-            value={email}
-            disabled={busy || full}
-            placeholder={t("name@example.com", "nome@exemplo.com")}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-11 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60 sm:h-10"
-          />
-          <button type="submit" disabled={busy || full} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-60 sm:h-10">
-            {t("Authorise", "Autorizar")}
-          </button>
-        </div>
-        <p className="mt-2.5 text-xs leading-snug text-ink-2">
-          {full
-            ? t(`Limit of ${state.max} people reached.`, `Limite de ${state.max} pessoas atingido.`)
-            : t("Each person adds requests to BYD from the same address. Whoever runs the dashboard can, technically, open everyone's data: tell the people you invite.", "Cada pessoa acrescenta pedidos à BYD a partir do mesmo endereço. Quem gere o painel consegue, tecnicamente, abrir os dados de todos: avisa quem convidares.")}
-        </p>
-      </form>
+      <p className="mt-3 border-t border-line pt-4 text-xs leading-snug text-ink-2">
+        {full ? t(`All ${state.max} places are taken, so registration is closed. Removing someone opens it again. `, `Os ${state.max} lugares estão ocupados, por isso o registo está fechado. Remover alguém volta a abri-lo. `) : null}
+        {t("Each person adds requests to BYD from the same address. Whoever runs the dashboard can, technically, open everyone's data.", "Cada pessoa acrescenta pedidos à BYD a partir do mesmo endereço. Quem gere o painel consegue, tecnicamente, abrir os dados de todos.")}
+      </p>
 
       {state.legacy.present ? (
         <div className="mt-4 border-t border-line pt-4">
