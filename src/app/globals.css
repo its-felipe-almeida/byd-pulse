@@ -84,7 +84,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The photo behind every page; components/scene.tsx picks one per page load. */
+/* The photo behind every page but the login one; components/scene.tsx picks one per page load. */
 .scene {
   position: fixed;
   inset: 0;
@@ -107,9 +107,13 @@ body {
   z-index: -1;
   background: rgba(4, 16, 24, 0.6);
 }
-/* The login page has little text, so the photo shows more. */
+/* Error pages have little text, so the photo shows more. */
 .scene-dim-light {
   background: rgba(4, 16, 24, 0.25);
+}
+/* The login page has no photo: scene.tsx loads none, and this covers the one of a page left without loading again. */
+.scene-none {
+  background: var(--page);
 }
 
 ::selection {

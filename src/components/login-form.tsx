@@ -112,7 +112,7 @@ export function LoginForm() {
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="scene-dim scene-dim-light" aria-hidden />
+      <div className="scene-dim scene-none" aria-hidden />
       <Title>{t("Sign in", "Entrar")}</Title>
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
@@ -126,11 +126,11 @@ export function LoginForm() {
 
         {open ? (
           <Notice tone="neutral">
-            <strong className="font-semibold">{t("New here? Just sign in.", "Primeira vez? Basta entrares.")}</strong>{" "}
-            {t(
-              `Your account is created with your BYD login, while there are places (${MAX_USERS} in all). Your BYD password is kept encrypted, so that the dashboard can read your car by itself. Whoever runs the dashboard can, technically, open the data kept here.`,
-              `A tua conta é criada com o login da BYD, enquanto houver lugares (${MAX_USERS} no total). A palavra-passe da BYD fica guardada, cifrada, para o painel ler o teu carro sozinho. Quem gere o painel consegue, tecnicamente, abrir os dados aqui guardados.`,
-            )}
+            {t("Currently open to users in Portugal. If your country isn't listed,", "Atualmente aberto a utilizadores em Portugal. Se o teu país não está na lista,")}{" "}
+            <a href="https://felipealmeida.xyz/#contact" target="_blank" rel="noopener" className="-my-2 inline-block py-2 font-medium underline underline-offset-2">
+              {t("contact the developer", "contacta o programador")}
+            </a>
+            .
           </Notice>
         ) : (
           <Notice tone="warning">

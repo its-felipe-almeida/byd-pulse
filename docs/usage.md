@@ -6,7 +6,7 @@ What each page shows and how to read the values. To change how it behaves, see [
 
 Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked, and so is signing in by mobile phone.
 
-The first time you sign in, your account is created. There is no separate registration form. A notice on the page explains this and says what is stored. When there are no places left, it says that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
+The first time you sign in, your account is created. There is no separate registration form. A notice on the page says that the dashboard is currently open to users in Portugal, with a link to contact the developer from another country. It is only text: nothing checks the country. When there are no places left, it says instead that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
 
 You stay signed in on that browser for 30 days. Every page needs you to be signed in.
 
@@ -205,4 +205,4 @@ The page doesn't show the names, positions or readings of other people's cars.
 
 The pages fit any screen, and you can add the dashboard to your home screen, where it opens like an app. It still has to reach the server: it doesn't work offline.
 
-The background photo changes each time you open it.
+The background photo changes each time you open it. The login page has none.
