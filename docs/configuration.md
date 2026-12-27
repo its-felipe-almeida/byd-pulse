@@ -40,7 +40,9 @@ The built-in values are still the Brazilian ones. If you only fill in the accoun
 
 **A password with `$` or `#` in `.env.local`:** Next.js changes these characters when it reads the file. Use `BYD_PASSWORD_BASE64` with the result of `echo -n 'password' | base64`. The login page doesn't have this problem.
 
-## Updates and cache
+## Automatic readings
+
+Only the administrator sees and changes `BYD_CACHE_SECONDS` and `BYD_MQTT` in Settings.
 
 | Variable | Built-in | Description |
 |---|---|---|

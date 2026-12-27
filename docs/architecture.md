@@ -48,7 +48,7 @@ On Vercel, the reading route (**Refresh**) also goes through `cloud/car.ts`, whi
 `data/users.json` says who uses the dashboard and which e-mails are authorised. Everything else about each person is in `data/users/<id>/` and, in memory, in `userState(id, …)`.
 
 - **The person always comes from the cookie.** `currentUser()` or `vehicleParam()` returns them, and every server function receives that `UserId` explicitly. There is no global "current" account that some part could use by mistake. `UserId` is its own type: passing a VIN in its place doesn't compile.
-- **`isAdmin()` decides who the administrator is**, in `registry.ts`: the `BYD_OWNER_EMAIL` account or, without that variable, the owner. It is checked in `proxy.ts`, in [`src/app/admin/page.tsx`](../src/app/admin/page.tsx), in `/api/people` and in `/api/integrations`. The `byd_admin` cookie gives access to nothing.
+- **`isAdmin()` decides who the administrator is**, in `registry.ts`: the `BYD_OWNER_EMAIL` account or, without that variable, the owner. It is checked in `proxy.ts`, in [`src/app/admin/page.tsx`](../src/app/admin/page.tsx), in `/api/people` and in `/api/integrations`. The `byd_admin` cookie gives access to nothing. With the `byd_view` cookie (**See without administrator access**), `asSeen()`, in `session.ts`, makes the administrator an ordinary person for that request, so `isAdmin()` says no. It can only take access away.
 - **The car must belong to the caller's account.** Two people who share the same car in BYD have separate readings, history and events.
 - **Each person has their own BYD client, recording and MQTT connection.** Logins go through a shared queue, because BYD sees them all coming from the same address.
 - **Someone who has been removed doesn't get a folder again.** `prepareUserDir` refuses to write for anyone no longer on the list.
@@ -77,7 +77,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/users/registry.ts`](../src/lib/users/registry.ts) | People, authorisations, and each person's folder and memory |
 | [`src/lib/users/upgrade.ts`](../src/lib/users/upgrade.ts) | Moves the data of the single-user version to the owner |
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Creates, checks and ends sessions |
-| [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Name of the `byd_admin` cookie, which only shows the Administration icon in the menu |
+| [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Names of two cookies: `byd_admin`, which only tells the menu what to show, and `byd_view`, for seeing the dashboard without administrator access |
 | [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limits login attempts |
 | [`src/lib/i18n/server-text.ts`](../src/lib/i18n/server-text.ts) | Translation of the text the server writes. See [Languages](#languages) |
 | [`src/lib/security/`](../src/lib/security) | `request.ts` checks where requests come from and how big they are, `files.ts` handles file permissions, `secret.ts` encrypts BYD passwords and sessions |
@@ -87,11 +87,13 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | The protocol's encryption and signatures |
 | [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regions, and the device the dashboard says it is |
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Each person's client, cache, full reading and list of cars |
-| [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | What people other than the administrator receive: which BYD fields, and events and readings without BYD's payloads |
+| [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | What people other than the administrator receive: which BYD fields, and events, errors and recording state without the diagnostics |
+| [`src/lib/byd/plain-error.ts`](../src/lib/byd/plain-error.ts) | Errors in plain words, without codes, for people other than the administrator |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Periodic checks and MQTT |
 | [`src/lib/cloud/`](../src/lib/cloud) | Vercel mode: `format.mjs` encrypts, `queue.ts` notes what is written, `mirror.ts` syncs with Supabase, `car.ts` reads the car for cron and on request, `status.ts` stores the state of the recording, `pace.ts` decides which cron call reads the car and gives the time of the next reading |
 | [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Sends the data to Supabase, checks it and brings it back |
 | [`src/lib/history/store.ts`](../src/lib/history/store.ts) | Saves and loads readings |
+| [`src/lib/history/last-gps.ts`](../src/lib/history/last-gps.ts) | Last known position, when a reading has none |
 | [`src/lib/history/analytics.ts`](../src/lib/history/analytics.ts) | Finds charges and trips, and adds them up by day and month |
 | [`src/lib/history/travel.ts`](../src/lib/history/travel.ts), [`gaps.ts`](../src/lib/history/gaps.ts) | When Travel Mode was on, and what the history can conclude about that time |
 | [`src/lib/history/period.ts`](../src/lib/history/period.ts) | History periods: all, month or week |
@@ -240,7 +242,7 @@ The project uses Next.js 16, which differs from earlier versions. See `node_modu
 
 **New option for the administrator only:** mark it with `AdminMark`, from `ui.tsx`, the only sign used for this, and refuse or leave out its data on the server too.
 
-**New setting:** add it to `SETTINGS`, in `schema.ts`, and read it with `setting()`, `flag()` or `numSetting()`, which take the person. The field appears in Settings by itself. Mark it `restart` if recording has to restart, and `relogin` if it changes the account.
+**New setting:** add it to `SETTINGS`, in `schema.ts`, and read it with `setting()`, `flag()` or `numSetting()`, which take the person. The field appears in Settings by itself. Mark it `restart` if recording has to restart, `relogin` if it changes the account, and `admin` if only the administrator should see and change it.
 
 **New BYD field:** look for its name in **All data**, on the Now page, with the administrator's account. Show it in the right card in `dashboard.tsx`, add it to `SHOWN`, in `visible.ts`, so that everyone else gets it too, and give it a readable name in `FIELDS`, in `live.tsx`, in both languages. Add it to the tests' made-up car as well, in `tests/sample-car.mjs`.
 

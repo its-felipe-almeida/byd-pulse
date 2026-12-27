@@ -64,7 +64,7 @@ Each event also carries the page, with a fixed title and address and no paramete
 | `maps_open` | Opening Google Maps | `from` (location, charge or trip) |
 | `history_period` | All, month or week | `period` |
 | `chart_metric` | km or kWh in the daily chart | `metric` |
-| `list_more` | Showing more trips or charges | `list` |
+| `list_more` | Going to the next page of trips or charges | `list` |
 | `charge_map_open` | Opening the map of a charge | |
 | `trip_map_open`, `trip_data_open`, `trip_json_open`, `trip_json_copy` | Details of a trip | |
 | `price_save` | Giving a trip or charge a price | `item`, `action`, `result` |

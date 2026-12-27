@@ -106,17 +106,17 @@ The dot on the bell shows the connection between the page and the server: green 
 
 BYD doesn't keep charges or trips. The dashboard builds that history from its own readings, so it only goes back to the first one.
 
-- **Status bar**: whether the car is being recorded, the state of BYD's notifications, and the last check.
+- **Status bar**: whether the car is being recorded and when it was last checked, or that recording is paused because BYD refused the last login. The administrator also sees the state of BYD's notifications and the last error.
 - **Period** (at the top): **All**, **Month** or **Week** (Monday to Sunday), with arrows for the previous and next period and a list of the periods that have trips or charges. It applies to the whole page: totals, charts, tables and map. Each change asks the server for just that period and never contacts BYD.
 - **Totals**: distance, energy used, average consumption, energy charged, cost of trips and cost per 100 km.
 - **Kilometres or energy per day**: the last 30 days in **All**, or every day of the chosen month or week. Next to it, a summary **by month** (All), **by week** (Month) or **by day** (Week).
 - **Battery level**: the last 14 days in **All**, or the chosen period.
-- **Charges**: time, percentage, energy, km added, power, AC or DC, cost and place. **Km added** is the range the car gained in that charge. With ≈, it is an estimate from the percentage.
+- **Charges**: time, percentage, energy, km added, power, AC or DC, cost and place, 10 per page. **Km added** is the range the car gained in that charge. With ≈, it is an estimate from the percentage.
 - **Place of a charge**: **See on map** opens a small map under the charge, with its coordinates and a link to Google Maps. **Hide map** closes it. ≈ means the position comes from a nearby reading with the same odometer, so the car hadn't moved. **No location** means the car gave no position while it was parked for that charge. The eye on the Now page also blurs these maps.
 - **Trip map**: departure, GPS points along the way, and arrival of the chosen trip. A departure or arrival with ≈ came from a nearby reading with the same odometer (the car didn't move between the two). The line between two points is straight, not the road you took. The details of each trip show its start and destination.
 - **Price per trip and per charge**: in the Cost column, press the value to set the kWh price for that trip or charge (a comma works; 0 means free charging). Below the cost you see "this trip", "this charge" or "default". **Use the default** deletes its own price and goes back to the one in Settings. A charge's price doesn't change trips or totals, which only add up the cost of trips.
 - **Average speed**: "no readings while moving" means the whole trip happened between two checks, so the real departure time isn't known.
-- **Trips**: those in the chosen period, 25 per page. Each row opens the **Readings** of that trip. The administrator can also see BYD's raw reply for each one, with **BYD's JSON**, **See all as JSON** and **Copy JSON**.
+- **Trips**: those in the chosen period, 25 per page. The administrator can also open the **Readings** of each trip, with BYD's raw reply: **BYD's JSON**, **See all as JSON** and **Copy JSON**.
 
 The **≈** sign marks approximate values: times estimated because there was no reading at that exact moment, or the consumption of short trips. The rules are in [History](history.md).
 
@@ -124,7 +124,9 @@ When BYD doesn't answer, the page still opens with the stored data and says ther
 
 ## Events (`/events`)
 
-Lists everything the server received or did, with search, period, source, type, and filters for changes and errors. Two options are for the administrator only: **See received data**, on each event, shows what BYD sent, and **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
+Lists what the server received or did, with search, period, source, type, and filters for changes and errors. Two options are for the administrator only: **See received data**, on each event, shows what BYD sent, and **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
+
+Other people don't get events that are only useful for diagnosis (the MQTT connection, messages that couldn't be read) or changes in fields that have no readable name. They see errors in plain words, without BYD's codes.
 
 Each event has a source label, which is also a filter:
 
@@ -155,9 +157,21 @@ This saves the 12 V battery when the car will be parked for a long time. While i
 
 The rules History follows for that time are in [History](history.md#travel-mode).
 
+### Automatic readings
+
+How often the car is checked in the background, and whether history is recorded. The administrator also sees how long a full reading is reused and BYD's notifications (MQTT). See [Configuration](configuration.md#automatic-readings).
+
 ### Language of the pages
 
 The first card. It sets the [language of the pages](#language) in this browser, not the language of the BYD account.
+
+### See without administrator access
+
+For the administrator only, right after the language. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration doesn't open.
+
+- It only applies to this browser.
+- What you change while it is on is real.
+- To go back, turn it off here or press the violet shield in the menu, **Back to admin**. Signing in, signing out or closing the browser also ends it.
 
 ### Privacy
 
@@ -171,7 +185,7 @@ The last card. **Contact the developer** opens the contact form at [felipealmeid
 
 For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Now.
 
-A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the JSON buttons and the data received with each event. Other people don't get those options, and the server doesn't send them that data.
+A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the readings of each trip, the JSON buttons, the data received with each event, the technical settings, and details such as the T-Box version and alert numbers. Other people don't get those options, and the server doesn't send them that data. To check what they see, use [See without administrator access](#see-without-administrator-access).
 
 - **Summary**: registered people, authorised e-mails that haven't signed in yet, people being recorded now, and free places.
 - **People**: who has access, since when, how many cars they have, their last check and the space their history takes. **Travel Mode** means that the person turned automatic readings off, not that something is wrong. This is where you [authorise or remove someone](#more-than-one-person) and delete the files of the previous version.
