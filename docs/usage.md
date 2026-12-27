@@ -116,7 +116,7 @@ BYD doesn't keep charges or trips. The dashboard builds that history from its ow
 - **Trip map**: departure, GPS points along the way, and arrival of the chosen trip. A departure or arrival with ≈ came from a nearby reading with the same odometer (the car didn't move between the two). The line between two points is straight, not the road you took. The details of each trip show its start and destination.
 - **Price per trip and per charge**: in the Cost column, press the value to set the kWh price for that trip or charge (a comma works; 0 means free charging). Below the cost you see "this trip", "this charge" or "default". **Use the default** deletes its own price and goes back to the one in Settings. A charge's price doesn't change trips or totals, which only add up the cost of trips.
 - **Average speed**: "no readings while moving" means the whole trip happened between two checks, so the real departure time isn't known.
-- **Trips**: those in the chosen period, 25 per page. The administrator can also open the **Readings** of each trip, with BYD's raw reply: **BYD's JSON**, **See all as JSON** and **Copy JSON**.
+- **Trips**: those in the chosen period, 10 per page. The administrator can also open the **Readings** of each trip, with BYD's raw reply: **BYD's JSON**, **See all as JSON** and **Copy JSON**.
 
 The **≈** sign marks approximate values: times estimated because there was no reading at that exact moment, or the consumption of short trips. The rules are in [History](history.md).
 

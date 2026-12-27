@@ -403,7 +403,7 @@ const TH = "px-3 py-2.5 font-medium first:pl-5 last:pr-5";
 const TD = "px-3 py-3 first:pl-5 last:pr-5";
 
 /** The pages of a long list, newest first; going back to a page that no longer exists shows the last one. */
-function usePages<T>(all: T[], size: number) {
+function usePages<T>(all: T[], size = 10) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(all.length / size));
   const current = Math.min(page, pages - 1);
@@ -545,11 +545,9 @@ function ChargePlace({ c }: { c: ChargeSession }) {
 
 const FIGURES = "tabular mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 text-[13px] min-[390px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-3";
 
-const CHARGE_PAGE = 10;
-
 function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
   const { date, fmt, t, time } = useI18n();
-  const { rows: charges, pager } = usePages(all, CHARGE_PAGE);
+  const { rows: charges, pager } = usePages(all);
   const [mapOpen, setMapOpen] = useState<number | null>(null);
   const toggleMap = (start: number) => {
     if (mapOpen !== start) track("charge_map_open");
@@ -747,8 +745,6 @@ function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; selected: n
   );
 }
 
-const TRIP_PAGE = 25;
-
 function TripTable({
   trips: all,
   currency,
@@ -767,7 +763,7 @@ function TripTable({
 }) {
   const loc = useI18n();
   const { date, fmt, t, time } = loc;
-  const { rows: trips, pager } = usePages(all, TRIP_PAGE);
+  const { rows: trips, pager } = usePages(all);
   const [open, setOpen] = useState<Set<number>>(new Set());
   if (!all.length)
     return (
