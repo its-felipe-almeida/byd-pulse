@@ -45,7 +45,7 @@ On Vercel, the reading route (**Refresh**) also goes through `cloud/car.ts`, whi
 
 ## More than one person
 
-`data/users.json` says who uses the dashboard and which e-mails are authorised. Everything else about each person is in `data/users/<id>/` and, in memory, in `userState(id, …)`.
+`data/users.json` says who uses the dashboard. Its `allowed` list is no longer used, and is only there because older versions need it. Everything else about each person is in `data/users/<id>/` and, in memory, in `userState(id, …)`.
 
 - **The person always comes from the cookie.** `currentUser()` or `vehicleParam()` returns them, and every server function receives that `UserId` explicitly. There is no global "current" account that some part could use by mistake. `UserId` is its own type: passing a VIN in its place doesn't compile.
 - **`isAdmin()` decides who the administrator is**, in `registry.ts`: the `BYD_OWNER_EMAIL` account or, without that variable, the owner. It is checked in `proxy.ts`, in [`src/app/admin/page.tsx`](../src/app/admin/page.tsx), in `/api/people` and in `/api/integrations`. The `byd_admin` cookie gives access to nothing. With the `byd_view` cookie (**See without administrator access**), `asSeen()`, in `session.ts`, makes the administrator an ordinary person for that request, so `isAdmin()` says no. It can only take access away.
@@ -61,6 +61,7 @@ With `SUPABASE_URL` set, the same code runs without a disk or a permanent proces
 - **Before answering**, `flush()` saves what was written. If Supabase fails, the answer is `503`, never a false success.
 - **Recording** is a call to `/api/cron` every 5 minutes. It answers at once and then reads the cars, only the ones that are due.
 - **One server at a time talks to BYD** for each person (`alone()`), and MQTT is only connected during the reading.
+- **One server at a time changes the list of people** (`changingPeople()`). It is a single file, so two changes at once could lose a person or go over the limit.
 - **Every line and file is encrypted** before it leaves (`format.mjs`), with unreadable names.
 - **Nothing waits in memory.** The last reading, the last known values and the time of the next reading are saved, because the next request may go to another server.
 
@@ -74,7 +75,8 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 |---|---|
 | [`src/proxy.ts`](../src/proxy.ts) | Requires a session on every page and route. It is what Next.js used to call middleware |
 | [`src/instrumentation.ts`](../src/instrumentation.ts) | Prepares the data and starts recording when the server starts. Does nothing on Vercel |
-| [`src/lib/users/registry.ts`](../src/lib/users/registry.ts) | People, authorisations, and each person's folder and memory |
+| [`src/lib/users/registry.ts`](../src/lib/users/registry.ts) | People, and each person's folder and memory |
+| [`src/lib/users/limits.ts`](../src/lib/users/limits.ts) | How many accounts there can be, and the shortest interval between background checks for anyone who isn't the owner |
 | [`src/lib/users/upgrade.ts`](../src/lib/users/upgrade.ts) | Moves the data of the single-user version to the owner |
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Creates, checks and ends sessions |
 | [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Names of two cookies: `byd_admin`, which only tells the menu what to show, and `byd_view`, for seeing the dashboard without administrator access |
@@ -205,7 +207,7 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 | Only readings that change something, or one per hour, go into the history | Keeps the file small |
 | Raw replies stay on disk and out of memory | They make it possible to look into old trips without weighing on the server |
 | The interface is in English by default, and in European Portuguese. Addresses are in English | Old Portuguese addresses are redirected in `next.config.ts` |
-| Only people the administrator authorises get in | A valid BYD account isn't enough: anyone could have one |
+| Anyone with a car in their BYD account can register, but only up to 10 accounts | Each person adds requests to BYD from the same servers, and uses part of the free plans |
 | A damaged `users.json` closes the dashboard | Read as empty, it would make the next person to sign in the owner |
 | Analytics only sends values from a fixed list, and only after consent | The dashboard has positions, number plates and e-mails, which can't go to Google |
 | The app's symbol is original | BYD's logo can't be used |

@@ -1,6 +1,6 @@
 # Publish on Vercel
 
-With this guide, BYD Pulse is on the internet, just for you, without the Mac on and without paying. It needs three services, all on their free plans:
+With this guide, BYD Pulse is on the internet, without the Mac on and without paying. It needs three services, all on their free plans:
 
 | Service | What it does |
 |---|---|
@@ -145,5 +145,5 @@ The data stays in Supabase. To send it again, first delete the dashboard's data 
 
 - Data is encrypted before it leaves the Mac or Vercel. Supabase only sees codes, times and sizes. The key is on Vercel and on your Mac.
 - The tables only accept the secret key. Supabase's public key can't read or write anything.
-- Only the `BYD_OWNER_EMAIL` account can become the owner of an empty dashboard. Other accounts are refused unless you authorise them in Administration → People.
+- Only the `BYD_OWNER_EMAIL` account can become the owner of an empty dashboard. After that, anyone whose BYD account has a car can register, up to 10 accounts. You can remove people in Administration → People.
 - Anyone who knows the address can open the login page. Attempts are limited. For an extra barrier, add the `DASHBOARD_PASSWORD` variable on Vercel and publish again.

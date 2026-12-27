@@ -42,7 +42,7 @@ Everything about the car goes through Vercel. The browser never talks to Supabas
 
 The pages get their data from the dashboard's own [`/api` routes](api.md).
 
-1. **Login.** The browser sends the BYD e-mail and password. If the password matches the stored one, it is accepted without contacting BYD. A new account or a different password is checked with BYD.
+1. **Login.** The browser sends the BYD e-mail and password. If the password matches the stored one, it is accepted without contacting BYD. A new account or a different password is checked with BYD. The first sign-in creates the account, while there are [free places](usage.md#more-than-one-person).
 2. **Cookie.** The dashboard returns a cookie that lasts 30 days. It holds a date, the person's code and a signature, never credentials. JavaScript on the page can't read it (`httpOnly`).
 3. **Every request.** [`proxy.ts`](../src/proxy.ts) checks the address, the origin and the cookie before letting it through. Each route then checks the person again, and that the car is theirs.
 
@@ -64,7 +64,7 @@ On Vercel no process is always running. cron-job.org is what wakes the dashboard
 
 1. Every 5 minutes it calls `GET /api/cron` with the secret. Without the right secret, the answer is `401`.
 2. The dashboard answers `200` straight away and carries on working, because cron-job.org only waits 30 seconds.
-3. It skips anyone with [Travel Mode](usage.md#travel-mode) on. For everyone else, it checks whether it is time to read their car. **If it isn't, it doesn't contact BYD.**
+3. It skips anyone with [Travel Mode](usage.md#travel-mode) on. For everyone else, it checks whether it is time to read their car, starting with the administrator and then whoever has waited longest. **If it isn't, it doesn't contact BYD.**
 4. If it is, it reads the car, saves the result and schedules the next reading: in 30 minutes (the interval in Settings), or in 5 during a charge or trip.
 
 So cron-job.org shows 288 calls a day but, with a parked car and the default interval, the car is read about 48 times.

@@ -63,7 +63,7 @@ After a failed login, the dashboard doesn't try again with the same credentials 
 - The pause is stored in `data/users/<id>/byd-login-block.json` and survives server restarts.
 - It only applies to the same credentials and the same login format. If you correct the password, you can try again straight away. Anyone who changes the login request should increase `LOGIN_FORMAT`, in `client.ts`, so that old pauses no longer count.
 - A successful login clears it.
-- The login page also has a limit of its own: at most 5 passwords refused by BYD per hour for each e-mail, and 12 in total. A failed attempt doesn't change the account, the session or the pause already stored.
+- The login page also has a limit of its own: at most 5 passwords refused by BYD per hour for each e-mail, and 12 in total. New registrations are counted apart: 5 per address and 10 in total. A failed attempt doesn't change the account, the session or the pause already stored.
 
 After the pause, who tries again depends on the error:
 
@@ -84,7 +84,7 @@ On a computer, all requests come from the same address. On Vercel, the address c
 - when the server starts on a computer, each person's recording starts 20 seconds after the one before. On Vercel, the cron job handles one person at a time;
 - a 1033 for anyone holds everyone's background logins until that pause ends. Someone who presses Refresh can still try;
 - anyone who isn't the owner can't set the background check below 15 minutes;
-- there can be at most 10 people.
+- there can be at most 10 accounts.
 
 In normal conditions each person adds about two logins a day (a session lasts 12 hours) and, with the car parked, a reading every 30 minutes.
 

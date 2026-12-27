@@ -8,7 +8,7 @@ What the dashboard [published on Vercel](vercel.md) stores in Supabase, what it 
 |---|---|---|
 | `pulse_lines` | The history: readings of the car and events | One reading or one event |
 | `pulse_docs` | The current state: accounts, settings, sessions, prices, last reading | One small file |
-| `pulse_locks` | Whose turn it is to talk to BYD | One reading of the car in progress |
+| `pulse_locks` | Whose turn it is to talk to BYD, or to change the list of people | One reading or change in progress |
 | `pulse_attempts` | Recent login attempts | One attempt |
 
 There is no table for trips or charges. They are [worked out from the readings](history.md) every time you open History.
@@ -49,7 +49,7 @@ These are the files:
 
 | File | Contents | Changes |
 |---|---|---|
-| `users.json` | People, authorised e-mails and who the owner is | When someone is added or removed, or all of a person's sessions are ended |
+| `users.json` | People and who the owner is | When someone is added or removed, or all of a person's sessions are ended |
 | `revoked-sessions.json` | Hashes of sessions ended with **Sign out** | On signing out |
 | `cron.json` | Time of the last cron call and the last clean-up | Every 5 minutes |
 | `users/<id>/settings.json` | Settings and BYD account, with the password encrypted a second time | On signing in with new details or changing a setting |
@@ -67,18 +67,18 @@ These are the files:
 
 | Column | Contents |
 |---|---|
-| `name` | `byd:` and the person's code |
-| `holder` | Random code of whoever is reading |
+| `name` | `byd:` and the person's code, or `byd:people` while the list of people changes |
+| `holder` | Random code of whoever has the turn |
 | `until` | When it expires, 4 minutes at most |
 
-The row is deleted when the reading ends, so it is normal for this table to be empty. If a server stops halfway, the turn frees itself.
+The row is deleted when the reading or change ends, so it is normal for this table to be empty. If a server stops halfway, the turn frees itself.
 
 ### `pulse_attempts`
 
 | Column | Contents |
 |---|---|
 | `id` | Sequence number |
-| `bucket` | `login:` or `byd:`, followed by `*` (total) or by a hash of the IP address or e-mail |
+| `bucket` | `login:`, `byd:` or `join:` (new registrations), followed by `*` (total) or by a hash of the IP address or e-mail |
 | `at` | Time of the attempt |
 
 This is there to stop people guessing passwords. A successful login clears the attempts for that IP address or e-mail, but not the total. Rows more than a day old are deleted at the next attempt. The hash doesn't show the IP address, but it isn't encryption: someone with the table could work it out by trying addresses.

@@ -6,7 +6,7 @@ What each page shows and how to read the values. To change how it behaves, see [
 
 Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked, and so is signing in by mobile phone.
 
-A notice on this page says that BYD Pulse isn't open to users yet and that only authorised accounts can sign in. It is only text: who gets in is decided in [More than one person](#more-than-one-person). When you open the dashboard to users, remove the notice from [`login-form.tsx`](../src/components/login-form.tsx).
+The first time you sign in, your account is created. There is no separate registration form. A notice on the page explains this and says what is stored. When there are no places left, it says that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
 
 You stay signed in on that browser for 30 days. Every page needs you to be signed in.
 
@@ -28,18 +28,20 @@ Stored events and errors also appear in the language you chose. Some things stay
 
 ## More than one person
 
-The first account to sign in becomes the **owner** of the dashboard. The administrator is the `BYD_OWNER_EMAIL` account or, on a computer without that variable, the owner. To add someone, the administrator:
+The first account to sign in becomes the **owner** of the dashboard. The administrator is the `BYD_OWNER_EMAIL` account or, on a computer without that variable, the owner.
 
-1. Goes to Administration → **People**, types the e-mail of that person's BYD account and presses **Authorise**.
-2. Tells them to sign in: they open the dashboard's address and use that e-mail with their own BYD app password.
+After that, anyone can join, with no authorisation: they open the dashboard's address and sign in with their own BYD app e-mail and password. Two things are needed:
 
-Anyone not on the list can't get in, even with a valid BYD account. Each person sees only their own car, history, events and settings.
+- **A car** in that BYD account.
+- **A free place.** There are 10 accounts in all, the owner's included. When they are taken, registration closes, and removing someone opens it again.
 
-The administrator can also cancel an authorisation, or **remove** a person (this deletes their history, settings and password for good). **Make owner** only appears without `BYD_OWNER_EMAIL`. With it, the administrator can only be changed in that variable.
+Each person sees only their own car, history, events and settings.
 
-Tell the people you invite that their BYD password is stored, encrypted, in the dashboard's data, and that whoever runs the dashboard could technically open it. See [Security](operations.md#security-and-privacy).
+The administrator can **remove** a person. This deletes their history, settings and password for good, but doesn't ban them: they can register again while there are free places. **Make owner** only appears without `BYD_OWNER_EMAIL`. With it, the administrator can only be changed in that variable.
 
-If you change the e-mail of your BYD account, authorise the new one, sign in with it and make it the owner. On Vercel, instead of making it the owner, change `BYD_OWNER_EMAIL` and publish again. The new e-mail counts as a different person, so the old history stays with the old account.
+If you share the address, tell people that their BYD password is stored, encrypted, in the dashboard's data, and that whoever runs the dashboard could technically open it. See [Security](operations.md#security-and-privacy).
+
+If you change the e-mail of your BYD account, sign in with the new one, which takes a free place, and make it the owner. On Vercel, instead of making it the owner, change `BYD_OWNER_EMAIL` and publish again. The new e-mail counts as a different person, so the old history stays with the old account.
 
 ## Now (`/home`)
 
@@ -187,8 +189,8 @@ For the administrator only, with its own icon in the menu, after Settings. Other
 
 A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the readings of each trip, the JSON buttons, the data received with each event, the technical settings, and details such as the T-Box version and alert numbers. Other people don't get those options, and the server doesn't send them that data. To check what they see, use [See without administrator access](#see-without-administrator-access).
 
-- **Summary**: registered people, authorised e-mails that haven't signed in yet, people being recorded now, and free places.
-- **People**: who has access, since when, how many cars they have, their last check and the space their history takes. **Travel Mode** means that the person turned automatic readings off, not that something is wrong. This is where you [authorise or remove someone](#more-than-one-person) and delete the files of the previous version.
+- **Summary**: registered people, people being recorded now, and free places for new accounts.
+- **People**: who has access, since when, how many cars they have, their last check and the space their history takes. **Travel Mode** means that the person turned automatic readings off, not that something is wrong. This is where you [remove someone](#more-than-one-person) and delete the files of the previous version.
 - **System**: where the dashboard runs, recordings with problems, and the total size of the readings and events. On Vercel it also shows whether the scheduler is calling, the time of its last call and the [space used in Supabase](supabase.md#space-used). If the recording of your own car fails, the last error appears here.
 - **Integrations**: outside services connected to the dashboard. For now, only [Firebase Analytics](analytics.md#status-in-administration). It is checked when you open the page and when you press **Check again**.
 

@@ -47,7 +47,7 @@ This table is for a computer. On Vercel, each person's same files are in Supabas
 
 | File | Contents | If it is deleted |
 |---|---|---|
-| `data/users.json` | Who uses the dashboard and who is authorised | The dashboard refuses to open, so that nobody signs in as owner. Restore it from a backup |
+| `data/users.json` | Who uses the dashboard | The dashboard refuses to open, so that nobody signs in as owner. Restore it from a backup |
 | `data/users/<id>/settings.json` | A person's settings and BYD credentials, with the password encrypted | That person has to sign in again and redo their settings |
 | `~/.byd-pulse/secret.key` | The key that opens the passwords. **Outside the project folder** | Everyone has to type their password again. The history stays |
 | `data/session.key` | The key that signs the dashboard's sessions | All sessions end after a restart |
@@ -92,11 +92,11 @@ To change machine: turn off the old server, copy the `data/` folder (and the key
 
 - Every page and route needs a session, checked in [`src/proxy.ts`](../src/proxy.ts). Only the login page, the language choice, the manifest and the icons are public. `/api/cron` asks for its own secret.
 - The cookie holds an expiry date, the person's code and a signature. It has no credentials. **Sign out** cancels it on the server and, on a computer, closes real-time connections within 20 seconds.
-- The first account to sign in becomes the owner. After that, only people the administrator authorised can sign in, each with their own BYD account. A stranger with a valid BYD account is refused without BYD being asked.
+- The first account to sign in becomes the owner. On Vercel, only the `BYD_OWNER_EMAIL` account can be the first. After that, anyone whose BYD account has a car can register, up to 10 accounts in all. When they are taken, new e-mails are refused without BYD being asked.
 - Each person can only reach their own car, history, events and settings. The administrator sees people's e-mails, the date they joined, the state and time of their last check, how many cars they have and the space their history takes. They don't see the names, positions or readings of other people's cars.
 - **Whoever runs the computer can open everyone's files**, routes included, and the server can decrypt the passwords. On Vercel the same goes for anyone who has `BYD_SECRET_KEY`. People who sign in have to trust whoever runs the dashboard.
 - Changing the password ends all of that person's open sessions, and only theirs.
-- The dashboard compares the stored password itself. BYD is only asked about a new account or a different password, with at most 5 failures per hour for each e-mail and 12 in total, so that nobody can get the account blocked.
+- The dashboard compares the stored password itself. BYD is only asked about a new account or a different password. For existing accounts there can be at most 5 failures per hour for each e-mail and 12 in total, so that nobody can get an account blocked. New registrations have a count of their own: at most 5 failures per hour for each address and 10 in total.
 - Login accepts at most 8 failed attempts per address, and 40 in total, every 10 minutes.
 - Requests made by other sites are refused on every route, and the dashboard only answers at local addresses or its Vercel address. To use another domain, set `BYD_ALLOWED_HOSTS`.
 - The security headers (CSP and others) are in [`next.config.ts`](../next.config.ts). They limit where the page can load content from and where it can send data.

@@ -58,7 +58,7 @@ npm run dev
 
 Open <http://localhost:3000> and sign in with your BYD app e-mail and password. **The first account to sign in becomes the owner of the dashboard**, so sign in before you open it to anyone else. You don't need a configuration file.
 
-To add someone, authorise the e-mail of their BYD account in Administration → People. See [More than one person](docs/usage.md#more-than-one-person).
+After that, anyone whose BYD account has a car can register just by signing in, up to 10 accounts in all. See [More than one person](docs/usage.md#more-than-one-person).
 
 For everyday use, and to open the dashboard on your phone over an encrypted connection:
 

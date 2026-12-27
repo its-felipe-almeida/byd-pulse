@@ -4,7 +4,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 
 ## Common rules
 
-- All routes need the `byd_session` cookie, except `POST /api/auth/login`, `POST /api/language` and `GET /api/cron`. The person is always the one in the cookie: no parameter can point to someone else. Without a session they answer `401` with `{"error": "…", "login": true}`.
+- All routes need the `byd_session` cookie, except `GET` and `POST /api/auth/login`, `POST /api/language` and `GET /api/cron`. The person is always the one in the cookie: no parameter can point to someone else. Without a session they answer `401` with `{"error": "…", "login": true}`.
 - Errors look like `{"error": "message"}`, always in Portuguese. The pages [translate](architecture.md#languages) them. Failures when talking to BYD use `502`.
 - Any request that isn't a `GET` needs an `Origin` header matching the dashboard's own address. Requests made by other sites, `GET` included, get `403`.
 - Only the administrator gets BYD's error codes. Everyone else gets the same errors in plain words ([`plain-error.ts`](../src/lib/byd/plain-error.ts)).
@@ -16,7 +16,8 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 
 | Route | What it does | Contacts BYD |
 |---|---|---|
-| `POST /api/auth/login` | Sign in | If the account's details changed |
+| `GET /api/auth/login` | Whether registration is open | No |
+| `POST /api/auth/login` | Sign in or register | For a new account, or if the account's details changed |
 | `POST /api/auth/logout` | Sign out | No |
 | `POST /api/language` | Save this browser's language | No |
 | `GET /api/vehicles` | List of cars | If the copy in memory is more than an hour old. On Vercel it uses the stored copy |
@@ -35,6 +36,10 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 
 ## Session
 
+### `GET /api/auth/login`
+
+Returns `{"open", "max"}`: whether someone new can register now, and how many accounts there can be. It is public, because the login page uses it, and doesn't say who has an account.
+
 ### `POST /api/auth/login`
 
 ```json
@@ -49,9 +54,9 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 }
 ```
 
-Only `username` and `password` are required. The first account becomes the owner. After that, only people who already use the dashboard and authorised e-mails can sign in. If any of the account's details change, they are checked with BYD before being saved. If the check fails, nothing changes.
+Only `username` and `password` are required. The first account becomes the owner. After that, the first sign-in with a BYD account that has a car creates an account, up to 10 in all. When they are taken, new e-mails are refused without asking BYD. If any of the account's details change, they are checked with BYD before being saved. If the check fails, nothing changes.
 
-It answers `{"ok": true}` and sets the cookie, `400` if refused, or `429` after too many attempts.
+It answers `{"ok": true}` and sets the cookie, `400` if refused (also when registration is closed or the BYD account has no car), or `429` after too many attempts or too many new registrations.
 
 ### `POST /api/auth/logout`
 
@@ -174,7 +179,6 @@ Administrator only: the `BYD_OWNER_EMAIL` account or, on a computer without that
 | Field | Contents |
 |---|---|
 | `people` | One entry per person, described below |
-| `allowed` | Authorised e-mails that haven't signed in yet |
 | `max` | Maximum number of people |
 | `legacy` | Whether there are still files from the single-user version |
 | `cloud` | Whether it runs on Vercel |
@@ -188,8 +192,6 @@ Each person has `id`, `email`, `role`, `me`, `createdAt`, `status` (`recording`,
 
 | Body | Effect |
 |---|---|
-| `{"action": "allow", "email": "…"}` | Authorises an e-mail |
-| `{"action": "disallow", "email": "…"}` | Cancels an authorisation that hasn't been used |
 | `{"action": "remove", "id": "…"}` | Removes the person and **deletes their data** |
 | `{"action": "transfer", "id": "…"}` | Hands the dashboard to someone else. Answers `400` when `BYD_OWNER_EMAIL` is set |
 | `{"action": "remove-legacy"}` | Deletes the files of the previous version |
