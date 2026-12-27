@@ -1,50 +1,50 @@
-# HTTPS e acesso pelo telemóvel
+# HTTPS and phone access
 
-Só para o painel a correr no computador. Na [Vercel](vercel.md), a ligação já é HTTPS e não é preciso certificado nenhum no telemóvel.
+Only for a dashboard running on a computer. On [Vercel](vercel.md) the connection is already HTTPS, and the phone needs no certificate.
 
-Com `npm run secure`, o tráfego entre o telemóvel e o painel é cifrado.
+With `npm run secure`, traffic between the phone and the dashboard is encrypted.
 
-| Onde | Endereço |
+| Where | Address |
 |---|---|
-| No próprio computador | `http://localhost:3000` (não sai da máquina) |
-| No telemóvel, na mesma rede | `https://<nome-do-computador>.local:3443` |
+| On the computer itself | `http://localhost:3000` (doesn't leave the machine) |
+| On the phone, on the same network | `https://<computer-name>.local:3443` |
 
-O endereço exato aparece no Terminal ao arrancar. O antigo endereço `http://` na rede só encaminha para o novo.
+The exact address appears in the Terminal at start-up. The old `http://` address on the network just redirects to the new one.
 
-| Comando | Quando usar |
+| Command | When to use it |
 |---|---|
-| `npm run secure` | Uso diário. Compila e arranca em modo de produção. Depois de mudar o código, volta a corrê-lo |
-| `npm run secure:dev` | Desenvolvimento. Recarrega a página quando um ficheiro muda |
+| `npm run secure` | Everyday use. Builds and starts in production mode. Run it again after changing the code |
+| `npm run secure:dev` | Development. Reloads the page when a file changes |
 
-`PORT` e `HTTPS_PORT` mudam as portas. Só pode correr um servidor de cada vez, porque partilham a pasta `data/`.
+`PORT` and `HTTPS_PORT` change the ports. Only one server can run at a time, because they share the `data/` folder.
 
-## Preparar o telemóvel (uma só vez)
+## Set up the phone (once)
 
-O computador cria o seu próprio certificado, e o telemóvel tem de confiar nele.
+The computer creates its own certificate, and the phone has to trust it.
 
 ### iPhone
 
-1. No Mac, corre `npm run secure`. Depois abre a pasta do certificado com `open data/https`.
-2. Envia **`BYD-Pulse.crt`** para o iPhone por AirDrop. Não envies mais nenhum ficheiro dessa pasta.
-3. No iPhone, abre **Definições**, toca em **Perfil descarregado** e em **Instalar**.
-4. Vai a **Definições > Geral > Informações > Definições de confiança de certificados** e liga **BYD Pulse**.
-5. Abre no Safari o endereço `https://` que apareceu no Terminal e entra.
-6. Se tinhas o painel no ecrã principal, apaga esse ícone e adiciona-o de novo a partir do endereço novo.
+1. On the Mac, run `npm run secure`. Then open the certificate's folder with `open data/https`.
+2. Send **`BYD-Pulse.crt`** to the iPhone with AirDrop. Don't send any other file from that folder.
+3. On the iPhone, open **Settings**, tap **Profile Downloaded**, then **Install**.
+4. Go to **Settings > General > About > Certificate Trust Settings** and turn **BYD Pulse** on.
+5. In Safari, open the `https://` address shown in the Terminal and sign in.
+6. If you had the dashboard on your home screen, delete that icon and add it again from the new address.
 
 ### Android
 
-Copia `BYD-Pulse.crt` para o telemóvel e instala-o nas definições de segurança, em **Instalar um certificado > Certificado CA**. Os nomes dos menus mudam com a marca. Se o endereço `.local` não abrir, usa o IP do computador: `https://<ip>:3443`.
+Copy `BYD-Pulse.crt` to the phone and install it in the security settings, under **Install a certificate > CA certificate**. Menu names vary by brand. If the `.local` address doesn't open, use the computer's IP address: `https://<ip>:3443`.
 
-## Como funciona
+## How it works
 
-[`scripts/secure.mjs`](../scripts/secure.mjs) arranca o Next.js só em `127.0.0.1` e recebe as ligações da rede em HTTPS (TLS 1.2 ou superior). [`scripts/certs.mjs`](../scripts/certs.mjs) cria os certificados, sem programas externos.
+[`scripts/secure.mjs`](../scripts/secure.mjs) starts Next.js on `127.0.0.1` only and takes connections from the network over HTTPS (TLS 1.2 or later). [`scripts/certs.mjs`](../scripts/certs.mjs) creates the certificates, with no outside programs.
 
-| Ficheiro em `data/https/` | Conteúdo |
+| File in `data/https/` | Contents |
 |---|---|
-| `BYD-Pulse.crt` | Certificado que o telemóvel instala. Válido 10 anos |
-| `ca.key` | Chave que assina. **Nunca a partilhes** |
-| `server.crt`, `server.key` | Certificado deste computador. Renovado sozinho, também quando o IP muda |
+| `BYD-Pulse.crt` | The certificate the phone installs. Valid for 10 years |
+| `ca.key` | The signing key. **Never share it** |
+| `server.crt`, `server.key` | This computer's certificate. It renews itself, also when the IP address changes |
 
-O certificado instalado só serve para nomes `.local`, `localhost` e endereços de redes privadas. Não pode ser usado para imitar outros sites.
+The installed certificate only works for `.local` names, `localhost` and private network addresses. It can't be used to impersonate other sites.
 
-Apagar `data/https/` cria tudo de novo e obriga a repetir a instalação no telemóvel. Para deixar de confiar, apaga o perfil em **Definições > Geral > VPN e gestão de dispositivos**.
+Deleting `data/https/` makes everything be created again, and you have to repeat the installation on the phone. To stop trusting it, delete the profile in **Settings > General > VPN & Device Management**.

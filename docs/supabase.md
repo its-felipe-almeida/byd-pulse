@@ -1,178 +1,179 @@
-# Supabase: tabelas e dados
+# Supabase: tables and data
 
-O que o painel [publicado na Vercel](vercel.md) grava na Supabase, o que não grava e como ver o que lá está. As tabelas são criadas por [`supabase/esquema.sql`](../supabase/esquema.sql).
+What the dashboard [published on Vercel](vercel.md) stores in Supabase, what it doesn't, and how to look at what is there. The tables are created by [`supabase/esquema.sql`](../supabase/esquema.sql).
 
-## As quatro tabelas
+## The four tables
 
-| Tabela | O que guarda | Uma linha é |
+| Table | What it holds | One row is |
 |---|---|---|
-| `pulse_lines` | O histórico: leituras do carro e eventos | Uma leitura ou um evento |
-| `pulse_docs` | O estado atual: contas, definições, sessões, preços, última leitura | Um ficheiro pequeno |
-| `pulse_locks` | A vez de falar com a BYD | Uma leitura do carro em curso |
-| `pulse_attempts` | Tentativas de login recentes | Uma tentativa |
+| `pulse_lines` | The history: readings of the car and events | One reading or one event |
+| `pulse_docs` | The current state: accounts, settings, sessions, prices, last reading | One small file |
+| `pulse_locks` | Whose turn it is to talk to BYD | One reading of the car in progress |
+| `pulse_attempts` | Recent login attempts | One attempt |
 
-Não há uma tabela de viagens nem de cargas. São [calculadas a partir das leituras](historico.md) sempre que abres o Histórico.
+There is no table for trips or charges. They are [worked out from the readings](history.md) every time you open History.
 
-O conteúdo de `pulse_lines` e `pulse_docs` está todo na coluna `body`, **comprimido e cifrado** (AES-256-GCM). No site da Supabase só vês códigos, horas e tamanhos.
+The contents of `pulse_lines` and `pulse_docs` are all in the `body` column, **compressed and encrypted** (AES-256-GCM). On the Supabase site you only see codes, times and sizes.
 
 ### `pulse_lines`
 
-Só cresce: cada leitura ou evento acrescenta uma linha, e nenhuma é alterada.
+It only grows: each reading or event adds a row, and rows are never changed.
 
-| Coluna | Conteúdo |
+| Column | Contents |
 |---|---|
-| `id` | Número de ordem |
-| `key` | Código do ficheiro a que a linha pertence (carro ou registo de eventos). Não revela o nome |
-| `owner` | Código aleatório da pessoa. Não é o e-mail |
-| `kind` | `h` para leitura do carro, `e` para evento |
-| `k` | Identifica a linha dentro do ficheiro: a hora do carro, numa leitura, ou o número do evento. Impede duplicados |
-| `body` | A leitura ou o evento, cifrado |
+| `id` | Sequence number |
+| `key` | Code of the file the row belongs to (a car or an event log). It doesn't reveal the name |
+| `owner` | The person's random code. It isn't their e-mail |
+| `kind` | `h` for a reading of the car, `e` for an event |
+| `k` | Identifies the row within the file: the car's time for a reading, or the event's number. Prevents duplicates |
+| `body` | The reading or event, encrypted |
 
-O que vai dentro de cada `body`:
+What each `body` contains:
 
-- **Leitura (`h`)**: hora, bateria, autonomia, quilómetros, velocidade, estado e potência de carga, temperatura interior, posição GPS quando foi pedida e a resposta original da BYD. Os campos estão em [Histórico](historico.md#formato).
-- **Evento (`e`)**: hora, origem, tipo, resumo, o que mudou e, quando interessa, o que a BYD enviou. Inclui falhas de leitura e alterações de definições.
+- **Reading (`h`)**: time, battery, range, mileage, speed, charging state and power, cabin temperature, GPS position when it was asked for, and BYD's original reply. The fields are listed in [History](history.md#format).
+- **Event (`e`)**: time, source, type, summary, what changed and, when useful, what BYD sent. It includes failed readings and changes to settings.
 
 ### `pulse_docs`
 
-Cada linha é substituída quando muda. **Não há versões anteriores.**
+Each row is replaced when it changes. **Older versions aren't kept.**
 
-| Coluna | Conteúdo |
+| Column | Contents |
 |---|---|
-| `key` | Código do ficheiro |
-| `owner` | Código da pessoa, ou `-` se for do painel inteiro |
-| `version` | Número que sobe a cada gravação. Diz aos servidores o que mudou |
-| `body` | Nome e conteúdo do ficheiro, cifrados. Vazio quer dizer apagado |
-| `updated_at` | Hora da última gravação |
+| `key` | The file's code |
+| `owner` | The person's code, or `-` if it belongs to the whole dashboard |
+| `version` | A number that goes up with each save. It tells the servers what changed |
+| `body` | The file's name and contents, encrypted. Empty means deleted |
+| `updated_at` | Time of the last save |
 
-Os ficheiros guardados são estes:
+These are the files:
 
-| Ficheiro | Conteúdo | Muda |
+| File | Contents | Changes |
 |---|---|---|
-| `users.json` | Pessoas, e-mails autorizados e quem é o dono | Ao juntar ou tirar alguém, ou ao terminar todas as sessões |
-| `revoked-sessions.json` | Resumo (hash) das sessões terminadas com **Sair** | Ao sair |
-| `cron.json` | Hora da última chamada do cron e da última limpeza | De 5 em 5 minutos |
-| `users/<id>/settings.json` | Definições e conta BYD, com a palavra-passe cifrada uma segunda vez | Ao entrar com dados novos ou mudar uma definição |
-| `users/<id>/byd-session` | Sessão da BYD, também cifrada duas vezes | A cada login na BYD |
-| `users/<id>/byd-login-block.json` | Pausa depois de um login recusado | Quando a BYD recusa ou volta a aceitar |
-| `users/<id>/vehicles.json` | Lista de carros da conta, com VIN e matrícula | Ao entrar com dados novos e quando a cópia fica antiga |
-| `users/<id>/overview-<VIN>.json` | Última leitura completa: telemetria, posição, consumo, carga, revisões e mensagens | A cada leitura |
-| `users/<id>/known.json` | Último valor conhecido de cada campo, para saber o que mudou | A cada leitura |
-| `users/<id>/collector.json` | Próxima leitura, última leitura e último erro | A cada leitura automática |
-| `users/<id>/travel.json` | Quando o Modo Viagem esteve ligado e a primeira leitura depois | Ao ligar ou desligar o Modo Viagem e na leitura seguinte |
-| `users/<id>/history/<VIN>.trip-prices.json` | Preço do kWh que deste a cada viagem | Ao mudar um preço |
-| `users/<id>/history/<VIN>.charge-prices.json` | Preço do kWh que deste a cada carga | Ao mudar um preço |
+| `users.json` | People, authorised e-mails and who the owner is | When someone is added or removed, or all of a person's sessions are ended |
+| `revoked-sessions.json` | Hashes of sessions ended with **Sign out** | On signing out |
+| `cron.json` | Time of the last cron call and the last clean-up | Every 5 minutes |
+| `users/<id>/settings.json` | Settings and BYD account, with the password encrypted a second time | On signing in with new details or changing a setting |
+| `users/<id>/byd-session` | BYD session, also encrypted twice | At each BYD login |
+| `users/<id>/byd-login-block.json` | Pause after a refused login | When BYD refuses a login or accepts one again |
+| `users/<id>/vehicles.json` | The account's cars, with VIN and number plate | On signing in with new details, and when the copy gets old |
+| `users/<id>/overview-<VIN>.json` | Last full reading: telemetry, position, consumption, charging, services and messages | At each reading |
+| `users/<id>/known.json` | Last known value of each field, to tell what changed | At each reading |
+| `users/<id>/collector.json` | Next reading, last reading and last error | At each automatic reading |
+| `users/<id>/travel.json` | When Travel Mode was on, and the first reading after it | When Travel Mode is turned on or off, and at the next reading |
+| `users/<id>/history/<VIN>.trip-prices.json` | The kWh price you gave to each trip | When you change a price |
+| `users/<id>/history/<VIN>.charge-prices.json` | The kWh price you gave to each charge | When you change a price |
 
 ### `pulse_locks`
 
-| Coluna | Conteúdo |
+| Column | Contents |
 |---|---|
-| `name` | `byd:` e o código da pessoa |
-| `holder` | Código aleatório de quem está a ler |
-| `until` | Até quando vale, no máximo 4 minutos |
+| `name` | `byd:` and the person's code |
+| `holder` | Random code of whoever is reading |
+| `until` | When it expires, 4 minutes at most |
 
-A linha é apagada quando a leitura acaba, por isso é normal a tabela estar vazia. Se um servidor parar a meio, a vez liberta-se sozinha.
+The row is deleted when the reading ends, so it is normal for this table to be empty. If a server stops halfway, the turn frees itself.
 
 ### `pulse_attempts`
 
-| Coluna | Conteúdo |
+| Column | Contents |
 |---|---|
-| `id` | Número de ordem |
-| `bucket` | `login:` ou `byd:`, seguido de `*` (total) ou de um resumo (hash) do IP ou do e-mail |
-| `at` | Hora da tentativa |
+| `id` | Sequence number |
+| `bucket` | `login:` or `byd:`, followed by `*` (total) or by a hash of the IP address or e-mail |
+| `at` | Time of the attempt |
 
-Serve para travar quem tenta adivinhar palavras-passe. Um login certo limpa as tentativas desse IP ou e-mail, mas não o total. As linhas com mais de um dia são apagadas na tentativa seguinte. O resumo não mostra o IP, mas não é uma cifra: quem tivesse a tabela podia descobri-lo por tentativas.
+This is there to stop people guessing passwords. A successful login clears the attempts for that IP address or e-mail, but not the total. Rows more than a day old are deleted at the next attempt. The hash doesn't show the IP address, but it isn't encryption: someone with the table could work it out by trying addresses.
 
-## O que é gravado e o que não é
+## What is stored and what isn't
 
-| Dado | Gravado? | Onde ou porquê |
+| Data | Stored? | Where, or why not |
 |---|---|---|
-| Bateria, autonomia, quilómetros, velocidade, estado da carga | Sim | `pulse_lines`, se algo mudou ou passou uma hora |
-| Posição GPS | Sim, quando foi pedida | `pulse_lines`. Não é um rasto contínuo |
-| Portas, vidros, pneus, climatização | Sim | Dentro da resposta original de cada leitura e nas alterações dos eventos |
-| Consumo calculado pela BYD, revisões, mensagens por ler | Só o último valor | `overview-<VIN>.json`, substituído a cada leitura completa |
-| Preço por viagem, preço por carga e definições | Sim | `pulse_docs` |
-| Palavra-passe e sessão da BYD | Sim, cifradas | O painel precisa delas para ler o carro sozinho |
-| Leitura igual à anterior | Não | Fica só o registo de que houve uma consulta. As exceções são as leituras com posição e uma por hora |
-| Avisos MQTT recebidos durante uma leitura | Sim | `pulse_lines`, como eventos |
-| Viagens, cargas, consumos, custos e totais | Não | Calculados a cada pedido |
-| Hora estimada dos 80% e dos 100% | Não | Calculada no browser |
-| O que acontece entre duas leituras | Não | Ninguém está à escuta. Uma porta que abre e fecha entre leituras não aparece |
-| Avisos MQTT fora de uma leitura | Não | A ligação está fechada |
-| E-mail do proprietário e contactos da oficina, nas revisões | Não | Retirados antes de gravar |
-| Cookies de sessão | Não | Só o resumo dos que foram terminados |
-| Imagens dos mapas e fotografia do carro | Não | O browser vai buscá-las diretamente |
-| `CRON_SECRET`, `BYD_SECRET_KEY` e chave da Supabase | Não | São variáveis da Vercel |
+| Battery, range, mileage, speed, charging state | Yes | `pulse_lines`, if something changed or an hour has passed |
+| GPS position | Yes, when it was asked for | `pulse_lines`. It isn't a continuous track |
+| Doors, windows, tyres, climate | Yes | In BYD's original reply, kept with each reading, and in the changes listed in events |
+| Consumption worked out by BYD, services, unread messages | Only the latest | `overview-<VIN>.json`, replaced at each full reading |
+| Prices per trip and per charge, and settings | Yes | `pulse_docs` |
+| BYD password and session | Yes, encrypted | The dashboard needs them to read the car by itself |
+| A reading the same as the one before | No | Only a record that the car was checked. The exceptions are readings with a position, and one per hour |
+| MQTT notices received during a reading | Yes | `pulse_lines`, as events |
+| Trips, charges, consumption, costs and totals | No | Worked out on each request |
+| Estimated time of 80% and 100% | No | Worked out in the browser |
+| What happens between two readings | No | Nobody is listening. A door opened and closed between readings doesn't show up |
+| MQTT notices outside a reading | No | The connection is closed |
+| The owner's e-mail and the garage's contacts, in services | No | Removed before saving |
+| Session cookies | No | Only hashes of the ones that were ended |
+| Page language and the answer about usage statistics | No | They stay in each browser |
+| Map images and photo of the car | No | The browser fetches them directly |
+| `CRON_SECRET`, `BYD_SECRET_KEY` and the Supabase key | No | They are Vercel variables |
 
-## O que a Supabase consegue ver
+## What Supabase can see
 
-Quem entrar no projeto da Supabase **não consegue** ler nomes, e-mails, VIN, posições, bateria ou palavras-passe. Consegue ver:
+Someone who gets into the Supabase project **can't** read names, e-mails, VINs, positions, battery levels or passwords. They can see:
 
-- quantas pessoas, leituras e eventos existem, e o tamanho de cada um;
-- a hora de cada leitura, de cada evento e de cada gravação;
-- quando houve tentativas de login.
+- how many people, readings and events there are, and the size of each one;
+- the time of each reading, event and save;
+- when there were login attempts.
 
-Pode também apagar tudo. A cifra protege a leitura, não a perda: faz [cópias de segurança](vercel.md#cópias-de-segurança).
+They could also delete everything. Encryption protects against reading, not against loss: make [backups](vercel.md#backups).
 
-O conteúdo só abre com a `BYD_SECRET_KEY`. Se a perderes no computador e na Vercel, os dados não têm recuperação.
+The contents only open with `BYD_SECRET_KEY`. If you lose it both on the computer and on Vercel, the data can't be recovered.
 
-## Quem pode entrar nas tabelas
+## Who can get into the tables
 
-- As quatro tabelas têm Row Level Security ligada e nenhuma regra de acesso. A chave pública não lê nem escreve nada.
-- Só a chave secreta, guardada na Vercel e no teu `.env.vercel`, tem acesso.
-- O browser nunca fala com a Supabase.
+- All four tables have Row Level Security on and no access rules. The public key can't read or write anything.
+- Only the secret key, kept on Vercel and in your `.env.vercel`, has access.
+- The browser never talks to Supabase.
 
-## Quanto tempo ficam os dados
+## How long data is kept
 
-| Dados | Duração |
+| Data | How long |
 |---|---|
-| Leituras do carro | Para sempre |
-| Eventos | Os 20 000 mais recentes de cada pessoa, com limpeza diária |
-| Ficheiros de `pulse_docs` | Até serem substituídos |
-| Tentativas de login | Cerca de um dia |
-| Tudo de uma pessoa removida | Apagado no momento. As linhas dela em `pulse_docs` ficam sem conteúdo |
+| Readings of the car | For ever |
+| Events | Each person's 20,000 most recent, cleaned up daily |
+| Files in `pulse_docs` | Until they are replaced |
+| Login attempts | About a day |
+| Everything about a removed person | Deleted at once. Their rows in `pulse_docs` stay, with no contents |
 
-Esquecer a conta, que só se faz [pela API](api.md#post-apiauthlogout), apaga a palavra-passe, a sessão, a lista de carros e a última leitura completa, mas mantém o histórico.
+Forgetting the account, which can only be done [through the API](api.md#post-apiauthlogout), deletes the password, the session, the list of cars and the last full reading, but keeps the history.
 
-## Espaço usado
+## Space used
 
-O plano grátis tem 500 MB. Em **Administração → Sistema**, a linha **Espaço usado na Supabase** mostra quanto está ocupado, por exemplo «29,9 MB de 500 MB».
+The free plan has 500 MB. In **Administration → System**, the **Space used in Supabase** line shows how much is taken, for example "29.9 MB of 500 MB".
 
-- Só a conta de `BYD_OWNER_EMAIL` a vê, e só no painel publicado na Vercel.
-- O valor é o de toda a base de dados, incluindo o que um projeto vazio já ocupa. Por isso é maior do que a soma das leituras e dos eventos.
-- Se mostrar **Indisponível**, o mais provável é faltar a função `pulse_db_size`: corre de novo o [`supabase/esquema.sql`](../supabase/esquema.sql) no SQL Editor. Não apaga dados.
+- Only the `BYD_OWNER_EMAIL` account sees it, and only on the dashboard published on Vercel.
+- It is the size of the whole database, including what an empty project already takes. That is why it is more than the readings and events add up to.
+- If it says **Unavailable**, the most likely reason is that the `pulse_db_size` function is missing: run [`supabase/esquema.sql`](../supabase/esquema.sql) again in the SQL Editor. It doesn't delete data.
 
-## Funções da base de dados
+## Database functions
 
-O painel lê as tabelas diretamente e grava por estas funções, para cada gravação ser feita por inteiro ou não ser feita:
+The dashboard reads the tables directly and writes through these functions, so that each save happens completely or not at all:
 
-| Função | O que faz |
+| Function | What it does |
 |---|---|
-| `pulse_save` | Grava ficheiros e linhas de uma só vez. Uma linha repetida é ignorada |
-| `pulse_lock`, `pulse_unlock` | Reservam e libertam a vez |
-| `pulse_attempt`, `pulse_attempts_clear` | Contam e limpam tentativas de login |
-| `pulse_db_size` | Tamanho de toda a base de dados, para a página Administração |
-| `pulse_usage` | Espaço ocupado por uma pessoa, para a página Administração. O `npm run nuvem` também a usa, para confirmar que as tabelas existem |
-| `pulse_prune` | Apaga os eventos antigos |
-| `pulse_drop_owner` | Apaga os dados de uma pessoa removida |
-| `pulse_count` | Conta linhas. O painel não a usa |
+| `pulse_save` | Saves files and rows in one go. A repeated row is ignored |
+| `pulse_lock`, `pulse_unlock` | Take and release the turn |
+| `pulse_attempt`, `pulse_attempts_clear` | Count and clear login attempts |
+| `pulse_db_size` | Size of the whole database, for the Administration page |
+| `pulse_usage` | Space used by one person, for the Administration page. `npm run nuvem` also uses it to check that the tables exist |
+| `pulse_prune` | Deletes old events |
+| `pulse_drop_owner` | Deletes a removed person's data |
+| `pulse_count` | Counts rows. The dashboard doesn't use it |
 
-Há ainda a sequência `pulse_version`, de onde sai o número de `version`.
+There is also a sequence, `pulse_version`, which the `version` numbers come from.
 
-## Ver o que lá está
+## See what is there
 
-No **SQL Editor** da Supabase, estas consultas só leem:
+In Supabase's **SQL Editor**, these queries only read:
 
 ```sql
--- Leituras (h) e eventos (e): quantos são e quanto ocupam
-select kind, count(*), pg_size_pretty(sum(octet_length(body))) as tamanho
+-- Readings (h) and events (e): how many there are and how much space they take
+select kind, count(*), pg_size_pretty(sum(octet_length(body))) as size
 from pulse_lines group by kind;
 
--- Últimas gravações
+-- Latest saves
 select owner, version, updated_at, octet_length(body) as bytes
 from pulse_docs order by updated_at desc limit 10;
 ```
 
-Para ver o conteúdo legível, no computador: `npm run nuvem -- copia`. Fica em `data/backups/`, com o histórico e as posições em texto legível, por isso protege essa pasta.
+To see the contents in readable form, run `npm run nuvem -- copia` on the computer. It saves them in `data/backups/`, with the history and positions in plain text, so protect that folder.
 
-Não alteres linhas à mão. Uma linha mudada ou trocada deixa de abrir.
+Don't change rows by hand. A row that has been changed or swapped no longer opens.

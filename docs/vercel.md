@@ -1,139 +1,149 @@
-# Publicar na Vercel
+# Publish on Vercel
 
-Com este guia, o BYD Pulse fica na internet, só para ti, sem o Mac ligado e sem pagar. São precisos três serviços, todos no plano grátis:
+With this guide, BYD Pulse is on the internet, just for you, without the Mac on and without paying. It needs three services, all on their free plans:
 
-| Serviço | O que faz |
+| Service | What it does |
 |---|---|
-| **Supabase** | Guarda os dados: leituras, eventos, preços, definições e sessão da BYD |
-| **Vercel** | Mostra o painel e fala com a BYD |
-| **cron-job.org** | Chama o painel de 5 em 5 minutos, para ele consultar o carro quando for a altura |
+| **Supabase** | Stores the data: readings, events, prices, settings and BYD session |
+| **Vercel** | Shows the dashboard and talks to BYD |
+| **cron-job.org** | Calls the dashboard every 5 minutes, so it can check the car when it is time |
 
-As ligações entre os três estão em [Como tudo comunica](comunicacoes.md), e as tabelas em [Supabase: tabelas e dados](supabase.md).
+[How everything communicates](communication.md) explains how the three connect, and [Supabase: tables and data](supabase.md) explains the tables.
 
-O painel está publicado em <https://bydpulse.vercel.app> desde 23 de dezembro de 2026. Os passos 1 a 5 ficam para o caso de ser preciso repetir.
+The dashboard has been published at <https://bydpulse.vercel.app> since 23 December 2026. Steps 1 to 5 are here in case they are ever needed again.
 
-Usa as tuas contas pessoais. Conta com cerca de 30 minutos.
+Use your personal accounts. Allow about 30 minutes.
 
-**Nunca envies a ninguém** a chave da Supabase, o ficheiro `.env.vercel` nem o valor do cabeçalho do cron. Quem os tiver consegue abrir os teus dados. Não os coles em conversas, nem com o Claude.
+**Never send anyone** the Supabase key, the `.env.vercel` file or the value of the cron header. Whoever has them can open your data. Don't paste them into chats, not even with Claude.
 
-## 1. Preparar a Supabase
+The `npm run nuvem` command (*nuvem* means cloud) and its options have Portuguese names, and its messages are in Portuguese:
 
-1. Abre o teu projeto na [Supabase](https://supabase.com/dashboard).
-2. No menu da esquerda, abre **SQL Editor**.
-3. No Terminal do Mac, na pasta do BYD Pulse, copia o ficheiro das tabelas:
+| Command | What it does |
+|---|---|
+| `npm run nuvem` | Sends the Mac's data to Supabase |
+| `npm run nuvem -- vercel` | Copies the variables for Vercel |
+| `npm run nuvem -- cron` | Copies the value of the cron header |
+| `npm run nuvem -- copia` | Makes a backup of what is in Supabase |
+| `npm run nuvem -- voltar` | Brings the data back to the Mac |
+
+## 1. Set up Supabase
+
+1. Open your project in [Supabase](https://supabase.com/dashboard).
+2. In the menu on the left, open **SQL Editor**.
+3. In the Mac's Terminal, in the BYD Pulse folder, copy the file with the tables:
 
    ```bash
    pbcopy < supabase/esquema.sql
    ```
 
-4. Cola no SQL Editor com Cmd+V e carrega em **Run**. Se aparecer um aviso sobre operações destrutivas, confirma: o ficheiro só mexe em tabelas do painel, e podes corrê-lo mais do que uma vez.
-5. Abre **Connect**, no topo, e copia o endereço do projeto. É como `https://abcdefgh.supabase.co`.
-6. Abre **Settings → API Keys**. Vais precisar da **Secret key**, que começa por `sb_secret_`. Se não houver nenhuma, cria-a aí.
+4. Paste it into the SQL Editor with Cmd+V and press **Run**. If a warning about destructive operations appears, confirm: the file only touches the dashboard's tables, and you can run it more than once.
+5. Open **Connect**, at the top, and copy the project's address. It looks like `https://abcdefgh.supabase.co`.
+6. Open **Settings → API Keys**. You need the **Secret key**, which starts with `sb_secret_`. If there isn't one, create it there.
 
-## 2. Enviar os dados do Mac
+## 2. Send the Mac's data
 
-1. **Para o painel no Mac**, com Ctrl+C na janela onde está a correr. O painel não pode ficar a gravar enquanto os dados são enviados.
-2. Na pasta do BYD Pulse, corre:
+1. **Stop the dashboard on the Mac**, with Ctrl+C in the window where it is running. It can't be recording while the data is being sent.
+2. In the BYD Pulse folder, run:
 
    ```bash
    npm run nuvem
    ```
 
-3. Cola o endereço do projeto e carrega em Enter. Depois cola a chave secreta e carrega em Enter. A chave não aparece no ecrã.
+3. Paste the project's address and press Enter. Then paste the secret key and press Enter. The key doesn't appear on the screen.
 
-O comando cifra tudo no Mac, envia, volta a ler o que ficou na Supabase e compara com os ficheiros do Mac, letra por letra. Só diz «conferido» se for igual. Mostra quantas leituras, eventos e preços seguiram.
+The command encrypts everything on the Mac, sends it, reads back what is now in Supabase and compares it with the Mac's files, character by character. It only says "conferido" (checked) if they match. It shows how many readings, events and prices were sent.
 
-Vai tudo o que o painel usa: leituras (de onde saem as viagens e as cargas), eventos, preços por viagem e por carga, definições, pessoas, palavra-passe da BYD e sessão da BYD. Ficam só no Mac as cópias antigas de `data/backups/` e os ficheiros da versão de um só utilizador, porque o que têm já está no histórico atual.
+It sends everything the dashboard uses: readings (which trips and charges come from), events, prices per trip and per charge, settings, people, BYD password and BYD session. Only the old copies in `data/backups/` and the files of the single-user version stay behind, because what they hold is already in the current history.
 
-Os ficheiros do Mac **não são apagados**. O painel do Mac é que deixa de abrir, para não haver dois a falar com a BYD ao mesmo tempo.
+The Mac's files **aren't deleted**. The dashboard on the Mac does stop opening, so that two of them aren't talking to BYD at once.
 
-## 3. Publicar na Vercel
+## 3. Publish on Vercel
 
-1. Copia as variáveis no Mac:
+1. Copy the variables on the Mac:
 
    ```bash
    npm run nuvem -- vercel
    ```
 
-2. Abre [vercel.com/new](https://vercel.com/new) e liga a tua conta **pessoal** do GitHub, se ainda não estiver ligada.
-3. Escolhe o repositório `byd-pulse` e carrega em **Import**.
-4. Abre **Environment Variables**, clica no primeiro campo do nome e carrega em Cmd+V. A Vercel separa as variáveis sozinha. Confirma que aparecem pelo menos estas cinco: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `BYD_SECRET_KEY`, `BYD_OWNER_EMAIL` e `CRON_SECRET`.
-5. Carrega em **Deploy** e espera uns minutos.
-6. Carrega em **Continue to Dashboard** e copia o endereço que aparece em **Domains**, como `byd-pulse-xxxx.vercel.app`.
+2. Open [vercel.com/new](https://vercel.com/new) and connect your **personal** GitHub account, if it isn't already.
+3. Choose the `byd-pulse` repository and press **Import**.
+4. Open **Environment Variables**, click the first name field and press Cmd+V. Vercel splits the variables by itself. Check that at least these five are there: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `BYD_SECRET_KEY`, `BYD_OWNER_EMAIL` and `CRON_SECRET`.
+5. Press **Deploy** and wait a few minutes.
+6. Press **Continue to Dashboard** and copy the address shown under **Domains**, such as `byd-pulse-xxxx.vercel.app`.
 
-Se mudares o domínio depois, publica de novo (**Redeploy**). Até lá, o endereço novo responde «Endereço não permitido».
+If you change the domain later, publish again (**Redeploy**). Until then, the new address answers "Address not allowed".
 
-Abre esse endereço e entra com o e-mail e a palavra-passe da app BYD. A palavra-passe é comparada com a que já foi enviada, por isso entrar não faz um login novo na BYD. Confirma que o Histórico tem as tuas viagens e cargas.
+Open that address and sign in with your BYD app e-mail and password. The password is compared with the one already sent, so signing in doesn't make a new BYD login. Check that History has your trips and charges.
 
-## 4. Ligar o cron-job.org
+## 4. Connect cron-job.org
 
-1. No Mac, copia o valor do cabeçalho:
+1. On the Mac, copy the value of the header:
 
    ```bash
    npm run nuvem -- cron
    ```
 
-2. Em [cron-job.org](https://console.cron-job.org/jobs), carrega em **Create cronjob**.
-3. Em **URL**, escreve o endereço do painel seguido de `/api/cron`, como `https://byd-pulse-xxxx.vercel.app/api/cron`.
-4. Em **Execution schedule**, escolhe de 5 em 5 minutos.
-5. No separador **Advanced**, junta um cabeçalho (**Headers**): nome `Authorization` e, no valor, Cmd+V.
-6. Carrega em **Test run**. A resposta tem de ser **200**. Depois grava.
+2. In [cron-job.org](https://console.cron-job.org/jobs), press **Create cronjob**.
+3. In **URL**, type the dashboard's address followed by `/api/cron`, such as `https://byd-pulse-xxxx.vercel.app/api/cron`.
+4. In **Execution schedule**, choose every 5 minutes.
+5. In the **Advanced** tab, add a header (**Headers**): name `Authorization` and, as the value, Cmd+V.
+6. Press **Test run**. The answer must be **200**. Then save.
 
-Ser chamado de 5 em 5 minutos não acorda o carro de 5 em 5 minutos. O painel consulta-o com o intervalo que tens em Definições (30 minutos de origem) e só passa a 5 minutos durante uma carga ou viagem.
+Being called every 5 minutes doesn't wake the car every 5 minutes. The dashboard checks it at the interval you have in Settings (30 minutes by default), and only goes to every 5 minutes during a charge or trip.
 
-## 5. Confirmar
+## 5. Check that it works
 
-Passados uns 35 minutos, abre **Administração** no painel. A tua recolha tem de estar **A gravar**, com a hora da última consulta e sem erro. Se tudo estiver bem, o Mac já pode ficar desligado.
+After about 35 minutes, open **Administration** in the dashboard. Your own entry should say **Recording**, with the time of the last check and no error. If all is well, the Mac can stay off.
 
-## Se a BYD recusar o login
+## If BYD refuses the login
 
-Ler o carro a partir da Vercel funciona, confirmado a 23 de dezembro de 2026. Um **login novo** a partir da Vercel ainda não foi confirmado: o painel começou com a sessão que já estava no Mac, por isso um problema só apareceria quando ela acabasse, até 12 horas depois.
+BYD accepts logins made from Vercel: this was confirmed on 24 December 2026, after the session that came from the Mac had expired. It could still refuse one some day.
 
-Sinal: em Administração, a tua recolha mostra **Login em pausa**, o erro **1033** ou **Recolha em pausa**.
+The signs: in Administration, your entry says **Login paused**, or the last error mentions **1033** or **Recording paused**.
 
-O que fazer:
+What to do:
 
-1. Não insistas. O painel faz a pausa sozinho, e cada tentativa pode piorar.
-2. Espera até à hora indicada e carrega em **Atualizar** uma vez.
-3. Se voltar a falhar, [volta a usar o Mac](#voltar-a-usar-o-mac). Não se perde nada.
+1. Don't keep trying. The dashboard pauses by itself, and each attempt can make it worse.
+2. Wait until the time shown, then press **Refresh** once.
+3. If it fails again, [go back to the Mac](#go-back-to-the-mac). Nothing is lost.
 
-## O que muda em relação ao Mac
+## What is different from the Mac
 
-- **Notificações da BYD (MQTT).** O painel liga-se só enquanto lê o carro, uns segundos, em vez de estar sempre à escuta. O que a BYD enviar entre leituras não fica registado.
-- **Página aberta.** Não recebe novidades sozinha. Atualiza quando voltas ao separador ou carregas em **Atualizar**.
-- **Atualizações do código.** Cada push para a `main` é publicado sozinho.
+- **BYD's notifications (MQTT).** The dashboard only connects while it reads the car, for a few seconds, instead of always listening. Anything BYD sends between readings isn't recorded.
+- **An open page.** It gets no news by itself. It updates when you come back to the tab or press **Refresh**.
+- **Code updates.** Every push to `main` is published automatically.
 
-## Limites do plano grátis
+## Limits of the free plans
 
-Confirmados em dezembro de 2026:
+Checked in December 2026:
 
-- **Vercel Hobby** é só para uso pessoal. Se o repositório for privado, só publica commits feitos com a tua conta do GitHub ligada à Vercel. Se uma publicação aparecer como **Blocked**, confirma isso em [Authentication](https://vercel.com/account/settings/authentication).
-- **Supabase Free** tem 500 MB. O que está ocupado aparece em [Administração](supabase.md#espaço-usado). Um projeto sem uso durante uma semana é parado, mas o cron usa-o todos os dias. Não tem cópias de segurança: vê o ponto seguinte.
-- **cron-job.org** desliga a tarefa depois de mais de 25 falhas seguidas. Se a recolha parar, vê primeiro aí.
+- **Vercel Hobby** is for personal use only. If the repository is private, it only publishes commits made with your GitHub account linked to Vercel. If a deployment shows as **Blocked**, check this in [Authentication](https://vercel.com/account/settings/authentication).
+- **Supabase Free** has 500 MB. [Administration](supabase.md#space-used) shows how much is used. A project with no activity for a week is paused, but the cron job uses it every day. It has no backups: see the next section.
+- **cron-job.org** turns a job off after more than 25 failures in a row. If recording stops, look there first.
 
-## Cópias de segurança
+## Backups
 
-De vez em quando, no Mac:
+Every now and then, on the Mac:
 
 ```bash
 npm run nuvem -- copia
 ```
 
-Guarda em `data/backups/nuvem-<data>/` os dados do painel que estão na Supabase. O histórico fica legível, a palavra-passe continua cifrada.
+This saves the dashboard's data from Supabase in `data/backups/nuvem-<date>/`. The history is readable, the password stays encrypted.
 
-Guarda também `~/.byd-pulse/secret.key` num sítio seguro. **Sem essa chave, ninguém consegue abrir os dados da Supabase**, nem tu.
+Keep `~/.byd-pulse/secret.key` somewhere safe too. **Without that key nobody can open the data in Supabase**, not even you.
 
-## Voltar a usar o Mac
+## Go back to the Mac
 
-1. Desliga a tarefa no cron-job.org.
-2. No Mac, corre `npm run nuvem -- voltar`. Traz tudo o que foi gravado entretanto e guarda uma cópia do que lá estava.
-3. Arranca o painel com `npm run dev`.
+1. Turn off the job on cron-job.org.
+2. On the Mac, run `npm run nuvem -- voltar`. It asks whether the job is off (answer `s` for yes), brings back everything recorded in the meantime and keeps a copy of what was there.
+3. Start the dashboard with `npm run dev`.
 
-Os dados continuam na Supabase. Para voltar a enviar, apaga primeiro os do painel: corre `truncate pulse_docs, pulse_lines, pulse_locks, pulse_attempts;` no SQL Editor. Isto apaga o histórico da Supabase, por isso confirma antes que o Mac o tem todo.
+The data stays in Supabase. To send it again, first delete the dashboard's data there: run `truncate pulse_docs, pulse_lines, pulse_locks, pulse_attempts;` in the SQL Editor. This deletes the history in Supabase, so first make sure the Mac has all of it.
 
-## Segurança
+## Security
 
-- Os dados são cifrados antes de saírem do Mac ou da Vercel. A Supabase só vê códigos, horas e tamanhos. A chave está na Vercel e no teu Mac.
-- As tabelas só aceitam a chave secreta. A chave pública da Supabase não lê nem escreve nada.
-- Só a conta de `BYD_OWNER_EMAIL` pode ser dona do painel. Outras contas são recusadas, a não ser que as autorizes em Administração → Pessoas.
-- A página de login fica acessível a qualquer pessoa que saiba o endereço. As tentativas são limitadas. Para uma barreira extra, junta na Vercel a variável `DASHBOARD_PASSWORD` e publica de novo.
+- Data is encrypted before it leaves the Mac or Vercel. Supabase only sees codes, times and sizes. The key is on Vercel and on your Mac.
+- The tables only accept the secret key. Supabase's public key can't read or write anything.
+- Only the `BYD_OWNER_EMAIL` account can become the owner of an empty dashboard. Other accounts are refused unless you authorise them in Administration → People.
+- Anyone who knows the address can open the login page. Attempts are limited. For an extra barrier, add the `DASHBOARD_PASSWORD` variable on Vercel and publish again.

@@ -1,88 +1,89 @@
-# Estatísticas de utilização (Firebase Analytics)
+# Usage statistics (Firebase Analytics)
 
-O painel pode contar que páginas e botões são usados, com o Firebase Analytics, que é o Google Analytics 4. Só funciona se for configurado, e só conta em cada browser depois de a pessoa aceitar.
+The dashboard can count which pages and buttons are used, with Firebase Analytics, which is Google Analytics 4. It only works if you set it up, and it only counts in a browser after the person there accepts.
 
-## Ligar
+## Turn it on
 
-1. Na [consola do Firebase](https://console.firebase.google.com), abre **Definições do projeto → Geral → As tuas apps**. Se ainda não houver uma app Web (`</>`), cria-a, com o Google Analytics ligado.
-2. Copia de `firebaseConfig` estes quatro valores para a Vercel, em **Settings → Environment Variables**:
+1. In the [Firebase console](https://console.firebase.google.com), open **Project settings → General → Your apps**. If there is no web app (`</>`) yet, create one with Google Analytics on.
+2. Copy these four values from `firebaseConfig` to Vercel, in **Settings → Environment Variables**:
 
-   | Variável | Campo em `firebaseConfig` |
+   | Variable | Field in `firebaseConfig` |
    |---|---|
    | `NEXT_PUBLIC_FIREBASE_API_KEY` | `apiKey` |
    | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `projectId` |
    | `NEXT_PUBLIC_FIREBASE_APP_ID` | `appId` |
-   | `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | `measurementId` (começa por `G-`) |
+   | `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | `measurementId` (starts with `G-`) |
 
-3. Publica de novo (**Redeploy**). Os valores ficam fixos no momento da compilação.
-4. No [Google Analytics](https://analytics.google.com), abre **Administração → Fluxos de dados**, escolhe o fluxo Web e **desliga a Medição otimizada**. O painel já conta as páginas. Ligada, a Google conta-as uma segunda vez e regista sozinha cliques em ligações e formulários.
+3. Publish again (**Redeploy**). The values are fixed when the app is built.
+4. In [Google Analytics](https://analytics.google.com), open **Admin → Data streams**, choose the web stream and **turn Enhanced measurement off**. The dashboard already counts pages. With it on, Google counts them a second time and also records clicks on links and forms by itself.
 
-Estes valores são públicos: vão para o browser de quem abre o painel. **Uma chave de conta de serviço** (o ficheiro JSON com `private_key`) é outra coisa. Não é precisa aqui e nunca deve ir para o repositório nem para estas variáveis.
+These values are public: they go to the browser of anyone who opens the dashboard. **A service account key** (the JSON file with `private_key`) is something else. It isn't needed here and must never go into the repository or these variables.
 
-Sem os quatro valores, o painel não pergunta nada, não carrega nada da Google e a CSP não abre os endereços dela. Para testar no computador, põe-os também no `.env.local`. Com `npm run dev`, os eventos aparecem logo em **DebugView**, no Google Analytics.
+Without all four values, the dashboard asks nothing, loads nothing from Google, and its content security policy (CSP) keeps Google's addresses blocked. To test on a computer, put them in `.env.local` as well. With `npm run dev`, events show up right away in **DebugView**, in Google Analytics.
 
-## Estado em Administração
+## Status in Administration
 
-O cartão **Integrações** diz se está tudo a funcionar. Junta duas verificações: o servidor pergunta à Google se aceita a chave e a app, e a página vê se o Analytics corre no browser do administrador.
+The **Integrations** card says whether everything is working. It combines two checks: the server asks Google whether it accepts the key and the app, and the page sees whether Analytics runs in the administrator's browser.
 
-| Estado | O que quer dizer |
+| Status | What it means |
 |---|---|
-| Não configurado | Nenhuma das quatro variáveis está definida |
-| Com erro | Falta uma variável ou a Google recusou a configuração. O cartão diz qual corrigir |
-| Por confirmar | A Google não respondeu |
-| Configurado, por testar | A configuração foi aceite, mas este browser não aceitou as estatísticas |
-| Não arrancou neste browser | A configuração foi aceite, mas o Analytics não correu em 10 segundos. Pode ser um bloqueador, a rede ou um erro do painel |
-| Eventos bloqueados neste browser | O Analytics arrancou, mas o browser não deixa chegar à Google. É o que fazem os Shields do Brave |
-| A funcionar | As duas verificações passaram e o browser consegue chegar ao endereço que recebe os eventos |
+| Not configured | None of the four variables is set |
+| With an error | A variable is missing, or Google refused the configuration. The card says which to fix |
+| To be confirmed | Google didn't answer |
+| Configured, not tested | The configuration was accepted, but this browser hasn't accepted the statistics |
+| Didn't start in this browser | The configuration was accepted, but Analytics didn't run within 10 seconds. It may be a blocker, the network or a fault in the dashboard |
+| Events blocked in this browser | Analytics started, but the browser doesn't let it reach Google. Brave's Shields do this |
+| Working | Both checks passed, and the browser can reach the address that receives the events |
 
-**A funcionar** não prova que os eventos chegaram: a Google não o diz ao painel. Isso confirma-se em **Tempo real**, no Google Analytics.
+**Working** doesn't prove that the events arrived: Google doesn't tell the dashboard. You can confirm that under **Realtime** in Google Analytics.
 
-## Consentimento
+## Consent
 
-O Google Analytics guarda cookies que não são necessários ao painel, por isso a lei (artigo 5.º da Lei n.º 41/2004) pede consentimento antes.
+Google Analytics stores cookies that the dashboard doesn't need, so Portuguese law (article 5 of Lei n.º 41/2004) requires consent first.
 
-- A pergunta aparece depois do login, com **Recusar** e **Aceitar** iguais. Enquanto não houver resposta, nada é carregado nem enviado.
-- A resposta fica em cada browser (`byd-analytics`, no `localStorage`). Muda-se em **Definições → Privacidade**.
-- Ao desligar, o envio para logo, e os cookies `_ga` e o identificador do Firebase são apagados desse browser. O que já foi enviado fica no Google Analytics.
-- Os sinais da Google e a personalização de anúncios estão desligados no código.
+- The question appears after login, with **Decline** and **Accept** looking the same. Until there is an answer, nothing is loaded or sent.
+- The answer stays in each browser (`byd-analytics`, in `localStorage`). You can change it in **Settings → Privacy**.
+- When you turn it off, sending stops at once, and the `_ga` cookies and the Firebase identifier are deleted from that browser. What was already sent stays in Google Analytics.
+- Google signals and ad personalisation are turned off in the code.
 
-## O que é enviado
+## What is sent
 
-Cada evento leva também a página, com um título e um endereço fixos, sem parâmetros. O título e os valores são os mesmos nas duas línguas do painel, para os relatórios não se dividirem. A lista está em [`events.ts`](../src/lib/analytics/events.ts).
+Each event also carries the page, with a fixed title and address and no parameters. The title and values are the same in both languages, so the reports aren't split in two. The list is in [`events.ts`](../src/lib/analytics/events.ts).
 
-| Evento | Quando | Parâmetros |
+| Event | When | Parameters |
 |---|---|---|
-| `page_view` | Abrir uma página | |
-| `login` | Entrar, se este browser já tinha aceitado | `method` |
-| `login_failed` | Login recusado ou sem resposta, idem | `reason` |
-| `logout` | Sair | |
-| `car_refresh` | Fim de uma leitura do carro pedida pela página | `trigger` (botão ou ao abrir), `result` |
-| `vehicle_switch` | Mudar de carro | |
-| `privacy_toggle` | Botão do olho | `state` |
-| `live_events_open`, `live_events_filter` | Painel de eventos ao vivo | `filter` |
-| `raw_data_open` | Abrir «Todos os dados» | `from` |
-| `maps_open` | Abrir o Google Maps | `from` (localização, carga ou viagem) |
-| `history_period` | Tudo, mês ou semana | `period` |
-| `chart_metric` | km ou kWh no gráfico diário | `metric` |
-| `list_more` | Ver mais viagens ou cargas | `list` |
-| `trip_map_open`, `trip_data_open`, `trip_json_open`, `trip_json_copy` | Detalhes de uma viagem | |
-| `price_save` | Dar um preço a uma viagem ou carga | `item`, `action`, `result` |
-| `events_filter`, `events_export` | Página Eventos | `filter` (qual, nunca o texto) |
-| `settings_save` | Guardar uma definição | `setting` (qual, nunca o valor), `action`, `result` |
-| `admin_action` | Ação em Administração | `action`, `result` |
-| `load_error` | Uma página não conseguiu os dados | `page` |
+| `page_view` | Opening a page | |
+| `login` | Signing in, if this browser had already accepted | `method` |
+| `login_failed` | Login refused or without an answer, same condition | `reason` |
+| `logout` | Signing out | |
+| `car_refresh` | End of a reading of the car asked for by the page | `trigger` (button or on opening), `result` |
+| `vehicle_switch` | Changing car | |
+| `privacy_toggle` | The eye button | `state` |
+| `live_events_open`, `live_events_filter` | Live events panel | `filter` |
+| `raw_data_open` | Opening **All data** | `from` |
+| `maps_open` | Opening Google Maps | `from` (location, charge or trip) |
+| `history_period` | All, month or week | `period` |
+| `chart_metric` | km or kWh in the daily chart | `metric` |
+| `list_more` | Showing more trips or charges | `list` |
+| `charge_map_open` | Opening the map of a charge | |
+| `trip_map_open`, `trip_data_open`, `trip_json_open`, `trip_json_copy` | Details of a trip | |
+| `price_save` | Giving a trip or charge a price | `item`, `action`, `result` |
+| `events_filter`, `events_export` | Events page | `filter` (which one, never the text) |
+| `settings_save` | Saving a setting | `setting` (which one, never the value), `action`, `result` |
+| `admin_action` | An action in Administration | `action`, `result` |
+| `load_error` | A page couldn't get its data | `page` |
 
-A Google junta por si eventos como `session_start`, `first_visit` e `user_engagement`, o tipo de dispositivo e de browser, e uma zona aproximada (cidade) tirada do endereço IP.
+Google adds events of its own, such as `session_start`, `first_visit` and `user_engagement`, along with the type of device and browser and an approximate area (city) taken from the IP address.
 
-Para ver os parâmetros nos relatórios, cria-os como dimensões personalizadas em **Administração → Definições personalizadas**.
+To see the parameters in the reports, create them as custom dimensions in **Admin → Custom definitions**.
 
-## O que nunca é enviado
+## What is never sent
 
-Matrícula, VIN, posição do carro, e-mail, identificadores da conta, preços, leituras do carro, texto escrito em pesquisas e mensagens de erro. Também não é enviado nenhum código da pessoa.
+The number plate, VIN, car's position, e-mail, account identifiers, prices, readings of the car, text typed in searches, and error messages. No code for the person is sent either.
 
-- `clean()` só deixa passar os parâmetros **e os valores** da lista. Um valor que não esteja lá é retirado, mesmo que o código o envie por engano. Os testes em `tests/analytics.test.mjs` confirmam-no para todos os eventos.
-- As ligações para o Google Maps são botões ([`maps-button.tsx`](../src/components/maps-button.tsx)) e não ligações normais. A Medição otimizada regista o endereço das ligações que saem do site, e esse endereço tem as coordenadas.
+- `clean()` only lets through the parameters **and values** on the list. A value that isn't there is removed, even if the code sends it by mistake. The tests in `tests/analytics.test.mjs` confirm this for every event.
+- Links to Google Maps are buttons ([`maps-button.tsx`](../src/components/maps-button.tsx)), not normal links. Enhanced measurement records the address of links that leave the site, and that address has the coordinates in it.
 
-## Juntar um evento
+## Add an event
 
-Acrescenta-o a `EVENTS`, em `events.ts`, com todos os valores possíveis de cada parâmetro, chama `track("nome", { … })` onde a ação acontece e junta-o à tabela acima. Não uses valores livres.
+Add it to `EVENTS`, in `events.ts`, with every possible value of each parameter. Call `track("name", { … })` where the action happens, and add it to the table above. Don't use free values.

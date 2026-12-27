@@ -1,106 +1,106 @@
 # BYD Pulse
 
-Painel web, em inglês e português, para acompanhar um carro BYD. Lê a mesma nuvem que a app oficial da BYD e mostra a bateria, a autonomia, o carregamento, a localização, o estado do carro e um histórico de cargas e viagens que a própria BYD não guarda.
+A web dashboard, in English and Portuguese, for keeping an eye on a BYD car. It reads the same cloud as the official BYD app and shows the battery, range, charging, location and state of the car. It also keeps a history of charges and trips, which BYD itself doesn't.
 
-É um projeto pessoal e não oficial, sem ligação à BYD. Pode ser usado por várias pessoas, cada uma com a sua conta BYD e a ver só o seu carro.
+This is a personal, unofficial project with no connection to BYD. Several people can use it, each with their own BYD account and seeing only their own car.
 
-Está publicado em <https://bydpulse.vercel.app> e funciona sem nenhum computador ligado. O mesmo código também corre [no computador](#correr-no-computador).
+It runs at <https://bydpulse.vercel.app> and needs no computer left on. The same code also runs [on a computer](#run-it-on-a-computer).
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart LR
   cron["cron-job.org"]
   browser["Browser"]
-  vercel["BYD Pulse<br/>na Vercel"]
+  vercel["BYD Pulse<br/>on Vercel"]
   supabase[("Supabase")]
-  byd["Nuvem da BYD"]
-  carro["Carro"]
+  byd["BYD's cloud"]
+  car["Car"]
 
-  cron -->|"de 5 em 5 minutos"| vercel
-  browser -->|"páginas, Atualizar"| vercel
-  vercel <-->|"dados cifrados"| supabase
-  vercel <-->|"HTTPS e MQTT"| byd
-  byd <--> carro
+  cron -->|"every 5 minutes"| vercel
+  browser -->|"pages, Refresh"| vercel
+  vercel <-->|"encrypted data"| supabase
+  vercel <-->|"HTTPS and MQTT"| byd
+  byd <--> car
 ```
 
-- **O cron-job.org** chama o painel de 5 em 5 minutos. O painel só lê o carro quando está na altura: a cada 30 minutos, ou a cada 5 durante uma carga ou viagem.
-- **A Vercel** mostra as páginas e fala com a BYD.
-- **A Supabase** guarda as leituras, os eventos e as definições, tudo cifrado.
+- **cron-job.org** calls the dashboard every 5 minutes. The dashboard only reads the car when it is time: every 30 minutes, or every 5 during a charge or trip.
+- **Vercel** shows the pages and talks to BYD.
+- **Supabase** stores the readings, events and settings, all encrypted.
 
-O detalhe de cada ligação está em [Como tudo comunica](docs/comunicacoes.md), e o que é gravado em [Supabase: tabelas e dados](docs/supabase.md).
+[How everything communicates](docs/communication.md) covers each connection, and [Supabase: tables and data](docs/supabase.md) covers what is stored.
 
-## O que faz
+## What it does
 
-| Página | Endereço | Para que serve |
+| Page | Address | What it is for |
 |---|---|---|
-| **Agora** | `/home` | Estado do carro neste momento: bateria, autonomia, localização, portas, pneus, climatização, alertas |
-| **Histórico** | `/history` | Cargas, viagens, consumo, custos e mapa dos trajetos |
-| **Eventos** | `/events` | Registo de tudo o que o servidor recebeu do carro e da BYD, com filtros |
-| **Definições** | `/settings` | Conta, Modo Viagem, atualizações, bateria e custos |
-| **Administração** | `/admin` | Pessoas com acesso, estado geral do painel, integrações e espaço usado na Supabase. Só para o administrador |
-| **Entrar** | `/login` | Login com a conta da app BYD |
+| **Now** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
+| **History** | `/history` | Charges, trips, consumption, costs and route maps |
+| **Events** | `/events` | A log of everything the server received from the car and from BYD, with filters |
+| **Settings** | `/settings` | Language, account, Travel Mode, updates, battery and costs |
+| **Administration** | `/admin` | People with access, how the dashboard is running, integrations and space used in Supabase. Administrator only |
+| **Sign in** | `/login` | Sign in with the BYD app account |
 
-As páginas abrem em inglês. O globo no menu, ou o seletor da página de login, muda-as para português, e a escolha fica guardada no browser. Vê [Idioma](docs/utilizacao.md#idioma).
+Pages open in English. You can change them to Portuguese in Settings or on the login page, and the browser remembers the choice. See [Language](docs/usage.md#language).
 
-O painel só lê dados. Não tranca, não climatiza nem envia qualquer outro comando ao carro.
+The dashboard only reads data. It doesn't lock the car, start the climate control or send it any other command.
 
-## Correr no computador
+## Run it on a computer
 
-Serve para desenvolver, ou para usar o painel sem a Vercel. Se os teus dados já foram enviados para a Supabase, o painel do computador não abre: vê [Voltar a usar o Mac](docs/vercel.md#voltar-a-usar-o-mac).
+Do this to develop, or to use the dashboard without Vercel. If your data has already been sent to Supabase, the dashboard on the computer won't open: see [Go back to the Mac](docs/vercel.md#go-back-to-the-mac).
 
-Precisas de Node.js 20.9 ou mais recente e de uma conta na app da BYD com o carro associado.
+You need Node.js 20.9 or later, and a BYD app account with the car in it.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Abre <http://localhost:3000> e entra com o e-mail e a palavra-passe da app BYD. **A primeira conta a entrar fica dona do painel**, por isso entra antes de o abrires a outras pessoas. Não é preciso criar nenhum ficheiro de configuração.
+Open <http://localhost:3000> and sign in with your BYD app e-mail and password. **The first account to sign in becomes the owner of the dashboard**, so sign in before you open it to anyone else. You don't need a configuration file.
 
-Para juntar alguém, autoriza o e-mail da conta BYD dessa pessoa em Administração → Pessoas. Vê [Várias pessoas](docs/utilizacao.md#várias-pessoas).
+To add someone, authorise the e-mail of their BYD account in Administration → People. See [More than one person](docs/usage.md#more-than-one-person).
 
-Para uso diário e para abrir o painel no telemóvel com a ligação cifrada:
+For everyday use, and to open the dashboard on your phone over an encrypted connection:
 
 ```bash
 npm run secure
 ```
 
-Na primeira vez é preciso [preparar o telemóvel](docs/https.md#preparar-o-telemóvel-uma-só-vez).
+The first time, you need to [set up the phone](docs/https.md#set-up-the-phone-once).
 
-No computador, o histórico só é gravado enquanto o servidor estiver a correr. Vê [Operação](docs/operacao.md) para o manter sempre ligado, ou [Publicar na Vercel](docs/vercel.md) para não precisares do computador.
+On a computer, history is only recorded while the server is running. See [Operations](docs/operations.md) to keep it on, or [Publish on Vercel](docs/vercel.md) so you don't need the computer.
 
-A página de login está fixa para contas de Portugal (servidor da Europa, login por e-mail). Para outra região, vê [Configuração](docs/configuracao.md#usar-uma-conta-de-outro-país).
+The login page is fixed for accounts from Portugal (Europe server, sign in by e-mail). For another region, see [Configuration](docs/configuration.md#use-an-account-from-another-country).
 
-## Documentação
+## Documentation
 
-| Documento | Conteúdo |
+| Document | What is in it |
 |---|---|
-| [Como tudo comunica](docs/comunicacoes.md) | Quem fala com quem, quando e com que autenticação: browser, Vercel, cron-job.org, Supabase e BYD |
-| [Supabase: tabelas e dados](docs/supabase.md) | As tabelas, o que é gravado, o que não é e durante quanto tempo |
-| [Utilização](docs/utilizacao.md) | O que cada página mostra e o que significam os valores |
-| [Configuração](docs/configuracao.md) | Todas as definições e variáveis de ambiente |
-| [Estatísticas de utilização](docs/analytics.md) | Firebase Analytics: como ligar, consentimento, eventos e o que nunca é enviado |
-| [Operação](docs/operacao.md) | Manter o painel a funcionar, ficheiros de dados, cópias de segurança, privacidade e resolução de problemas |
-| [Publicar na Vercel](docs/vercel.md) | Passo a passo para publicar, limites dos planos grátis, cópias de segurança e voltar ao Mac |
-| [HTTPS e telemóvel](docs/https.md) | Ligação cifrada na rede local e certificado do telemóvel |
-| [Arquitetura](docs/arquitetura.md) | Como o código está organizado e como os dados circulam |
-| [Histórico](docs/historico.md) | Como são detetadas as cargas e viagens e feitos os cálculos |
-| [Nuvem da BYD](docs/nuvem-byd.md) | Protocolo, endpoints, sessão, limites de login e MQTT |
-| [API interna](docs/api.md) | Rotas HTTP do painel |
+| [How everything communicates](docs/communication.md) | Who talks to whom, when, and how they prove who they are: browser, Vercel, cron-job.org, Supabase and BYD |
+| [Supabase: tables and data](docs/supabase.md) | The tables, what is stored, what isn't, and for how long |
+| [Using the dashboard](docs/usage.md) | What each page shows and what the values mean |
+| [Configuration](docs/configuration.md) | Every setting and environment variable |
+| [Usage statistics](docs/analytics.md) | Firebase Analytics: how to turn it on, consent, events, and what is never sent |
+| [Operations](docs/operations.md) | Keeping the dashboard running, data files, backups, privacy and troubleshooting |
+| [Publish on Vercel](docs/vercel.md) | Step by step, plus the free plans' limits, backups and going back to the Mac |
+| [HTTPS and phone access](docs/https.md) | Encrypted connection on the local network and the phone's certificate |
+| [Architecture](docs/architecture.md) | How the code is organised and how data moves through it |
+| [History](docs/history.md) | How charges and trips are found, and how the numbers are worked out |
+| [BYD's cloud](docs/byd-cloud.md) | Protocol, endpoints, session, login limits and MQTT |
+| [Internal API](docs/api.md) | The dashboard's HTTP routes |
 
-## Três coisas a saber
+## Three things to know
 
-- **Cada leitura completa acorda o carro.** Acontece ao abrir a página Agora (no máximo uma vez a cada 10 minutos por separador), ao carregar em Atualizar e na recolha em segundo plano. Leituras muito frequentes gastam bateria. O [Modo Viagem](docs/utilizacao.md#modo-viagem) desliga-as todas, exceto o botão.
-- **A BYD pode recusar logins** com o erro 1033, «Rede ocupada». O painel guarda a sessão e faz pausas para não insistir. Vê [Limite de logins](docs/nuvem-byd.md#limite-de-logins-e-erro-1033).
-- **Os dados são pessoais.** Na Supabase está tudo cifrado. No computador, a pasta `data/` contém as contas, as sessões e as posições GPS dos carros de todas as pessoas: as palavras-passe estão cifradas, o histórico não. Os ficheiros pessoais e o `.env.vercel` estão fora do git e assim devem ficar.
+- **Every full reading wakes the car.** It happens when you open the Now page (at most once every 10 minutes per tab), when you press Refresh, and during background recording. Reading too often uses battery. [Travel Mode](docs/usage.md#travel-mode) turns off everything except the button.
+- **BYD can refuse logins** with error 1033, "Network busy". The dashboard keeps its session and pauses between attempts. See [Login limits](docs/byd-cloud.md#login-limits-and-error-1033).
+- **The data is personal.** In Supabase everything is encrypted. On a computer, the `data/` folder holds everyone's accounts, sessions and car positions: passwords are encrypted, history isn't. Personal files and `.env.vercel` are kept out of git and should stay that way.
 
-## Tecnologia
+## Technology
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 e MQTT. Publicado, usa Vercel, Supabase (PostgreSQL) e cron-job.org, nos planos grátis, e opcionalmente o Firebase Analytics. No computador não há base de dados: tudo fica em ficheiros na pasta `data/`.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 and MQTT. The published version uses the free plans of Vercel, Supabase (PostgreSQL) and cron-job.org, and optionally Firebase Analytics. On a computer there is no database: everything is in files in the `data/` folder.
 
-## Créditos e licenças
+## Credits and licences
 
-- O protocolo da BYD foi documentado por [pneuma6/BYD-re](https://github.com/pneuma6/BYD-re) e [jkaberg/pyBYD](https://github.com/jkaberg/pyBYD). As tabelas da cifra e a lógica portada vêm do pyBYD, com licença MIT ([data/PYBYD_LICENSE](data/PYBYD_LICENSE)).
-- As fotografias de fundo são do Unsplash. Autores em [CREDITS.md](src/assets/backgrounds/CREDITS.md).
-- Os mapas são do [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- The BYD protocol was documented by [pneuma6/BYD-re](https://github.com/pneuma6/BYD-re) and [jkaberg/pyBYD](https://github.com/jkaberg/pyBYD). The cipher tables and the ported logic come from pyBYD, under the MIT licence ([data/PYBYD_LICENSE](data/PYBYD_LICENSE)).
+- Background photos are from Unsplash. Authors are listed in [CREDITS.md](src/assets/backgrounds/CREDITS.md).
+- Maps are from [OpenStreetMap](https://www.openstreetmap.org/copyright).

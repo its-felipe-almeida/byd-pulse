@@ -2,7 +2,7 @@ import { LOCALE, pair, type Lang } from "../i18n/lang.ts";
 
 /**
  * When a charge in progress reaches 80 % and 100 %, and how long one would take if it started now. Pure calculation:
- * it only uses readings the dashboard already has, never asks for new ones. See docs/historico.md, "Estimativa da carga".
+ * it only uses readings the dashboard already has, never asks for new ones. See docs/history.md, "Charging estimate".
  */
 
 const MIN = 60_000;

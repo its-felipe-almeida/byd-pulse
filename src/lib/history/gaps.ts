@@ -1,6 +1,6 @@
 /**
  * What the history may conclude from two readings with Modo Viagem on between them. Pure calculation:
- * the server keeps the intervals in travel.ts. See docs/historico.md, "Modo Viagem".
+ * the server keeps the intervals in travel.ts. See docs/history.md, "Travel Mode".
  */
 
 /** One time Modo Viagem was on. */
