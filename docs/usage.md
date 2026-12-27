@@ -68,7 +68,7 @@ Background readings appear when you come back to the tab. On a computer, they ap
   - **Automatic reading paused**: BYD refused the last login. Press **Refresh**;
   - **Automatic reading stopped**: only on Vercel. cron-job.org isn't calling the dashboard. If you are the administrator, press it to open Administration;
   - **Automatic reading off**: recording or the background check is turned off in Settings.
-- **Eye** (at the top): blurs only what identifies the car or you, so you can share your screen or take screenshots. That means the number plate, VIN, purchase date and location (map, coordinates, Google Maps link), plus sensitive fields, by name, in **All data**, in events and in the JSON export. Everything else stays visible. This browser remembers the choice.
+- **Eye** (at the top): blurs only what identifies the car or you, so you can share your screen or take screenshots. That means the number plate, VIN, purchase date and location (map, coordinates, Google Maps link), plus sensitive fields, by name, in **All data**, in the data received with each event and in the JSON export. Everything else stays visible. This browser remembers the choice.
 - **Alerts** next to the time: car unlocked, doors or windows open, tyre or system alerts.
 - **Main sentence**: on the road, charging (with the estimated end time) or parked.
 - **Time of 80% and 100%** (only while charging): when the battery is expected to get there, with the day if it is after midnight. If the car has a charge limit below 100%, it shows the time for that limit. During a charge there is a reading every 5 minutes. On Vercel, the page shows the newest one when you come back to the tab. If the last reading is more than 20 minutes old, it warns that the estimate is old. Without power or enough data, it shows no time. It is usually close for home charging. In fast charging, the time of 100% is the least certain. See [how it is worked out](history.md#charging-estimate).
@@ -116,7 +116,7 @@ BYD doesn't keep charges or trips. The dashboard builds that history from its ow
 - **Trip map**: departure, GPS points along the way, and arrival of the chosen trip. A departure or arrival with ≈ came from a nearby reading with the same odometer (the car didn't move between the two). The line between two points is straight, not the road you took. The details of each trip show its start and destination.
 - **Price per trip and per charge**: in the Cost column, press the value to set the kWh price for that trip or charge (a comma works; 0 means free charging). Below the cost you see "this trip", "this charge" or "default". **Use the default** deletes its own price and goes back to the one in Settings. A charge's price doesn't change trips or totals, which only add up the cost of trips.
 - **Average speed**: "no readings while moving" means the whole trip happened between two checks, so the real departure time isn't known.
-- **Trips**: those in the chosen period, 25 per page. Each row opens the readings of that trip, with BYD's raw reply.
+- **Trips**: those in the chosen period, 25 per page. Each row opens the **Readings** of that trip. The administrator can also see BYD's raw reply for each one, with **BYD's JSON**, **See all as JSON** and **Copy JSON**.
 
 The **≈** sign marks approximate values: times estimated because there was no reading at that exact moment, or the consumption of short trips. The rules are in [History](history.md).
 
@@ -124,7 +124,7 @@ When BYD doesn't answer, the page still opens with the stored data and says ther
 
 ## Events (`/events`)
 
-Lists everything the server received or did, with search, period, source, type, and filters for changes and errors. **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
+Lists everything the server received or did, with search, period, source, type, and filters for changes and errors. Two options are for the administrator only: **See received data**, on each event, shows what BYD sent, and **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
 
 Each event has a source label, which is also a filter:
 
@@ -170,6 +170,8 @@ The last card. **Contact the developer** opens the contact form at [felipealmeid
 ## Administration (`/admin`)
 
 For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Now.
+
+A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the JSON buttons and the data received with each event. Other people don't get those options, and the server doesn't send them that data.
 
 - **Summary**: registered people, authorised e-mails that haven't signed in yet, people being recorded now, and free places.
 - **People**: who has access, since when, how many cars they have, their last check and the space their history takes. **Travel Mode** means that the person turned automatic readings off, not that something is wrong. This is where you [authorise or remove someone](#more-than-one-person) and delete the files of the previous version.

@@ -87,7 +87,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/byd/crypto.ts`](../src/lib/byd/crypto.ts), [`bangcle.ts`](../src/lib/byd/bangcle.ts) | The protocol's encryption and signatures |
 | [`src/lib/byd/config.ts`](../src/lib/byd/config.ts) | Regions, and the device the dashboard says it is |
 | [`src/lib/byd/service.ts`](../src/lib/byd/service.ts) | Each person's client, cache, full reading and list of cars |
-| [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | Which BYD fields people other than the administrator receive |
+| [`src/lib/byd/visible.ts`](../src/lib/byd/visible.ts) | What people other than the administrator receive: which BYD fields, and events and readings without BYD's payloads |
 | [`src/lib/history/collector.ts`](../src/lib/history/collector.ts) | Periodic checks and MQTT |
 | [`src/lib/cloud/`](../src/lib/cloud) | Vercel mode: `format.mjs` encrypts, `queue.ts` notes what is written, `mirror.ts` syncs with Supabase, `car.ts` reads the car for cron and on request, `status.ts` stores the state of the recording, `pace.ts` decides which cron call reads the car and gives the time of the next reading |
 | [`scripts/nuvem.mjs`](../scripts/nuvem.mjs) | Sends the data to Supabase, checks it and brings it back |
@@ -101,6 +101,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/integrations/firebase.ts`](../src/lib/integrations/firebase.ts) | Asks Google whether it accepts the Firebase configuration |
 | [`src/lib/live/bus.ts`](../src/lib/live/bus.ts) | Records events, works out what changed and tells open pages |
 | [`src/lib/live/pairs.ts`](../src/lib/live/pairs.ts) | Joins BYD's separate hour and minute fields into one value in events |
+| [`src/lib/live/location.ts`](../src/lib/live/location.ts) | Tells a reply with the car's location from a command |
 
 ### Interface
 
@@ -236,6 +237,8 @@ The project uses Next.js 16, which differs from earlier versions. See `node_modu
 ### Common tasks
 
 **New text:** write it in both languages, as described in [Languages](#languages).
+
+**New option for the administrator only:** mark it with `AdminMark`, from `ui.tsx`, the only sign used for this, and refuse or leave out its data on the server too.
 
 **New setting:** add it to `SETTINGS`, in `schema.ts`, and read it with `setting()`, `flag()` or `numSetting()`, which take the person. The field appears in Settings by itself. Mark it `restart` if recording has to restart, and `relogin` if it changes the account.
 

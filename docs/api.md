@@ -82,7 +82,7 @@ With Travel Mode on, any request without `refresh=1&manual=1` returns what the s
 
 The answer follows the `VehicleOverview` type, in [`types.ts`](../src/lib/byd/types.ts). The `realtime`, `gps`, `energy`, `charging`, `maintenance` and `notifications` sections carry BYD's original fields, or `null` if they fail. The reason for each failure is in `errors`.
 
-Only the administrator gets every field, with `"allData": true`. Everyone else gets only the ones that the cards on Now show, chosen in [`visible.ts`](../src/lib/byd/visible.ts). The same goes for the list of cars and for the `patch` in live events.
+Only the administrator gets every field, with `"allData": true`. Everyone else gets only the ones that the cards on Now show, chosen in [`visible.ts`](../src/lib/byd/visible.ts). The same goes for the list of cars and for the `patch` in live events. BYD's original payloads, in the `raw` field of events and readings, also go only to the administrator.
 
 On Vercel there is only one reading at a time per person. If another is in progress, it waits up to 45 seconds and, if that one brought new data, uses it. If its turn doesn't come, it answers `502` and asks to try again in a minute.
 
@@ -94,13 +94,13 @@ Telemetry and charging, without GPS, at most once every 25 seconds per car, and 
 
 ### `GET /api/live/[vin]`
 
-Server-Sent Events. It sends a `hello` with up to 200 recent events, then a `live` for each new event. A comment goes out every 20 seconds to keep the connection open. On Vercel it sends only the `hello`, with `once: true`, and closes.
+Server-Sent Events. It sends a `hello` with up to 200 recent events, then a `live` for each new event. Only the administrator gets events with `raw`. For everyone else, a reply that only brings the location has `location: true` instead. A comment goes out every 20 seconds to keep the connection open. On Vercel it sends only the `hello`, with `once: true`, and closes.
 
 A proxy in front of the dashboard must not buffer this answer. The `X-Accel-Buffering: no` header already handles that in nginx.
 
 ### `GET /api/events/[vin]?since=<ms>`
 
-Returns `{"total", "truncated", "events"}`, oldest to newest, 5000 at most. On Vercel it may return fewer, so that the answer fits in the 4.5 MB limit. The format is `LiveEvent`, in [`live/types.ts`](../src/lib/live/types.ts).
+Returns `{"total", "truncated", "raw", "events"}`, oldest to newest, 5000 at most. `raw` is `true` only for the administrator, and says whether the events carry BYD's payloads. On Vercel it may return fewer, so that the answer fits in the 4.5 MB limit. The format is `LiveEvent`, in [`live/types.ts`](../src/lib/live/types.ts).
 
 ## History
 
@@ -126,9 +126,9 @@ Each charge in the report has:
 
 ### `GET /api/history/[vin]/readings?from=<ms>&to=<ms>`
 
-Readings in the range with BYD's original reply, plus the last one before departure. The range can't be longer than 7 days.
+Readings in the range, plus the last one before departure. The administrator also gets BYD's original reply in each reading, and `raw` is `true` in the answer. For everyone else it is `false`. The range can't be longer than 7 days.
 
-Old readings, stored without the reply, take it from the event log when there is one less than two minutes away. `fromLog` says how many.
+Old readings, stored without the reply, take it from the event log when there is one less than two minutes away. `fromLog` says how many. This is also for the administrator only.
 
 ### `PUT /api/history/[vin]/trip-price`
 
