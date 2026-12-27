@@ -171,7 +171,7 @@ For the administrator only, right after the language. Turn it on to see the dash
 
 - It only applies to this browser.
 - What you change while it is on is real.
-- To go back, turn it off here or press the violet shield in the menu, **Back to admin**. Signing in, signing out or closing the browser also ends it.
+- To go back, turn it off here: the menu shows no sign of it. Signing in, signing out or closing the browser also ends it.
 
 ### Privacy
 

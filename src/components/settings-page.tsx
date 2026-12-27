@@ -332,8 +332,8 @@ function ViewCard() {
             </label>
             <p className="mt-0.5 text-xs leading-snug text-ink-2">
               {viewing
-                ? t("On: everything marked with the shield is gone, and the server doesn't send it. What you change here still counts. To go back, turn this off or press the violet shield in the menu.", "Ligado: tudo o que tem o escudo desapareceu, e o servidor não o envia. O que alterares continua a contar. Para voltar, desliga aqui ou carrega no escudo violeta do menu.")
-                : t("Off: you see everything. When on, the violet shield in the menu brings you back. Signing out also turns it off.", "Desligado: vês tudo. Ligado, o escudo violeta do menu traz-te de volta. Sair da conta também o desliga.")}
+                ? t("On: everything marked with the shield is gone, and the server doesn't send it. What you change here still counts. To go back, turn this off here.", "Ligado: tudo o que tem o escudo desapareceu, e o servidor não o envia. O que alterares continua a contar. Para voltar, desliga aqui.")
+                : t("Off: you see everything. When on, you turn it off here. Signing out also turns it off.", "Desligado: vês tudo. Depois de ligado, desliga-se aqui. Sair da conta também o desliga.")}
             </p>
           </div>
           <div className="self-start sm:pt-0.5">
