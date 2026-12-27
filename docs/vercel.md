@@ -14,7 +14,7 @@ The dashboard has been published at <https://bydpulse.vercel.app> since 23 Decem
 
 Use your personal accounts. Allow about 30 minutes.
 
-**Never send anyone** the Supabase key, the `.env.vercel` file or the value of the cron header. Whoever has them can open your data. Don't paste them into any chat, not even with an AI assistant.
+**Never send anyone** the Supabase key, the `.env.vercel` file or the value of the cron header. Whoever has them can open your data. Don't paste them into chats, not even with Claude.
 
 The `npm run nuvem` command (*nuvem* means cloud) and its options have Portuguese names, and its messages are in Portuguese:
 
