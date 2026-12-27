@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
@@ -25,20 +25,6 @@ function duration(ms: number): string {
 }
 
 const DAY = { weekday: "short", day: "2-digit", month: "short" } as const;
-
-function mapLink(p: { lat: number; lon: number } | null, label: string) {
-  if (!p) return <span className="text-ink-3">—</span>;
-  return (
-    <MapsButton
-      from="charge"
-      url={`https://www.google.com/maps?q=${p.lat},${p.lon}`}
-      className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2"
-    >
-      {label}
-      <IconExternal size={11} />
-    </MapsButton>
-  );
-}
 
 export function History() {
   const { say, t } = useI18n();
@@ -474,11 +460,54 @@ function CostFigure({ children }: { children: ReactNode }) {
   );
 }
 
+/** Opens and closes the map of where a charge took place. */
+function PlaceButton({ c, open, onToggle }: { c: ChargeSession; open: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  if (c.lat === null || c.lon === null)
+    return (
+      <span className="text-xs text-ink-3" title={t("The car gave no position while it was parked for this charge", "O carro não deu nenhuma posição enquanto esteve parado nesta carga")}>
+        {t("No location", "Sem localização")}
+      </span>
+    );
+  return (
+    <button onClick={onToggle} aria-expanded={open} className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-accent hover:underline pointer-coarse:py-2">
+      <IconPin size={12} /> {open ? t("Hide map", "Esconder mapa") : t("See on map", "Ver no mapa")}
+    </button>
+  );
+}
+
+/** Where a charge took place: map, coordinates and Google Maps. Blurred in privacy mode. */
+function ChargePlace({ c }: { c: ChargeSession }) {
+  const { t } = useI18n();
+  const { lat, lon } = c;
+  const points = useMemo(() => (lat === null || lon === null ? [] : [{ lat, lon }]), [lat, lon]);
+  if (lat === null || lon === null) return null;
+  return (
+    <div className="private-text">
+      <TripMap points={points} height={220} label={t("Place of the charge on the map", "Local da carga no mapa")} />
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span className="tabular font-mono text-ink-2">
+          {lat.toFixed(5)}, {lon.toFixed(5)}
+        </span>
+        {c.placeApprox ? <span className="text-ink-3">{t("≈ from a nearby reading with the same odometer", "≈ de uma leitura vizinha com o mesmo conta-km")}</span> : null}
+        <MapsButton from="charge" url={`https://www.google.com/maps?q=${lat},${lon}`} className="ml-auto inline-flex items-center gap-0.5 font-medium text-accent hover:underline pointer-coarse:py-2">
+          {t("Open in Google Maps", "Abrir no Google Maps")} <IconExternal size={11} />
+        </MapsButton>
+      </div>
+    </div>
+  );
+}
+
 const FIGURES = "tabular mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 text-[13px] min-[390px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-3";
 
 function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
   const { date, fmt, t, time } = useI18n();
   const [showAll, setShowAll] = useState(false);
+  const [mapOpen, setMapOpen] = useState<number | null>(null);
+  const toggleMap = (start: number) => {
+    if (mapOpen !== start) track("charge_map_open");
+    setMapOpen(mapOpen === start ? null : start);
+  };
   if (!all.length)
     return (
       <EmptyState icon={<IconBolt />} title={t("No charges recorded yet", "Nenhuma carga registada ainda")}>
@@ -516,6 +545,14 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
                 <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
               </CostFigure>
             </div>
+            <div className="mt-2">
+              <PlaceButton c={c} open={mapOpen === c.start} onToggle={() => toggleMap(c.start)} />
+            </div>
+            {mapOpen === c.start ? (
+              <div className="mt-2">
+                <ChargePlace c={c} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -538,29 +575,38 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
           </thead>
           <tbody>
             {charges.map((c) => (
-              <tr key={c.start} className="border-b border-line transition last:border-b-0 hover:bg-surface-2/60">
-                <td className={`${TD} font-medium first-letter:uppercase`}>{date(c.start, DAY)}</td>
-                <td className={`${TD} text-ink-2`}>
-                  {c.approximate ? "≈ " : ""}
-                  {time(c.start)} – {time(c.end)}
-                </td>
-                <td className={`${TD} text-right`}>{duration(c.end - c.start)}</td>
-                <td className={TD}>
-                  <SocRange from={c.socStart} to={c.socEnd} />
-                </td>
-                <td className={`${TD} text-right font-semibold`}>{fmt(c.kwh, "kWh")}</td>
-                <td className={`${TD} whitespace-nowrap text-right`}>
-                  <KmAdded c={c} />
-                </td>
-                <td className={`${TD} text-right`}>{fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}</td>
-                <td className={TD}>
-                  <KindPill kind={c.kind} />
-                </td>
-                <td className={`${TD} text-right`}>
-                  <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
-                </td>
-                <td className={`${TD} text-right`}>{mapLink(c.lat !== null && c.lon !== null ? { lat: c.lat, lon: c.lon } : null, t("Map", "Mapa"))}</td>
-              </tr>
+              <Fragment key={c.start}>
+                <tr className="border-b border-line transition last:border-b-0 hover:bg-surface-2/60">
+                  <td className={`${TD} font-medium first-letter:uppercase`}>{date(c.start, DAY)}</td>
+                  <td className={`${TD} text-ink-2`}>
+                    {c.approximate ? "≈ " : ""}
+                    {time(c.start)} – {time(c.end)}
+                  </td>
+                  <td className={`${TD} text-right`}>{duration(c.end - c.start)}</td>
+                  <td className={TD}>
+                    <SocRange from={c.socStart} to={c.socEnd} />
+                  </td>
+                  <td className={`${TD} text-right font-semibold`}>{fmt(c.kwh, "kWh")}</td>
+                  <td className={`${TD} whitespace-nowrap text-right`}>
+                    <KmAdded c={c} />
+                  </td>
+                  <td className={`${TD} text-right`}>{fmt(c.maxPowerKw ?? c.avgPowerKw, "kW")}</td>
+                  <td className={TD}>
+                    <KindPill kind={c.kind} />
+                  </td>
+                  <td className={`${TD} text-right`}>
+                    <PriceCost kind="charge" item={c} currency={currency} vin={vin} onSaved={onPriceChange} />
+                  </td>
+                  <td className={`${TD} text-right`}><PlaceButton c={c} open={mapOpen === c.start} onToggle={() => toggleMap(c.start)} /></td>
+                </tr>
+                {mapOpen === c.start ? (
+                  <tr className="border-b border-line bg-surface-2/40 last:border-b-0">
+                    <td colSpan={10} className="px-5 pb-4 pt-3">
+                      <ChargePlace c={c} />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
         </table>

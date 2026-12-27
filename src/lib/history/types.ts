@@ -34,6 +34,8 @@ export interface ChargeSession {
   kind: "AC" | "DC" | null;
   lat: number | null;
   lon: number | null;
+  /** The position comes from a reading before or after the charge, with the same odometer. */
+  placeApprox: boolean;
   /** Start/end are bounded by sparse readings rather than seen directly. */
   approximate: boolean;
   /** Range the charge added (km): the car's own range at the end minus at the start. */

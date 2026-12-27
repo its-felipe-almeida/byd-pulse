@@ -83,6 +83,28 @@ function rangeAdded(readings: Snapshot[], socStart: number, socEnd: number): { k
   return { km: ref ? Math.round(((socEnd - socStart) * (ref.rangeKm as number)) / (ref.soc as number)) : null, estimated: true };
 }
 
+/**
+ * Where a charge took place: a position read during it, otherwise the closest in time among the parked readings
+ * before and after it with the same odometer (the car had not moved in between).
+ */
+function placeOf(snaps: Snapshot[], first: number, last: number): { pos: Snapshot & { lat: number; lon: number }; approx: boolean } | null {
+  const during = snaps.slice(first, last + 1).find(hasPos);
+  if (during) return { pos: during, approx: false };
+  const parked = (from: number, step: 1 | -1) => {
+    const odo = snaps[from].odoKm;
+    if (odo === null) return null;
+    for (let i = from + step; i >= 0 && i < snaps.length && snaps[i].odoKm === odo; i += step) {
+      const s = snaps[i];
+      if (hasPos(s) && (s.speed ?? 0) === 0) return s;
+    }
+    return null;
+  };
+  const before = parked(first, -1);
+  const after = parked(last, 1);
+  const pos = before && after ? (snaps[first].t - before.t <= after.t - snaps[last].t ? before : after) : (before ?? after);
+  return pos ? { pos, approx: true } : null;
+}
+
 /** Between two readings that `hidden` rejects nothing is concluded: no charge or trip crosses them. */
 export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: number | null, hidden: Hidden = () => false): ChargeSession[] {
   const sessions: ChargeSession[] = [];
@@ -104,7 +126,7 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
       const avgPower = hours > 0.05 ? round(kwh / hours, 1) : null;
       const ref = maxPower ?? avgPower;
       const added = rangeAdded([...(cur.before ? [cur.before] : []), ...snaps.slice(cur.first, cur.last + 1)], socStart, socEnd);
-      const loc = [cur.before, first, last].find((s) => s?.lat != null && s?.lon != null) ?? null;
+      const place = placeOf(snaps, cur.first, cur.last);
       sessions.push({
         start,
         end,
@@ -114,8 +136,9 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
         maxPowerKw: maxPower,
         avgPowerKw: avgPower,
         kind: ref === null ? null : ref > 22 ? "DC" : "AC",
-        lat: loc?.lat ?? null,
-        lon: loc?.lon ?? null,
+        lat: place?.pos.lat ?? null,
+        lon: place?.pos.lon ?? null,
+        placeApprox: place?.approx ?? false,
         approximate: !cur.explicit || end - start > 0 && snaps.slice(cur.first, cur.last + 1).length < 2,
         kmAdded: added.km,
         kmEstimated: added.estimated,

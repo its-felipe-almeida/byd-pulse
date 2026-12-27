@@ -24,6 +24,7 @@ export const EVENTS = {
   history_period: { period: ["all", "month", "week"] },
   chart_metric: { metric: ["km", "kwhUsed"] },
   list_more: { list: ["charges", "trips"] },
+  charge_map_open: {},
   trip_map_open: {},
   trip_data_open: {},
   trip_json_open: {},

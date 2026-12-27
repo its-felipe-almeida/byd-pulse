@@ -22,7 +22,7 @@ function project(p: Point, z: number) {
  * A small map with no extra library: OpenStreetMap tiles plus an SVG line
  * through the trip's GPS readings, zoomed to fit them.
  */
-export function TripMap({ points, height = 340 }: { points: Point[]; height?: number }) {
+export function TripMap({ points, height = 340, label }: { points: Point[]; height?: number; label?: string }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -76,7 +76,7 @@ export function TripMap({ points, height = 340 }: { points: Point[]; height?: nu
               <img key={t.key} src={t.src} alt="" width={TILE} height={TILE} draggable={false} onError={(e) => (e.currentTarget.style.visibility = "hidden")} className="absolute max-w-none select-none" style={{ left: t.left, top: t.top }} />
             ))}
           </div>
-          <svg className="absolute inset-0 h-full w-full" role="img" aria-label={t("Route of the trip on the map", "Trajeto da viagem no mapa")}>
+          <svg className="absolute inset-0 h-full w-full" role="img" aria-label={label ?? t("Route of the trip on the map", "Trajeto da viagem no mapa")}>
             {view.pts.length > 1 ? (
               <>
                 <polyline points={line} fill="none" stroke="white" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
