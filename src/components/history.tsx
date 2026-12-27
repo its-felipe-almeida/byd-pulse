@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { ChargeSession, HistoryReport, PeriodStats, Snapshot, Trip } from "@/lib/history/types";
@@ -288,7 +288,7 @@ function Report({ r, onPeriod, loading, onReload }: { r: HistoryReport; onPeriod
         }
         padded={false}
       >
-        <ChargeTable charges={r.charges} currency={cur} vin={r.vin} onPriceChange={onReload} />
+        <ChargeTable key={r.period.id} charges={r.charges} currency={cur} vin={r.vin} onPriceChange={onReload} />
       </Card>
 
       {r.trips.length ? <TripMapCard trips={r.trips} selected={mapTrip} onSelect={setMapTrip} /> : null}
@@ -392,14 +392,49 @@ function PeriodBar({ r, onChange, loading }: { r: HistoryReport; onChange: (id: 
 const TH = "px-3 py-2.5 font-medium first:pl-5 last:pr-5";
 const TD = "px-3 py-3 first:pl-5 last:pr-5";
 
-function ShowMore({ total, shown, open, onToggle, more }: { total: number; shown: number; open: boolean; onToggle: () => void; more: string }) {
-  const { t } = useI18n();
-  if (total <= shown && !open) return null;
+/** The pages of a long list, newest first; going back to a page that no longer exists shows the last one. */
+function usePages<T>(all: T[], size: number) {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  const current = Math.min(page, pages - 1);
+  return { rows: all.slice(current * size, (current + 1) * size), pager: { total: all.length, size, pages, current, onPage: setPage } };
+}
+
+const PAGE_BUTTON = "h-9 whitespace-nowrap rounded-lg px-2.5 font-medium sm:px-3 text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40";
+
+function Pager({ list, total, size, pages, current, onPage }: { list: "charges" | "trips"; total: number; size: number; pages: number; current: number; onPage: (page: number) => void }) {
+  const { fmt, t } = useI18n();
+  const bar = useRef<HTMLDivElement>(null);
+  if (pages <= 1) return null;
+  // The buttons are below the list: start the new page at its first row when that one is off the screen.
+  const go = (page: number) => {
+    onPage(page);
+    const card = bar.current?.closest("section");
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "start" });
+  };
   return (
-    <div className="border-t border-line px-5 py-3">
-      <button className="text-sm font-semibold text-accent hover:underline pointer-coarse:py-2" onClick={onToggle}>
-        {open ? t("Show less", "Mostrar menos") : more}
-      </button>
+    <div ref={bar} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line px-5 py-3 text-sm">
+      <span className="tabular whitespace-nowrap text-xs text-ink-2">
+        {current * size + 1}–{Math.min(total, (current + 1) * size)} {t("of", "de")} {fmt(total, "", 0)}
+      </span>
+      <div className="ml-auto flex items-center gap-2">
+        <button onClick={() => go(current - 1)} disabled={current === 0} className={PAGE_BUTTON}>
+          {t("← Previous", "← Anterior")}
+        </button>
+        <span className="tabular hidden text-xs text-ink-2 sm:inline">
+          {t(`Page ${current + 1} of ${pages}`, `Página ${current + 1} de ${pages}`)}
+        </span>
+        <button
+          onClick={() => {
+            track("list_more", { list });
+            go(current + 1);
+          }}
+          disabled={current >= pages - 1}
+          className={PAGE_BUTTON}
+        >
+          {t("Next →", "Seguinte →")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -500,9 +535,11 @@ function ChargePlace({ c }: { c: ChargeSession }) {
 
 const FIGURES = "tabular mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 text-[13px] min-[390px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-3";
 
+const CHARGE_PAGE = 10;
+
 function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: ChargeSession[]; currency: string; vin: string; onPriceChange: () => void }) {
   const { date, fmt, t, time } = useI18n();
-  const [showAll, setShowAll] = useState(false);
+  const { rows: charges, pager } = usePages(all, CHARGE_PAGE);
   const [mapOpen, setMapOpen] = useState<number | null>(null);
   const toggleMap = (start: number) => {
     if (mapOpen !== start) track("charge_map_open");
@@ -514,7 +551,6 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
         {t("Charges appear here as soon as the car starts charging with the server running.", "As cargas aparecem aqui assim que o carro começar a carregar com o servidor a correr.")}
       </EmptyState>
     );
-  const charges = showAll ? all : all.slice(0, 8);
   return (
     <>
       {/* Mobile: cards */}
@@ -611,7 +647,7 @@ function ChargeTable({ charges: all, currency, vin, onPriceChange }: { charges: 
           </tbody>
         </table>
       </div>
-      <ShowMore total={all.length} shown={8} open={showAll} onToggle={() => setShowAll((v) => !v)} more={t(`Show all ${all.length} charges`, `Mostrar todas as ${all.length} cargas`)} />
+      <Pager list="charges" {...pager} />
     </>
   );
 }
@@ -718,18 +754,14 @@ function TripTable({
 }) {
   const loc = useI18n();
   const { date, fmt, t, time } = loc;
-  const [page, setPage] = useState(0);
+  const { rows: trips, pager } = usePages(all, TRIP_PAGE);
   const [open, setOpen] = useState<Set<number>>(new Set());
-  const filtered = all;
   if (!all.length)
     return (
       <EmptyState icon={<IconRoute />} title={t("No trips recorded yet", "Nenhuma viagem registada ainda")}>
         {t("Trips appear here after you drive with the server running.", "As viagens aparecem aqui depois de conduzir com o servidor a correr.")}
       </EmptyState>
     );
-  const pages = Math.max(1, Math.ceil(filtered.length / TRIP_PAGE));
-  const current = Math.min(page, pages - 1);
-  const trips = filtered.slice(current * TRIP_PAGE, (current + 1) * TRIP_PAGE);
   const toggle = (start: number) => {
     if (!open.has(start)) track("trip_data_open");
     setOpen((o) => {
@@ -740,7 +772,7 @@ function TripTable({
     });
   };
   const approxTitle = t("Short trip: the battery is measured in steps of 1%, so the value is approximate", "Viagem curta: a bateria é medida em passos de 1 %, por isso o valor é aproximado");
-  const km = filtered.reduce((sum, x) => sum + x.km, 0);
+  const km = all.reduce((sum, x) => sum + x.km, 0);
   const expand = (x: Trip) => (
     <button
       onClick={() => toggle(x.start)}
@@ -755,7 +787,7 @@ function TripTable({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
         <span className="tabular text-xs text-ink-2">
-          {fmt(filtered.length, "", 0)} {filtered.length === 1 ? t("trip", "viagem") : t("trips", "viagens")} · {fmt(km, "km")}
+          {fmt(all.length, "", 0)} {all.length === 1 ? t("trip", "viagem") : t("trips", "viagens")} · {fmt(km, "km")}
         </span>
       </div>
 
@@ -863,35 +895,7 @@ function TripTable({
         </table>
       </div>
 
-      {pages > 1 ? (
-        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm">
-          <span className="tabular text-xs text-ink-2">
-            {current * TRIP_PAGE + 1}–{Math.min(filtered.length, (current + 1) * TRIP_PAGE)} {t("of", "de")} {fmt(filtered.length, "", 0)}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPage(current - 1)}
-              disabled={current === 0}
-              className="h-9 rounded-lg px-3 font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
-            >
-              {t("← Previous", "← Anterior")}
-            </button>
-            <span className="tabular hidden text-xs text-ink-2 sm:inline">
-              {t(`Page ${current + 1} of ${pages}`, `Página ${current + 1} de ${pages}`)}
-            </span>
-            <button
-              onClick={() => {
-                track("list_more", { list: "trips" });
-                setPage(current + 1);
-              }}
-              disabled={current >= pages - 1}
-              className="h-9 rounded-lg px-3 font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
-            >
-              {t("Next →", "Seguinte →")}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <Pager list="trips" {...pager} />
     </>
   );
 }
