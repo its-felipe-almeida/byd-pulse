@@ -11,7 +11,7 @@ import type { LiveEvent } from "@/lib/live/types";
 /**
  * Server-Sent Events stream for one car: first the recent event log, then every
  * new event (BYD push, poll, refresh) as it happens. The page merges the fields
- * it carries, so the dashboard updates without pressing "Atualizar".
+ * it carries, so the dashboard updates without pressing "Refresh".
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/live/[vin]">) {
   try {

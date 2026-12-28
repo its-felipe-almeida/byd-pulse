@@ -18,9 +18,9 @@ export const EVENTS = {
   live_events_open: {},
   live_events_filter: { filter: ["all", "changes", "byd"] },
   raw_data_open: { from: ["search", "list"] },
-  // Home and Histórico
+  // Home and History
   maps_open: { from: ["location", "charge", "trip"] },
-  // Histórico
+  // History
   history_period: { period: ["all", "month", "week"] },
   chart_metric: { metric: ["km", "kwhUsed"] },
   list_more: { list: ["charges", "trips"] },
@@ -33,13 +33,13 @@ export const EVENTS = {
   // Eventos
   events_filter: { filter: ["period", "source", "type", "changes", "errors", "search"] },
   events_export: {},
-  // Definições: which setting, never its value
+  // Settings: which setting, never its value
   settings_save: {
     setting: ["travel_mode", "poll_minutes", "cache_seconds", "mqtt", "collector", "battery_kwh", "price_kwh", "currency"],
     action: ["set", "default"],
     result: RESULT,
   },
-  // Administração: what was done, never to whom
+  // Administration: what was done, never to whom
   admin_action: { action: ["remove", "transfer", "remove-legacy", "test-login", "restart-collector", "check-integrations"], result: RESULT },
   // A page that could not get its data
   load_error: { page: ["home", "history", "events", "settings", "admin"] },

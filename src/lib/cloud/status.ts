@@ -5,13 +5,15 @@ import { DATA_DIR, writePrivate } from "@/lib/security/files";
 import type { NextReading } from "@/lib/history/types";
 import { nextCronReading } from "./pace";
 import { prepareUserDir, userFile, type UserId } from "@/lib/users/registry";
+import { pair } from "@/lib/i18n/lang";
+import type { Said } from "@/lib/i18n/message";
 
 /** What the background reading of the car leaves for the next cron call, which can run on another server. */
 export interface SavedStatus {
   /** When the car should be read again (ms). */
   nextAt: number;
   lastPoll: number | null;
-  lastError: string | null;
+  lastError: Said | null;
   mqtt: "off" | "connected" | "error";
   parkFix: Record<string, unknown>;
 }
@@ -65,6 +67,6 @@ export function cloudStatus(uid: UserId, pollMinutes: number, wanted: boolean, p
         : paused
           ? { state: "paused", at: null }
           : { state: "on", at: nextCronReading(s.nextAt, lastCall, Date.now()) };
-  const lastError = wanted && !calling ? "O agendador não está a chamar o painel. Confirma a tarefa no cron-job.org." : s.lastError;
+  const lastError = wanted && !calling ? pair("The scheduler isn't calling the dashboard. Check the job on cron-job.org.", "O agendador não está a chamar o painel. Confirma a tarefa no cron-job.org.") : s.lastError;
   return { running: wanted && calling && pollMinutes > 0, mqtt: s.mqtt, lastPoll: s.lastPoll, lastError, pollMinutes, next };
 }

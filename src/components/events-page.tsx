@@ -1,5 +1,6 @@
 "use client";
 
+import { Failure, type Said } from "@/lib/i18n/message";
 import { maskJson, usePrivate } from "./sensitive";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { track } from "@/lib/analytics/track";
@@ -29,7 +30,7 @@ export function EventsPage() {
   const [truncated, setTruncated] = useState(false);
   /** The answer has BYD's payloads: only the administrator's, who may also export. */
   const [raw, setRaw] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
   const [period, setPeriod] = useState<Period>("7d");
   const [source, setSource] = useState<string>("all");
   const [type, setType] = useState<string>("all");
@@ -41,8 +42,8 @@ export function EventsPage() {
   useEffect(() => {
     fetch("/api/vehicles")
       .then((r) => r.json())
-      .then((res: { vehicles?: Json[]; error?: string }) => {
-        if (res.error) throw new Error(res.error);
+      .then((res: { vehicles?: Json[]; error?: Said }) => {
+        if (res.error) throw new Failure(res.error);
         const list = res.vehicles ?? [];
         setVehicles(list);
         const preferred = list.find((v) => v.defaultCar) ?? list[0];
@@ -59,8 +60,8 @@ export function EventsPage() {
     const since = PERIOD_MS[period] ? Date.now() - PERIOD_MS[period] : 0;
     fetch(`/api/events/${encodeURIComponent(vin)}?since=${since}`)
       .then((r) => r.json())
-      .then((res: { events: LiveEvent[]; truncated: boolean; raw?: boolean; error?: string }) => {
-        if (res.error) throw new Error(res.error);
+      .then((res: { events: LiveEvent[]; truncated: boolean; raw?: boolean; error?: Said }) => {
+        if (res.error) throw new Failure(res.error);
         setStored(res.events);
         setTruncated(res.truncated);
         setRaw(!!res.raw);

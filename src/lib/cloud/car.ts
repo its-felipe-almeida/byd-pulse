@@ -11,11 +11,13 @@ import { rowKey } from "./format.mjs";
 import { alone, cloudKeys, db, flush, pullDocs, pullLines } from "./mirror";
 import { isDue } from "./pace";
 import { cronState, saveCronState, saveStatus, savedStatus } from "./status";
+import { pair } from "@/lib/i18n/lang";
+import { Failure, wrap } from "@/lib/i18n/message";
 
 /** The newest readings, to compare the next one with. */
 const latest = (uid: UserId) => Promise.all((savedVehicles(uid) ?? []).map((v) => pullLines(historyFile(uid, String(v.vin)), false)));
 
-/** Atualizar, in the cloud: the person's turn, MQTT open only meanwhile, everything saved before the next one. */
+/** Refresh, in the cloud: the person's turn, MQTT open only meanwhile, everything saved before the next one. */
 export async function readCar(uid: UserId, vin: string, force: boolean): Promise<VehicleOverview & { cached: boolean }> {
   const asked = Date.now();
   const turn = await alone(uid, 45_000, async () => {
@@ -25,7 +27,7 @@ export async function readCar(uid: UserId, vin: string, force: boolean): Promise
     await latest(uid);
     return (await withPushes(uid, () => getOverview(uid, vin, true))).value;
   });
-  if (!turn) throw new Error("O painel já está a ler o carro. Tenta de novo daqui a um minuto");
+  if (!turn) throw new Failure(pair("The dashboard is already reading the car. Try again in a minute", "O painel já está a ler o carro. Tenta de novo daqui a um minuto"));
   return turn.value;
 }
 
@@ -65,7 +67,7 @@ export async function runDue(): Promise<void> {
       await alone(u.id, 0, () => check(u.id));
       await flush();
     } catch (err) {
-      console.error("[byd-pulse] consulta:", errorMessage(err));
+      console.error("[byd-pulse] reading:", errorMessage(err).en);
     }
   }
   if (prune) for (const u of registry().users) await db().rpc("pulse_prune", { p_key: rowKey(cloudKeys(), relative(eventsFile(u.id))), p_keep: KEEP_EVENTS });
@@ -79,8 +81,8 @@ async function check(uid: UserId): Promise<void> {
   if (!isDue(before.nextAt, Date.now())) return; // somebody else just did it
   if (travelMode(uid)) return; // turned on since this call started
   if (collectionPaused(uid)) {
-    const lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
-    if (before.lastError !== lastError) saveStatus(uid, { lastError });
+    const lastError = pair("Recording paused: BYD refused the last login. Open the dashboard or press Refresh to try again.", "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.");
+    if (JSON.stringify(before.lastError) !== JSON.stringify(lastError)) saveStatus(uid, { lastError });
     return;
   }
   const started = Date.now();
@@ -92,7 +94,7 @@ async function check(uid: UserId): Promise<void> {
     saveStatus(uid, { lastPoll: Date.now(), lastError: res.error, mqtt: res.mqtt });
   } catch (err) {
     const lastError = errorMessage(err);
-    record(uid, { vin: null, source: "poll", event: "poll-error", summary: `Falha na consulta ao carro: ${lastError}`, level: "error" });
+    record(uid, { vin: null, source: "poll", event: "poll-error", summary: wrap(lastError, (m) => pair(`Checking the car failed: ${m.en}`, `Falha na consulta ao carro: ${m.pt}`)), level: "error" });
     saveStatus(uid, { lastError });
   }
   saveStatus(uid, { nextAt: started + (active ? ACTIVE_POLL_MS : pollMinutes(uid) * 60_000), parkFix: Object.fromEntries(parkFixes(uid)) });

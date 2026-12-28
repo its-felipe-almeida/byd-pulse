@@ -1,5 +1,6 @@
 "use client";
 
+import { Failure, type Said } from "@/lib/i18n/message";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanNumber, decimalsOf } from "./number-input";
 import { settingName } from "@/lib/analytics/events";
@@ -7,11 +8,13 @@ import { ANALYTICS, setConsent, track } from "@/lib/analytics/track";
 import { useConsent } from "./analytics";
 import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView } from "@/lib/settings/schema";
 import { problem } from "@/lib/i18n";
-import { pair, type Pair } from "@/lib/i18n/lang";
+import { pair } from "@/lib/i18n/lang";
+import { CONTACT } from "@/lib/site";
 import { LanguageSwitch, useI18n } from "./language";
 import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconRefresh } from "./icons";
 import { AppHeader, Footer, useAdminHint, useViewing, viewAsOther } from "./nav";
 import { AdminMark, Card, Notice, Row, SkeletonCard } from "./ui";
+
 
 interface State {
   role: "owner" | "member";
@@ -32,27 +35,27 @@ const INPUT =
 
 const SOURCE_LABEL = { page: pair("Custom", "Personalizado"), env: pair("Default", "Padrão"), default: pair("Default", "Padrão") } as const;
 
-async function saveSettings(body: { changes: Record<string, string | null> }): Promise<State & { error?: string; changed?: string[] }> {
+async function saveSettings(body: { changes: Record<string, string | null> }): Promise<State & { error?: Said; changed?: string[] }> {
   const r = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({ error: `Erro ${r.status}` }));
-  if (!r.ok) throw new Error(j.error ?? `Erro ${r.status}`);
+  const j = await r.json().catch(() => ({ error: pair(`Error ${r.status}`, `Erro ${r.status}`) }));
+  if (!r.ok) throw new Failure(j.error ?? pair(`Error ${r.status}`, `Erro ${r.status}`));
   return j;
 }
 
-/** "Definições": every setting the dashboard uses, editable here. Secrets are write-only. */
+/** "Settings": every setting the dashboard uses, editable here. Secrets are write-only. */
 export function SettingsPage() {
   const { say, t } = useI18n();
   const [state, setState] = useState<State | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "good" | "critical" | "neutral"; text: string | Pair } | null>(null);
+  const [error, setError] = useState<Said | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical" | "neutral"; text: Said } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fetch("/api/settings", { cache: "no-store" })
       .then((r) => r.json())
-      .then((j: State & { error?: string }) => {
-        if (j.error) throw new Error(j.error);
+      .then((j: State & { error?: Said }) => {
+        if (j.error) throw new Failure(j.error);
         setState(j);
       })
       .catch((e: Error) => {
@@ -80,7 +83,7 @@ export function SettingsPage() {
     }
   };
 
-  const save = (changes: Record<string, string | null>, done: string | Pair) =>
+  const save = (changes: Record<string, string | null>, done: Said) =>
     run("save", async () => {
       const count = (result: "success" | "error") => {
         for (const [key, value] of Object.entries(changes)) {
@@ -301,7 +304,7 @@ function Field({
   );
 }
 
-/** This browser's language. Applies at once, outside "Guardar alterações". */
+/** This browser's language. Applies at once, outside "Save changes". */
 function LanguageCard() {
   const { t } = useI18n();
   return (
@@ -311,7 +314,7 @@ function LanguageCard() {
   );
 }
 
-/** The administrator sees the dashboard as anybody else does: the server answers them the same way. The only thing left of Administração while on. */
+/** The administrator sees the dashboard as anybody else does: the server answers them the same way. The only thing left of Administration while on. */
 function ViewCard() {
   const { t } = useI18n();
   const viewing = useViewing();
@@ -345,7 +348,7 @@ function ViewCard() {
   );
 }
 
-/** This browser's choice about Google Analytics. Applies at once, outside "Guardar alterações". */
+/** This browser's choice about Google Analytics. Applies at once, outside "Save changes". */
 function AnalyticsCard() {
   const { t } = useI18n();
   const on = useConsent() === "granted";
@@ -378,16 +381,16 @@ function SupportCard() {
     <Card title={t("Support", "Suporte")} subtitle={t("For questions, problems or suggestions about BYD Pulse.", "Para dúvidas, problemas ou sugestões sobre o BYD Pulse.")} icon={<IconHelp size={16} />}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p className="min-w-0 flex-1 text-sm text-ink-2">
-          {t("Write to the developer, Felipe Almeida. Say what happened and on which page, but never send your BYD password.", "Escreve ao programador, Felipe Almeida. Diz o que aconteceu e em que página, mas nunca envies a tua palavra-passe da BYD.")}
+          {t(CONTACT.about)} {t("Say what happened and on which page, but never send your BYD password.", "Diz o que aconteceu e em que página, mas nunca envies a tua palavra-passe da BYD.")}
         </p>
         <a
-          href="https://felipealmeida.xyz/#contact"
+          href={CONTACT.url}
           target="_blank"
           rel="noopener"
           data-testid="support"
           className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-line-strong transition hover:bg-surface-2 sm:h-10"
         >
-          {t("Contact the developer", "Contactar o programador")}
+          {t(CONTACT.link)}
           <IconExternal size={15} />
         </a>
       </div>

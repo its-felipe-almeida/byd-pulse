@@ -1,5 +1,6 @@
 "use client";
 
+import { Failure, type Said } from "@/lib/i18n/message";
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { noteLogin, track } from "@/lib/analytics/track";
@@ -10,12 +11,27 @@ import { LanguageSwitch, Title, useI18n } from "./language";
 import { IconLock } from "./icons";
 import { AppMark, Disclaimer } from "./nav";
 import { Notice, Segmented } from "./ui";
+import { pair } from "@/lib/i18n/lang";
+import { CONTACT } from "@/lib/site";
 
 const INPUT =
   "h-11 w-full rounded-xl bg-surface-1 px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
 
-/** Defaults for an account in Portugal. */
-const DEFAULTS = { region: "eu", country: "PT", language: "pt", timeZone: "Europe/Lisbon", identifierType: "0" as "0" | "1" };
+/** Where a BYD account is from. The published dashboard is only for Portugal; on a computer, each person chooses. */
+type Place = { region: string; country: string; language: string; timeZone: string };
+const PORTUGAL: Place = { region: "eu", country: "PT", language: "pt", timeZone: "Europe/Lisbon" };
+
+/** The last one that signed in from this browser, so that signing in again doesn't move the account to another country. */
+const PLACE_KEY = "byd-account-place";
+function savedPlace(): Place {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLACE_KEY) ?? "{}") as Partial<Record<keyof Place, unknown>>;
+    const kept = Object.entries(saved).filter(([k, v]) => k in PORTUGAL && typeof v === "string" && v);
+    return { ...PORTUGAL, ...Object.fromEntries(kept) };
+  } catch {
+    return PORTUGAL;
+  }
+}
 
 const TIME_ZONES = [
   "Europe/Lisbon",
@@ -60,16 +76,16 @@ const isExposed = () => window.location.protocol === "http:" && !["localhost", "
 export function LoginForm() {
   const { say, t } = useI18n();
   const params = useSearchParams();
-  const [identifierType, setIdentifierType] = useState(DEFAULTS.identifierType);
+  const [identifierType, setIdentifierType] = useState<"0" | "1">("0");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const [region, setRegion] = useState(DEFAULTS.region);
-  const [country, setCountry] = useState(DEFAULTS.country);
-  const [language, setLanguage] = useState(DEFAULTS.language);
-  const [timeZone, setTimeZone] = useState(DEFAULTS.timeZone);
+  const [place, setPlace] = useState(PORTUGAL);
+  const { region, country, language, timeZone } = place;
+  const change = (part: Partial<Place>) => setPlace((p) => ({ ...p, ...part }));
+  const [anyCountry, setAnyCountry] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
   const [open, setOpen] = useState(true);
   const phone = identifierType === "1";
   const exposed = useSyncExternalStore(noChange, isExposed, () => false);
@@ -78,7 +94,12 @@ export function LoginForm() {
   useEffect(() => {
     fetch("/api/auth/login", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { open?: boolean } | null) => setOpen(j?.open !== false))
+      .then((j: { open?: boolean; anyCountry?: boolean } | null) => {
+        setOpen(j?.open !== false);
+        if (!j?.anyCountry) return;
+        setPlace(savedPlace());
+        setAnyCountry(true);
+      })
       .catch(() => {});
   }, []);
 
@@ -91,15 +112,16 @@ export function LoginForm() {
       const r = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, region, country, language, timeZone, identifierType }),
+        body: JSON.stringify({ username, password, ...place, identifierType }),
       });
       status = r.status;
-      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!r.ok || !j.ok) throw new Error(j.error ?? `Erro ${r.status}`);
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: Said };
+      if (!r.ok || !j.ok) throw new Failure(j.error ?? pair(`Error ${r.status}`, `Erro ${r.status}`));
       const next = safeNext(params.get("next"));
       // A new login always reads the car when Home opens (dashboard.tsx), whatever was read before.
       try {
         sessionStorage.setItem("byd-read-on-open", "1");
+        if (anyCountry) localStorage.setItem(PLACE_KEY, JSON.stringify(place));
       } catch {}
       noteLogin();
       window.location.href = next;
@@ -128,18 +150,18 @@ export function LoginForm() {
           <p className="mt-1.5 text-sm text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
         </div>
 
-        {open ? (
-          <Notice tone="neutral">
-            {t("Currently open to users in Portugal. If your country isn't listed,", "Atualmente aberto a utilizadores em Portugal. Se o teu país não está na lista,")}{" "}
-            <a href="https://felipealmeida.xyz/#contact" target="_blank" rel="noopener" className="-my-2 inline-block py-2 font-medium underline underline-offset-2">
-              {t("contact the developer", "contacta o programador")}
-            </a>
-            .
-          </Notice>
-        ) : (
+        {!open ? (
           <Notice tone="warning">
             <strong className="font-semibold">{t("Registration is closed.", "O registo está fechado.")}</strong>{" "}
             {t(`All ${MAX_USERS} places are taken. If you already have an account, sign in as usual.`, `Os ${MAX_USERS} lugares estão ocupados. Se já tens conta, entra como sempre.`)}
+          </Notice>
+        ) : anyCountry ? null : (
+          <Notice tone="neutral">
+            {t("Currently open to users in Portugal. If your country isn't listed,", "Atualmente aberto a utilizadores em Portugal. Se o teu país não está na lista,")}{" "}
+            <a href={CONTACT.url} target="_blank" rel="noopener" className="-my-2 inline-block py-2 font-medium underline underline-offset-2">
+              {t(CONTACT.link).replace(/^C/, "c")}
+            </a>
+            .
           </Notice>
         )}
 
@@ -198,9 +220,13 @@ export function LoginForm() {
 
           <fieldset className="space-y-4 border-t border-line pt-5">
             <legend className="sr-only">{t("Account region", "Região da conta")}</legend>
-            <p className="-mt-1 text-xs text-ink-2">{t("BYD account from Portugal. These values are fixed.", "Conta BYD de Portugal. Estes valores estão fixos.")}</p>
+            <p className="-mt-1 text-xs text-ink-2">
+              {anyCountry
+                ? t("Where your BYD account was created. An account only exists on the server of its own region.", "Onde a tua conta BYD foi criada. Uma conta só existe no servidor da sua região.")
+                : t("BYD account from Portugal. These values are fixed.", "Conta BYD de Portugal. Estes valores estão fixos.")}
+            </p>
             <Field id="region" label={t("BYD server region", "Região do servidor BYD")}>
-              <select id="region" value={region} disabled onChange={(e) => setRegion(e.target.value)} className={INPUT}>
+              <select id="region" value={region} disabled={busy || !anyCountry} onChange={(e) => change({ region: e.target.value })} className={INPUT}>
                 {REGION_OPTIONS.map((r) => (
                   <option key={r.value} value={r.value}>
                     {t(r.label)}
@@ -215,8 +241,8 @@ export function LoginForm() {
                   value={country}
                   maxLength={2}
                   required
-                  disabled
-                  onChange={(e) => setCountry(e.target.value.toUpperCase())}
+                  disabled={busy || !anyCountry}
+                  onChange={(e) => change({ country: e.target.value.toUpperCase() })}
                   className={`${INPUT} uppercase`}
                 />
               </Field>
@@ -226,8 +252,8 @@ export function LoginForm() {
                   value={language}
                   maxLength={5}
                   required
-                  disabled
-                  onChange={(e) => setLanguage(e.target.value.toLowerCase())}
+                  disabled={busy || !anyCountry}
+                  onChange={(e) => change({ language: e.target.value })}
                   className={INPUT}
                 />
               </Field>
@@ -238,8 +264,8 @@ export function LoginForm() {
                 list="time-zones"
                 value={timeZone}
                 required
-                disabled
-                onChange={(e) => setTimeZone(e.target.value)}
+                disabled={busy || !anyCountry}
+                onChange={(e) => change({ timeZone: e.target.value })}
                 className={INPUT}
               />
               <datalist id="time-zones">

@@ -5,6 +5,7 @@ import { historyFile, readingsBetween } from "@/lib/history/store";
 import type { Snapshot } from "@/lib/history/types";
 import { allEvents, eventsFile } from "@/lib/live/bus";
 import { attachFixes, fixFromGps, type GpsFix } from "@/lib/history/analytics";
+import { pair } from "@/lib/i18n/lang";
 
 const LOOKBACK_MS = 12 * 3600_000;
 const MATCH_MS = 2 * 60_000;
@@ -25,7 +26,7 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/h
   const from = Number(request.nextUrl.searchParams.get("from"));
   const to = Number(request.nextUrl.searchParams.get("to"));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from || to - from > 7 * 86_400_000) {
-    return Response.json({ error: "Intervalo inválido" }, { status: 400 });
+    return Response.json({ error: pair("Invalid interval", "Intervalo inválido") }, { status: 400 });
   }
   const all = readingsBetween(uid, vin, from - LOOKBACK_MS, to);
   const events = allEvents(uid, vin);

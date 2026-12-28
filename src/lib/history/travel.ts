@@ -4,7 +4,7 @@ import { writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, type UserId } from "@/lib/users/registry";
 import type { TravelInterval } from "./gaps";
 
-/** When a person had Modo Viagem on, so that the history does not guess what the car did meanwhile. */
+/** When a person had Travel Mode on, so that the history does not guess what the car did meanwhile. */
 const file = (uid: UserId) => userFile(uid, "travel.json");
 
 export function travelIntervals(uid: UserId): TravelInterval[] {
@@ -21,7 +21,7 @@ function save(uid: UserId, list: TravelInterval[]): void {
   writePrivate(file(uid), JSON.stringify(list));
 }
 
-/** Modo Viagem was just turned on or off. */
+/** Travel Mode was just turned on or off. */
 export function noteTravel(uid: UserId, on: boolean): void {
   const list = travelIntervals(uid);
   const open = list.find((i) => i.to === null);
@@ -33,7 +33,7 @@ export function noteTravel(uid: UserId, on: boolean): void {
 }
 
 /**
- * The first reading after Modo Viagem. Kept apart because a reading equal to the last one is not saved in the
+ * The first reading after Travel Mode. Kept apart because a reading equal to the last one is not saved in the
  * history, and without it a trip made later would look like one made while the mode was on.
  */
 export function noteSeen(uid: UserId, vin: string, soc: number | null, odoKm: number | null): void {

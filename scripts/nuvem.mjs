@@ -86,7 +86,7 @@ async function connect() {
   try {
     await db.rpc("pulse_usage", { p_owner: "-" });
   } catch (err) {
-    const m = err.message;
+    const m = err.text?.pt ?? err.message;
     if (/respondeu 40[13]/.test(m)) throw new Stop(`A Supabase não aceitou a chave. Confirma que copiaste a chave secreta deste projeto. (${m})`);
     if (/respondeu 404|schema cache/.test(m)) throw new Stop("Faltam as tabelas. Corre primeiro o supabase/esquema.sql no SQL Editor da Supabase.");
     throw new Stop(`Não consegui falar com a Supabase: ${m}`);
@@ -301,6 +301,6 @@ try {
   if (!run) throw new Stop("Comando desconhecido. Usa: npm run nuvem, ou npm run nuvem -- vercel | cron | copia | voltar");
   await run();
 } catch (err) {
-  console.error(`\n${err instanceof Stop ? err.message : `Erro inesperado: ${err.stack}`}`);
+  console.error(`\n${err instanceof Stop ? err.message : err.text?.pt ?? `Erro inesperado: ${err.stack}`}`);
   process.exitCode = 1;
 }

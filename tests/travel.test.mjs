@@ -135,7 +135,7 @@ test("it stays on after a restart, and with nothing saved it asks for Atualizar"
   app = await startApp(dir, byd, { BYD_USERNAME: ANA });
   const r = await app.request(`/api/vehicles/${CAR}?refresh=1`, { cookie: ana });
   assert.equal(r.status, 409);
-  assert.match(r.json.error, /Atualizar/);
+  assert.match(r.json.error.pt, /Atualizar/);
   assert.equal(car(ANA), n);
   await app.stop();
   write(dir, history, saved);

@@ -5,6 +5,8 @@ import { DATA_DIR, PRIVATE_DIR, writePrivate } from "@/lib/security/files";
 import { seal } from "@/lib/security/secret";
 import { sealSettings } from "@/lib/settings/store";
 import { REGISTRY_FILE, USERS_DIR, newUser, normalizeEmail, registry, server, updateRegistry, userFile, type User } from "./registry";
+import { pair } from "@/lib/i18n/lang";
+import { Failure, messageOf } from "@/lib/i18n/message";
 
 /**
  * Brings the data of the single-user version (data/settings.json, data/history/…)
@@ -17,7 +19,7 @@ import { REGISTRY_FILE, USERS_DIR, newUser, normalizeEmail, registry, server, up
  *
  * The old files are only read, never changed, so the previous version still
  * works. While they exist, readings it saved since then are added at each
- * start. The owner deletes them in Administração when going back is not needed.
+ * start. The owner deletes them in Administration when going back is not needed.
  */
 const FILES = ["settings.json", "byd-session.json", "byd-login-block.json", "vehicles.json"];
 const old = (...p: string[]) => path.join(/*turbopackIgnore: true*/ DATA_DIR, ...p);
@@ -49,7 +51,7 @@ function backup(files: string[]): string {
   const extra = ["session.key", "revoked-sessions.json"].filter((f) => existsSync(/*turbopackIgnore: true*/ old(f)));
   for (const f of [...files, ...extra]) {
     copy(old(f), inside(tmp, f));
-    if (hash(old(f)) !== hash(inside(tmp, f))) throw new Error(`A cópia de segurança de data/${f} não ficou igual ao original (o painel antigo ainda está a correr?)`);
+    if (hash(old(f)) !== hash(inside(tmp, f))) throw new Failure(pair(`The backup of data/${f} doesn't match the original (is the old dashboard still running?)`, `A cópia de segurança de data/${f} não ficou igual ao original (o painel antigo ainda está a correr?)`));
   }
   renameSync(/*turbopackIgnore: true*/ tmp, inside(BACKUPS, name));
   return name;
@@ -142,7 +144,7 @@ function upgrade(): void {
     if (owner) syncHistory(owner);
     return;
   }
-  if (list(USERS_DIR).length) throw new Error("Falta o ficheiro data/users.json, mas há dados de pessoas em data/users. Repõe-no a partir de uma cópia de segurança");
+  if (list(USERS_DIR).length) throw new Failure(pair("The file data/users.json is missing, but there is people's data in data/users. Restore it from a backup", "Falta o ficheiro data/users.json, mas há dados de pessoas em data/users. Repõe-no a partir de uma cópia de segurança"));
 
   const files = legacyFiles();
   const saved = files.length ? backup(files) : null;
@@ -173,7 +175,7 @@ function locked(fn: () => void): void {
     try {
       running = pid > 0 && pid !== process.pid && process.kill(pid, 0);
     } catch {}
-    if (running) throw new Error("Outro processo do painel está a preparar os dados");
+    if (running) throw new Failure(pair("Another process of the dashboard is preparing the data", "Outro processo do painel está a preparar os dados"));
     rmSync(/*turbopackIgnore: true*/ file, { force: true });
   }
   const fd = openSync(/*turbopackIgnore: true*/ file, "wx", 0o600);
@@ -196,11 +198,11 @@ export function prepareData(): void {
   // under `next dev`): its timers would keep writing to the old files.
   const g = globalThis as unknown as { bydLive?: unknown; bydCollector?: unknown; bydSettings?: unknown };
   if (g.bydLive || g.bydCollector || g.bydSettings) {
-    server.problem = "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
+    server.problem = pair("The dashboard was updated. Stop the server (Ctrl+C) and start it again to finish.", "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.");
     return;
   }
   if (existsSync(/*turbopackIgnore: true*/ MOVED)) {
-    server.problem = "Os dados deste painel passaram para a nuvem, e é lá que ele está a funcionar. Dois painéis a falar com a BYD terminavam a sessão um do outro. Para voltar a usar este computador, vê docs/vercel.md.";
+    server.problem = pair("This dashboard's data moved to the cloud, and that is where it runs. Two dashboards talking to BYD would end each other's session. To use this computer again, see docs/vercel.md.", "Os dados deste painel passaram para a nuvem, e é lá que ele está a funcionar. Dois painéis a falar com a BYD terminavam a sessão um do outro. Para voltar a usar este computador, vê docs/vercel.md.");
     return;
   }
   try {
@@ -209,12 +211,13 @@ export function prepareData(): void {
     server.ready = true;
     server.problem = undefined;
   } catch (err) {
-    server.problem = `Não foi possível preparar os dados: ${(err as Error).message}. Nada foi apagado.`;
-    console.error("[byd-pulse]", server.problem);
+    const why = messageOf(err);
+    server.problem = pair(`The data couldn't be prepared: ${why.en}. Nothing was deleted.`, `Não foi possível preparar os dados: ${why.pt}. Nada foi apagado.`);
+    console.error("[byd-pulse]", server.problem.en);
   }
 }
 
-/** What is left of the single-user version, for the Administração page. */
+/** What is left of the single-user version, for the Administration page. */
 export function legacyState(): { present: boolean; backup: string | null } {
   return { present: legacyFiles().length > 0, backup: registry().legacy?.backup ?? null };
 }
@@ -223,7 +226,7 @@ export function legacyState(): { present: boolean; backup: string | null } {
 export function removeLegacy(): void {
   const known = registry().legacy?.files ?? {};
   const now = signatures();
-  if (Object.keys(now).some((f) => known[f] !== now[f])) throw new Error("A versão anterior gravou dados entretanto. Reinicia o painel para os juntar e tenta de novo.");
+  if (Object.keys(now).some((f) => known[f] !== now[f])) throw new Failure(pair("The previous version saved data meanwhile. Restart the dashboard to add it, and try again.", "A versão anterior gravou dados entretanto. Reinicia o painel para os juntar e tenta de novo."));
   for (const b of list(BACKUPS)) {
     const settings = inside(BACKUPS, b, "settings.json");
     if (existsSync(/*turbopackIgnore: true*/ settings)) {

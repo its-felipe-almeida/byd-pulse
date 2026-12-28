@@ -47,7 +47,7 @@ export function LanguageProvider({ lang: initial, children }: { lang: Lang; chil
   return <Language.Provider value={value}>{children}</Language.Provider>;
 }
 
-/** The two languages by name, for the login page and Definições. */
+/** The two languages by name, for the login page and Settings. */
 export function LanguageSwitch() {
   const { i, choose } = useLanguage();
   return <Segmented label={i.t("Language", "Idioma")} value={i.lang} onChange={choose} options={LANGS} />;

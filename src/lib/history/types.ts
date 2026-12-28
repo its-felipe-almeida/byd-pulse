@@ -1,3 +1,4 @@
+import type { Said } from "@/lib/i18n/message";
 import type { Json } from "@/lib/byd/types";
 
 /** One reading of the car, stored as a line of JSON in data/users/<id>/history/<vin>.jsonl. */
@@ -44,7 +45,7 @@ export interface ChargeSession {
   kmEstimated: boolean;
   /** What a price set on this charge is saved under. */
   key: string;
-  /** Price per kWh used for `cost`: the charge's own when ownPrice, otherwise the one in Definições. */
+  /** Price per kWh used for `cost`: the charge's own when ownPrice, otherwise the one in Settings. */
   priceKwh: number | null;
   ownPrice: boolean;
   cost: number | null;
@@ -65,7 +66,7 @@ export interface Trip {
   /** Odometer where the trip ended: the key a trip's own price is saved under (survives re-estimated times). */
   endOdoKm: number | null;
   key: string | null;
-  /** Price per kWh used for `cost`: the trip's own when ownPrice, otherwise the one in Definições. */
+  /** Price per kWh used for `cost`: the trip's own when ownPrice, otherwise the one in Settings. */
   priceKwh: number | null;
   ownPrice: boolean;
   /** Set when no reading covered the departure: the car left some time after this parked reading. */
@@ -94,7 +95,7 @@ export interface PeriodStats {
 
 /**
  * When the car is read by itself again. `at` is only known while it is "on"; a time already past is a reading being
- * made. "travel": Modo Viagem is on. "paused": BYD refused the last login. "stopped": in the cloud, the cron job is not calling.
+ * made. "travel": Travel Mode is on. "paused": BYD refused the last login. "stopped": in the cloud, the cron job is not calling.
  */
 export interface NextReading {
   state: "on" | "off" | "travel" | "paused" | "stopped";
@@ -127,7 +128,7 @@ export interface HistoryReport {
     trips: number;
   };
   /** `mqtt` and `lastError` only reach the administrator (byd/visible.ts). */
-  collector: { running: boolean; mqtt?: string; lastPoll: number | null; lastError?: string | null; pollMinutes: number; next: NextReading };
+  collector: { running: boolean; mqtt?: string; lastPoll: number | null; lastError?: Said | null; pollMinutes: number; next: NextReading };
   /** Sent to the administrator, whose pages also show the diagnostics. */
   admin?: true;
   /** SoC readings for the chart: the chosen period, or the last 14 days for "all". */

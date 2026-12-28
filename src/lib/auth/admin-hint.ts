@@ -5,7 +5,7 @@
 export const ADMIN_HINT = "byd_admin";
 
 /**
- * Cookie of "see as someone who isn't the administrator", set in Definições. The server answers the administrator as
+ * Cookie of "see as someone who isn't the administrator", set in Settings. The server answers the administrator as
  * it answers anybody else while it is "1" (asSeen in session.ts). It can only take access away, never give it.
  */
 export const VIEW = "byd_view";

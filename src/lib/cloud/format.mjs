@@ -8,10 +8,13 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 
+/** The same as Failure in i18n/message.ts, which a script run by an older Node.js can't load. @param {string} en @param {string} pt */
+const failure = (en, pt) => Object.assign(new Error(en), { text: { en, pt } });
+
 /** @param {string} hex BYD_SECRET_KEY: 64 hexadecimal digits. */
 export function keys(hex) {
   const secret = Buffer.from(hex.trim(), "hex");
-  if (secret.length !== 32) throw new Error("BYD_SECRET_KEY tem de ter 64 dígitos hexadecimais");
+  if (secret.length !== 32) throw failure("BYD_SECRET_KEY must have 64 hexadecimal digits", "BYD_SECRET_KEY tem de ter 64 dígitos hexadecimais");
   const sub = (/** @type {string} */ name) => createHmac("sha256", secret).update(`byd-pulse/cloud/${name}`).digest();
   return { index: sub("index"), content: sub("content"), cookies: sub("cookies") };
 }
@@ -50,7 +53,7 @@ export function docRow(k, path, content) {
 export function lineId(path, line) {
   const v = JSON.parse(line);
   const id = path.endsWith("/events.jsonl") ? v.id : v.t;
-  if (typeof id !== "number") throw new Error("linha sem hora nem número");
+  if (typeof id !== "number") throw failure("line without a time or a number", "linha sem hora nem número");
   return String(id);
 }
 
@@ -73,7 +76,7 @@ export function supabase(url, secret) {
       try {
         detail = JSON.parse(text).message ?? detail;
       } catch {}
-      throw new Error(`Supabase respondeu ${res.status}: ${detail}`);
+      throw failure(`Supabase answered ${res.status}: ${detail}`, `Supabase respondeu ${res.status}: ${detail}`);
     }
     return text ? JSON.parse(text) : null;
   };

@@ -6,8 +6,20 @@ import { LANGS, LOCALE, PUBLIC_PAGE, pair, type Lang } from "./i18n/lang.ts";
 /** Where the code is, for whoever wants to read it or run it. */
 export const SOURCE_CODE = "https://github.com/its-felipe-almeida/byd-pulse";
 
-/** The published address. Search engines need full addresses, the same ones whichever server answers. */
-export const SITE = "https://bydpulse.vercel.app";
+/** Who made BYD Pulse. The credit in the footer stays the same in every copy of it. */
+export const AUTHOR = { name: "Felipe Almeida", url: "https://felipealmeida.xyz/" };
+
+const contactUrl = process.env.NEXT_PUBLIC_CONTACT_URL?.trim();
+/** Whom the people who use this dashboard write to: its author, unless whoever runs this copy gives their own contact. */
+export const CONTACT = contactUrl
+  ? { url: contactUrl, link: pair("Contact whoever runs this dashboard", "Contacta quem gere este painel"), about: pair("Write to whoever runs this dashboard.", "Escreve a quem gere este painel.") }
+  : { url: `${AUTHOR.url}#contact`, link: pair("Contact the developer", "Contacta o programador"), about: pair("Write to the developer, Felipe Almeida.", "Escreve ao programador, Felipe Almeida.") };
+
+/**
+ * The published address: Vercel gives each project its own. Search engines need full addresses, the same ones
+ * whichever server answers. On a computer it is only a default, because no search engine gets there.
+ */
+export const SITE = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "bydpulse.vercel.app"}`;
 
 /** Before " · BYD Pulse", in the tab and in search results. */
 export const PUBLIC_TITLE = pair("Charges, trips and costs of your BYD", "Cargas, viagens e custos do teu BYD");
@@ -62,7 +74,7 @@ export function structuredData(lang: Lang) {
     inLanguage: LOCALE[lang],
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
-    author: { "@type": "Person", name: "Felipe Almeida", url: "https://felipealmeida.xyz/" },
+    author: { "@type": "Person", name: AUTHOR.name, url: AUTHOR.url },
     isPartOf: { "@id": site["@id"] },
   };
   return { "@context": "https://schema.org", "@graph": [site, app] };

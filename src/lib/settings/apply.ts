@@ -11,8 +11,10 @@ import { addUser, endSessions, getUser, type User, type UserId } from "@/lib/use
 import { adoptLegacyHistory } from "@/lib/users/upgrade";
 import { SETTINGS } from "./schema";
 import { pageValues, replacePageValues, saveSettings, setting, travelMode } from "./store";
+import { pair } from "@/lib/i18n/lang";
+import { messageOf, wrap, type Message } from "@/lib/i18n/message";
 
-type Result = { ok: true; user: User } | { ok: false; error: string };
+type Result = { ok: true; user: User } | { ok: false; error: Message };
 
 /**
  * Save an account from the login page once BYD has accepted it. Until then
@@ -33,12 +35,12 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
       // Somebody new only joins when BYD also shows their cars.
       if (!user) vehicles = await checked.getVehicles();
     } catch (err) {
-      return { ok: false, error: `A BYD não aceitou este login: ${errorMessage(err)}` };
+      return { ok: false, error: wrap(errorMessage(err), (m) => pair(`BYD didn't accept this login: ${m.en}`, `A BYD não aceitou este login: ${m.pt}`)) };
     }
   }
   if (!user) {
     // A BYD account is free, a place here is not: without a car there would be nothing to show.
-    if (!vehicles!.length) return { ok: false, error: "Esta conta BYD não tem nenhum carro associado." };
+    if (!vehicles!.length) return { ok: false, error: pair("This BYD account has no car linked to it.", "Esta conta BYD não tem nenhum carro associado.") };
     try {
       return await changingPeople(() => {
         const joined = addUser(changes.BYD_USERNAME!);
@@ -50,7 +52,7 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
         return { ok: true, user: joined };
       });
     } catch (err) {
-      return { ok: false, error: (err as Error).message };
+      return { ok: false, error: messageOf(err) };
     }
   }
   checked?.keepSession(user.id);
@@ -61,7 +63,7 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
   // A new password ends the sessions opened with the old one.
   if (changed.includes("BYD_PASSWORD")) await changingPeople(() => endSessions(user.id));
   const now = getUser(user.id);
-  return now ? { ok: true, user: now } : { ok: false, error: "O acesso deste e-mail mudou entretanto. Tenta de novo." };
+  return now ? { ok: true, user: now } : { ok: false, error: pair("Access for this e-mail has changed meanwhile. Try again.", "O acesso deste e-mail mudou entretanto. Tenta de novo.") };
 }
 
 /**
@@ -71,7 +73,7 @@ export async function applyLogin(user: User | null, changes: Record<string, stri
 export async function applySettings(
   uid: UserId,
   changes: Record<string, string | null>,
-): Promise<{ ok: true; changed: string[]; relogin: boolean; vehicles?: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; changed: string[]; relogin: boolean; vehicles?: number } | { ok: false; error: Message }> {
   const before = pageValues(uid);
   const wasTravelling = travelMode(uid);
   const changed = saveSettings(uid, changes);
@@ -87,7 +89,7 @@ export async function applySettings(
       } catch (err) {
         replacePageValues(uid, before);
         resetByd(uid);
-        return { ok: false, error: `A BYD recusou o login: ${errorMessage(err)}` };
+        return { ok: false, error: wrap(errorMessage(err), (m) => pair(`BYD refused the login: ${m.en}`, `A BYD recusou o login: ${m.pt}`)) };
       }
     }
   }
@@ -95,9 +97,9 @@ export async function applySettings(
   if (travelling !== wasTravelling) noteTravel(uid, travelling);
   if (restart) restartCollector(uid);
   if (changed.length) {
-    const names = defs.filter((d) => d.kind !== "secret").map((d) => (d.key === "BYD_TRAVEL_MODE" ? travelling ? "Modo Viagem ligado" : "Modo Viagem desligado" : d.label.pt));
-    if (defs.some((d) => d.kind === "secret")) names.push("palavra-passe");
-    record(uid, { vin: null, source: "system", event: "settings", summary: `Definições alteradas: ${names.join(", ")}` });
+    const names = defs.filter((d) => d.kind !== "secret").map((d) => (d.key === "BYD_TRAVEL_MODE" ? travelling ? pair("Travel Mode on", "Modo Viagem ligado") : pair("Travel Mode off", "Modo Viagem desligado") : d.label));
+    if (defs.some((d) => d.kind === "secret")) names.push(pair("password", "palavra-passe"));
+    record(uid, { vin: null, source: "system", event: "settings", summary: pair(`Settings changed: ${names.map((n) => n.en).join(", ")}`, `Definições alteradas: ${names.map((n) => n.pt).join(", ")}`) });
   }
   return { ok: true, changed, relogin, vehicles };
 }

@@ -60,7 +60,7 @@ export function useChargeView(data: VehicleOverview | null, report: HistoryRepor
   return base && now !== null ? { ...base, now } : null;
 }
 
-/** When the charge is expected to end, for the headline ("até às 23:40", "until tomorrow 02:10"); null when unknown or already past. */
+/** When the charge is expected to end, for the headline ("until 23:40", "until tomorrow 02:10"); null when unknown or already past. */
 export function doneClock(v: ChargeView | null, { t, lang }: I18n): string | null {
   if (!v || v.est.kind !== "ok" || v.now - v.readAt > STALE_MS) return null;
   const at = v.est.targets[v.est.targets.length - 1].at;
@@ -69,7 +69,7 @@ export function doneClock(v: ChargeView | null, { t, lang }: I18n): string | nul
   return c.day ? t(`until ${c.day} ${c.time}`, `até ${c.day} ${c.time}`) : t(`until ${c.time}`, `até às ${c.time}`);
 }
 
-/** "80 % às 18:25 · 100 % às 23:20", under the headline while the car charges. */
+/** "80% at 18:25 · 100% at 23:20", under the headline while the car charges. */
 export function ChargeEta({ view, delay }: { view: ChargeView | null; delay: number }) {
   const loc = useI18n();
   const { fmt, t } = loc;

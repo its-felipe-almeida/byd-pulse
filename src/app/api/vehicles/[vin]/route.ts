@@ -16,7 +16,7 @@ export const GET = stored(async (request: NextRequest, ctx: RouteContext<"/api/v
   const car = await vehicleParam(ctx.params);
   if ("denied" in car) return car.denied;
   const force = request.nextUrl.searchParams.get("refresh") === "1";
-  // Modo Viagem: only Atualizar (manual=1) contacts the car. Any other request gets what the server has, like peek=1.
+  // Travel Mode: only Refresh (manual=1) contacts the car. Any other request gets what the server has, like peek=1.
   const refused = travelMode(car.uid) && !(force && request.nextUrl.searchParams.get("manual") === "1");
   // peek=1: only what the server already holds (cache + live pushes). Never contacts BYD, never wakes the car.
   const peek = request.nextUrl.searchParams.get("peek") === "1";

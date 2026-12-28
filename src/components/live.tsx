@@ -177,7 +177,7 @@ export const EVENT_TITLE: Record<string, Pair> = {
 /** Events only the administrator receives (byd/visible.ts), besides BYD pushes with an unknown name. */
 const DIAGNOSTIC = new Set(["mqtt-connected", "mqtt-error", "encrypted"]);
 
-/** Type label of an event, e.g. "Estado do veículo". */
+/** Type label of an event, e.g. "Vehicle state". */
 export function eventTitle(ev: LiveEvent, { t }: I18n): string {
   if (isLocationReply(ev)) return t("Location received", "Localização recebida");
   if (ev.event === "remoteControl") return t("Remote command", "Comando remoto");
@@ -187,7 +187,7 @@ export function eventTitle(ev: LiveEvent, { t }: I18n): string {
 export const SOURCE: Record<LiveEvent["source"], Pair> = { mqtt: pair("BYD push", "BYD push"), poll: pair("Automatic check", "Consulta automática"), refresh: pair("Requested reading", "Leitura pedida"), system: pair("System", "Sistema") };
 
 /**
- * Who an event came from. Only the dashboard's own requests (background poll, page open, Atualizar) make the BYD
+ * Who an event came from. Only the dashboard's own requests (background poll, page open, Refresh) make the BYD
  * cloud contact the car; BYD pushes are replies to them and system events never leave this computer.
  * A cached answer is never logged as a request (getOverview records only real fetches).
  */

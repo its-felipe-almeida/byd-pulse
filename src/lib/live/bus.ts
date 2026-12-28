@@ -5,6 +5,7 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { appendPrivate, writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json } from "@/lib/byd/types";
+import type { Said } from "@/lib/i18n/message";
 import { fillPairs, notePairs } from "./pairs";
 import type { FieldChange, LiveEvent, LiveSource } from "./types";
 
@@ -145,7 +146,7 @@ export function record(uid: UserId, input: {
   vin: string | null;
   source: LiveSource;
   event: string;
-  summary?: string;
+  summary?: Said;
   patch?: { realtime?: Json; charging?: Json };
   raw?: unknown;
   level?: LiveEvent["level"];

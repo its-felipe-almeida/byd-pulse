@@ -50,7 +50,7 @@ The dashboard only reads data. It doesn't lock the car, start the climate contro
 
 Do this to develop, or to use the dashboard without Vercel. If your data has already been sent to Supabase, the dashboard on the computer won't open: see [Go back to the Mac](docs/vercel.md#go-back-to-the-mac).
 
-You need Node.js 20.9 or later, and a BYD app account with the car in it.
+You need Node.js 24.12 or later (the 24 LTS version is fine), and a BYD app account with the car in it.
 
 ```bash
 npm install
@@ -71,7 +71,11 @@ The first time, you need to [set up the phone](docs/https.md#set-up-the-phone-on
 
 On a computer, history is only recorded while the server is running. See [Operations](docs/operations.md) to keep it on, or [Publish on Vercel](docs/vercel.md) so you don't need the computer.
 
-The login page is fixed for accounts from Portugal (Europe server, sign in by e-mail). For another region, see [Configuration](docs/configuration.md#use-an-account-from-another-country).
+On the login page, choose the region and country where your BYD account was created. Sign-in is by e-mail. See [Accounts from other countries](docs/configuration.md#accounts-from-other-countries).
+
+## Contributing
+
+Reports, ideas and code are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Documentation
 

@@ -2,6 +2,8 @@ import "server-only";
 import { md5Hex } from "./crypto";
 import { setting as savedSetting } from "@/lib/settings/store";
 import { getUser, type UserId } from "@/lib/users/registry";
+import { pair } from "@/lib/i18n/lang";
+import { Failure } from "@/lib/i18n/message";
 
 /** Regional API clusters of the BYD overseas app. Their names are in lib/settings/schema.ts. */
 const REGIONS: Record<string, { baseUrl: string }> = {
@@ -67,7 +69,7 @@ export function hasAccount(uid: UserId): boolean {
 function checkedBaseUrl(raw: string): string {
   const u = new URL(raw);
   const local = u.hostname === "127.0.0.1" || u.hostname === "localhost";
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) throw new Error("BYD_BASE_URL tem de começar por https://");
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) throw new Failure(pair("BYD_BASE_URL must start with https://", "BYD_BASE_URL tem de começar por https://"));
   return raw.replace(/\/+$/, "");
 }
 
@@ -81,10 +83,10 @@ export function loadConfig(uid: UserId | null, changes: Record<string, string | 
   // A password set on the page wins; otherwise BYD_PASSWORD_BASE64 (which
   // avoids Next.js mangling "$" and "#") and then BYD_PASSWORD from .env.local.
   const password = (setting("BYD_PASSWORD") ?? "").trim();
-  if (!username || !password) throw new Error("Define o e-mail e a palavra-passe da conta BYD em Configurações");
+  if (!username || !password) throw new Failure(pair("Set the BYD account's e-mail and password in Settings", "Define o e-mail e a palavra-passe da conta BYD em Configurações"));
   const region = (setting("BYD_REGION") || "br").toLowerCase();
   const baseUrl = env.BYD_BASE_URL ?? REGIONS[region]?.baseUrl;
-  if (!baseUrl) throw new Error(`Região BYD desconhecida: ${region}`);
+  if (!baseUrl) throw new Failure(pair(`Unknown BYD region: ${region}`, `Região BYD desconhecida: ${region}`));
   return {
     userId: uid,
     username,

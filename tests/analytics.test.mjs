@@ -41,5 +41,5 @@ test("every setting of Definições has a name, and the account ones have none",
 
 test("no link carries a position, because Google Analytics can record the links that leave the site", () => {
   const dir = new URL("../src/components/", import.meta.url);
-  for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), "utf8"), /href=\{[^}]*(google\.com\/maps|directions\()/, f);
+  for (const f of readdirSync(dir, { recursive: true }).filter((f) => /\.tsx?$/.test(f))) assert.doesNotMatch(readFileSync(new URL(f, dir), "utf8"), /href=\{[^}]*(google\.com\/maps|directions\()/, f);
 });

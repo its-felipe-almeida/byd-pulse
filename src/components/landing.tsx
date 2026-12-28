@@ -9,7 +9,7 @@ import statePhoneEn from "@/assets/landing/state-phone-en.webp";
 import statePhonePt from "@/assets/landing/state-phone-pt.webp";
 import { DEMO, DEMO_PRICE } from "@/lib/demo";
 import { PUBLIC_PAGE } from "@/lib/i18n/lang";
-import { PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";
+import { CONTACT, PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconChart, IconEuro, IconLeaf, IconPlug, IconRoute } from "./icons";
 import { LanguageSwitch, Title, useI18n } from "./language";
@@ -230,8 +230,8 @@ export function Landing() {
             </Point>
             <Point title={t("Is it from BYD?", "É da BYD?")}>{t("No. It's an independent project that uses the same data as the BYD app, which may arrive a few minutes late.", "Não. É um projeto independente que usa os mesmos dados da app da BYD, que podem chegar com alguns minutos de atraso.")}</Point>
             <Point title={t("I'm in another country, or I want to leave", "Estou noutro país, ou quero sair")}>
-              <a href="https://felipealmeida.xyz/#contact" target="_blank" rel="noopener" className={`-my-2 inline-block py-2 text-ink ${LINK}`}>
-                {t("Contact the developer", "Contacta o programador")}
+              <a href={CONTACT.url} target="_blank" rel="noopener" className={`-my-2 inline-block py-2 text-ink ${LINK}`}>
+                {t(CONTACT.link)}
               </a>
               {t(". If you leave, your history, settings and password are deleted for good.", ". Se saíres, o teu histórico, as definições e a palavra-passe são apagados de vez.")}
             </Point>

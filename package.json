@@ -10,6 +10,7 @@
     "secure:dev": "node scripts/secure.mjs --dev",
     "nuvem": "node scripts/nuvem.mjs",
     "lint": "eslint",
+    "pretest": "node scripts/check-build.mjs",
     "test": "node --conditions=react-server --test tests/*.test.mjs"
   },
   "dependencies": {

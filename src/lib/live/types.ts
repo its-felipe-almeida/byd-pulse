@@ -1,4 +1,5 @@
 import type { Json } from "@/lib/byd/types";
+import type { Said } from "@/lib/i18n/message";
 
 /** Where an event came from. */
 export type LiveSource = "mqtt" | "poll" | "refresh" | "system";
@@ -20,7 +21,7 @@ export interface LiveEvent {
   source: LiveSource;
   /** BYD push name (vehicleInfo, vehicleStatusPush, smartCharge, remoteControl…) or an internal name. */
   event: string;
-  summary?: string;
+  summary?: Said;
   level: "info" | "warning" | "error";
   /** Fields whose value changed compared with the last known state. */
   changes: FieldChange[];

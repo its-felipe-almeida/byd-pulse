@@ -5,6 +5,8 @@ import path from "node:path";
 import { server } from "@/lib/users/registry";
 import { docRow, keys, lineRow, rowKey, supabase, unpack, type Keys } from "./format.mjs";
 import { CLOUD, CLOUD_DIR, cloudProblem, queue } from "./queue";
+import { pair } from "@/lib/i18n/lang";
+import { Failure, messageOf, wrap } from "@/lib/i18n/message";
 
 /**
  * Keeps the temporary data/ of this server equal to what is in Supabase:
@@ -82,7 +84,7 @@ const unsent = (p: string) => queue.docs.has(p) || m.sending.docs.has(p);
 export async function pullDocs(): Promise<void> {
   if (!CLOUD) return;
   const problem = cloudProblem();
-  if (problem) throw new Error(problem);
+  if (problem) throw new Failure(problem);
   if (m.fresh) {
     m.fresh = false;
     rmSync(/*turbopackIgnore: true*/ CLOUD_DIR, { recursive: true, force: true });
@@ -107,7 +109,7 @@ export async function pullDocs(): Promise<void> {
         try {
           plain = unpack(cloudKeys(), r.body, r.key);
         } catch {
-          throw new Error("A chave BYD_SECRET_KEY não é a que cifrou os dados guardados na Supabase");
+          throw new Failure(pair("BYD_SECRET_KEY isn't the key that encrypted the data stored in Supabase", "A chave BYD_SECRET_KEY não é a que cifrou os dados guardados na Supabase"));
         }
         ({ path: rel, content } = JSON.parse(plain) as { path: string; content: string });
       }
@@ -222,9 +224,12 @@ export function flush(): Promise<void> {
   return run;
 }
 
+/** For the proxy and the API: the data is in Supabase and could not be read or saved. */
+export const unreachable = (err: unknown) => wrap(messageOf(err), (m) => pair(`The dashboard's data couldn't be reached: ${m.en}`, `Não foi possível chegar aos dados do painel: ${m.pt}`));
+
 const unavailable = (err: unknown) => {
   console.error("[byd-pulse] Supabase:", (err as Error).message);
-  return Response.json({ error: `Não foi possível chegar aos dados do painel: ${(err as Error).message}` }, { status: 503 });
+  return Response.json({ error: unreachable(err) }, { status: 503 });
 };
 
 /** Wraps an API route: current data before it runs, everything saved before it answers. */
@@ -278,7 +283,7 @@ export async function alone<T>(id: string, waitMs: number, fn: () => Promise<T>)
  */
 export async function changingPeople<T>(fn: () => T): Promise<T> {
   const turn = await alone("people", 30_000, async () => fn());
-  if (!turn) throw new Error("O painel está ocupado. Tenta de novo daqui a um minuto.");
+  if (!turn) throw new Failure(pair("The dashboard is busy. Try again in a minute.", "O painel está ocupado. Tenta de novo daqui a um minuto."));
   return turn.value;
 }
 

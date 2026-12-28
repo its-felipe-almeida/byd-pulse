@@ -40,12 +40,12 @@ test("the first account becomes the owner", async () => {
 });
 
 test("anybody with a BYD account and a car joins, as a guest; only the owner manages people", async () => {
-  assert.deepEqual((await app.request("/api/auth/login")).json, { open: true, max: MAX });
+  assert.deepEqual((await app.request("/api/auth/login")).json, { open: true, max: MAX, anyCountry: true });
   assert.equal((await app.login(RUI, "errada")).status, 400);
   assert.equal((await app.login(ZE, "x")).status, 400);
   const noCar = await app.login(GIL, "pass.gil");
   assert.equal(noCar.status, 400);
-  assert.match(noCar.json.error, /nenhum carro/);
+  assert.match(noCar.json.error.pt, /nenhum carro/);
   assert.equal(users(dir).users.length, 1, "a wrong password or an account without a car creates nobody");
   rui = (await app.login(RUI, "pass.rui")).cookie;
   eva = (await app.login(EVA, "pass.eva")).cookie;
@@ -203,9 +203,9 @@ test("the last place goes to one person, also when several arrive at once, and t
   writeFileSync(file, JSON.stringify({ ...list, users: [...list.users, ...extra] }));
   const r = await Promise.all([app.login(ZE, "pass.ze"), app.login(BIA, "pass.bia"), app.login(LEO, "pass.leo")]);
   assert.deepEqual(r.map((x) => x.status).sort(), [200, 400, 400], r.map((x) => x.text).join());
-  for (const x of r.filter((y) => y.status === 400)) assert.match(x.json.error, /registo está fechado/);
+  for (const x of r.filter((y) => y.status === 400)) assert.match(x.json.error.pt, /registo está fechado/);
   assert.equal(users(dir).users.length, MAX);
-  assert.deepEqual((await app.request("/api/auth/login")).json, { open: false, max: MAX });
+  assert.deepEqual((await app.request("/api/auth/login")).json, { open: false, max: MAX, anyCountry: true });
   const before = byd.log.logins.length;
   assert.equal((await app.login(GIL, "pass.gil")).status, 400);
   assert.equal(byd.log.logins.length, before, "refused without asking BYD");

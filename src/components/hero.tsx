@@ -1,12 +1,12 @@
 "use client";
 
+import type { Said } from "@/lib/i18n/message";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
 import { chargeLimit, chargeStatus, num, str } from "@/lib/format";
 import type { I18n } from "@/lib/i18n";
-import type { Pair } from "@/lib/i18n/lang";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
 import { BatteryCurve } from "./battery-curve";
 import { ChargeSimulator } from "./charge-simulator";
@@ -79,9 +79,9 @@ export function Hero({
   report: HistoryReport | null;
   next: NextChip | null;
   onCheck: () => void;
-  /** Modo Viagem is on: said here so that nobody forgets it. */
+  /** Travel Mode is on: said here so that nobody forgets it. */
   travelling: boolean;
-  error: string | Pair | null;
+  error: Said | null;
   onRetry: () => void;
 }) {
   const loc = useI18n();

@@ -13,7 +13,7 @@ const CAPACITY_BY_MODEL: [RegExp, number][] = [
   [/seal/i, 82.5],
   [/han/i, 85.4],
   [/tang/i, 108.8],
-  [/enyaq|e6/i, 71.7],
+  [/\be6\b/i, 71.7],
 ];
 
 export function guessCapacity(modelName: string): number | null {

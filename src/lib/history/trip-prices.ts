@@ -2,6 +2,8 @@ import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import { writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
+import { pair, type Pair } from "@/lib/i18n/lang";
+import { Failure } from "@/lib/i18n/message";
 
 /**
  * Prices per kWh that a person set on single trips and on single charges, per car, in one file for each. Both are
@@ -75,7 +77,7 @@ export function setPrice(kind: PriceKind, uid: UserId, vin: string, key: string,
   const prices = { ...readPrices(kind, uid, vin) };
   if (price === null) delete prices[key];
   else {
-    if (!(key in prices) && Object.keys(prices).length >= MAX_PRICES) throw new Error("Demasiados preços guardados");
+    if (!(key in prices) && Object.keys(prices).length >= MAX_PRICES) throw new Failure(pair("Too many saved prices", "Demasiados preços guardados"));
     prices[key] = price;
   }
   prepareUserDir(uid, "history");
@@ -85,9 +87,9 @@ export function setPrice(kind: PriceKind, uid: UserId, vin: string, key: string,
 }
 
 /** "0,15", "0.15", 0.15 → 0.15; "" or null → null (clear). Anything else is refused. */
-export function parsePrice(v: unknown): { ok: number | null } | { error: string } {
+export function parsePrice(v: unknown): { ok: number | null } | { error: Pair } {
   if (v === null || (typeof v === "string" && v.trim() === "")) return { ok: null };
   const n = typeof v === "number" ? v : typeof v === "string" && /^\s*\d{1,3}([.,]\d{1,4})?\s*$/.test(v) ? Number(v.trim().replace(",", ".")) : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > MAX_PRICE) return { error: `Preço inválido: usa um valor entre 0 e ${MAX_PRICE}, por exemplo 0,15` };
+  if (!Number.isFinite(n) || n < 0 || n > MAX_PRICE) return { error: pair(`Invalid price: use a value between 0 and ${MAX_PRICE}, for example 0.15`, `Preço inválido: usa um valor entre 0 e ${MAX_PRICE}, por exemplo 0,15`) };
   return { ok: Math.round(n * 10_000) / 10_000 };
 }

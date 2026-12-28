@@ -1,4 +1,5 @@
 import type { FIREBASE } from "../analytics/config";
+import { pair, type Pair } from "../i18n/lang.ts";
 
 /**
  * What the server could check about Firebase:
@@ -10,7 +11,7 @@ import type { FIREBASE } from "../analytics/config";
  */
 export interface FirebaseCheck {
   state: "off" | "error" | "unknown" | "ok";
-  problem: string | null;
+  problem: Pair | null;
   checkedAt: number;
 }
 
@@ -26,22 +27,22 @@ function reasonOf(body: unknown): string {
 
 /** Reads Google's answer about the app. */
 export function verdict(status: number, body: unknown, config: Config): Verdict {
-  const error = (problem: string): Verdict => ({ state: "error", problem });
-  if (status === 429 || status >= 500) return { state: "unknown", problem: `A Google não conseguiu responder agora (${status}). Tenta mais tarde.` };
+  const error = (problem: Pair): Verdict => ({ state: "error", problem });
+  if (status === 429 || status >= 500) return { state: "unknown", problem: pair(`Google couldn't answer right now (${status}). Try later.`, `A Google não conseguiu responder agora (${status}). Tenta mais tarde.`) };
   if (status !== 200) {
     const reason = reasonOf(body);
-    if (reason === "API_KEY_INVALID") return error("A Google não reconhece a chave. Confirma NEXT_PUBLIC_FIREBASE_API_KEY.");
-    if (reason === "API_KEY_HTTP_REFERRER_BLOCKED") return error("A chave está limitada a outros endereços. Junta o deste painel às restrições da chave, na Google Cloud.");
-    if (reason === "API_KEY_SERVICE_BLOCKED") return error("A chave não pode usar a Firebase Management API. Junta-a às restrições da chave, na Google Cloud.");
-    if (reason === "SERVICE_DISABLED") return error("A Firebase Management API está desligada neste projeto. Liga-a na Google Cloud.");
-    if (status === 404) return error("A Google não encontra esta app. Confirma NEXT_PUBLIC_FIREBASE_APP_ID.");
-    return error(`A Google recusou a configuração (${[status, reason].filter(Boolean).join(", ")}). Confirma as quatro variáveis.`);
+    if (reason === "API_KEY_INVALID") return error(pair("Google doesn't recognise the key. Check NEXT_PUBLIC_FIREBASE_API_KEY.", "A Google não reconhece a chave. Confirma NEXT_PUBLIC_FIREBASE_API_KEY."));
+    if (reason === "API_KEY_HTTP_REFERRER_BLOCKED") return error(pair("The key is limited to other addresses. Add this dashboard's to the key's restrictions, in Google Cloud.", "A chave está limitada a outros endereços. Junta o deste painel às restrições da chave, na Google Cloud."));
+    if (reason === "API_KEY_SERVICE_BLOCKED") return error(pair("The key can't use the Firebase Management API. Add it to the key's restrictions, in Google Cloud.", "A chave não pode usar a Firebase Management API. Junta-a às restrições da chave, na Google Cloud."));
+    if (reason === "SERVICE_DISABLED") return error(pair("The Firebase Management API is off in this project. Turn it on in Google Cloud.", "A Firebase Management API está desligada neste projeto. Liga-a na Google Cloud."));
+    if (status === 404) return error(pair("Google can't find this app. Check NEXT_PUBLIC_FIREBASE_APP_ID.", "A Google não encontra esta app. Confirma NEXT_PUBLIC_FIREBASE_APP_ID."));
+    return error(pair(`Google refused the configuration (${[status, reason].filter(Boolean).join(", ")}). Check the four variables.`, `A Google recusou a configuração (${[status, reason].filter(Boolean).join(", ")}). Confirma as quatro variáveis.`));
   }
   const app = body as { appId?: unknown; projectId?: unknown; measurementId?: unknown } | null;
-  if (!app || app.appId !== config.appId) return error("A resposta da Google não é desta app. Confirma NEXT_PUBLIC_FIREBASE_APP_ID.");
-  if (app.projectId && app.projectId !== config.projectId) return error("Esta app é de outro projeto. Confirma NEXT_PUBLIC_FIREBASE_PROJECT_ID.");
-  if (!app.measurementId) return error("O Google Analytics não está ligado a esta app. Liga-o no Firebase, em Definições do projeto → Integrações.");
-  if (app.measurementId !== config.measurementId) return error("O measurementId não é o desta app. Confirma NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID.");
+  if (!app || app.appId !== config.appId) return error(pair("Google's answer isn't about this app. Check NEXT_PUBLIC_FIREBASE_APP_ID.", "A resposta da Google não é desta app. Confirma NEXT_PUBLIC_FIREBASE_APP_ID."));
+  if (app.projectId && app.projectId !== config.projectId) return error(pair("This app belongs to another project. Check NEXT_PUBLIC_FIREBASE_PROJECT_ID.", "Esta app é de outro projeto. Confirma NEXT_PUBLIC_FIREBASE_PROJECT_ID."));
+  if (!app.measurementId) return error(pair("Google Analytics isn't linked to this app. Link it in Firebase, under Project settings → Integrations.", "O Google Analytics não está ligado a esta app. Liga-o no Firebase, em Definições do projeto → Integrações."));
+  if (app.measurementId !== config.measurementId) return error(pair("The measurementId isn't this app's. Check NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID.", "O measurementId não é o desta app. Confirma NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID."));
   return { state: "ok", problem: null };
 }
 
@@ -53,8 +54,8 @@ export async function checkFirebase(origin: string, config: Config, missing: str
     const names = missing.join(", ");
     const problem =
       missing.length === 1
-        ? `Falta ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`
-        : `Faltam ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`;
+        ? pair(`${names} is missing. Analytics stays off until all four are set and you publish again.`, `Falta ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`)
+        : pair(`${names} are missing. Analytics stays off until all four are set and you publish again.`, `Faltam ${names}. O Analytics está desligado até as quatro estarem definidas e publicares de novo.`);
     return done({ state: "error", problem });
   }
   try {
@@ -66,6 +67,6 @@ export async function checkFirebase(origin: string, config: Config, missing: str
     });
     return done(verdict(res.status, await res.json().catch(() => null), config));
   } catch {
-    return done({ state: "unknown", problem: "O painel não conseguiu chegar à Google. Tenta de novo." });
+    return done({ state: "unknown", problem: pair("The dashboard couldn't reach Google. Try again.", "O painel não conseguiu chegar à Google. Tenta de novo.") });
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Failure, messageOf, wrap, type Said } from "@/lib/i18n/message";
 import { useCallback, useEffect, useState } from "react";
 import { browserState, onConsentChange, track } from "@/lib/analytics/track";
 import type { FirebaseCheck } from "@/lib/integrations/firebase";
@@ -11,14 +12,15 @@ import { PeopleCard, peopleCall, type PeopleState } from "./people-card";
 import { AdminMark, Card, Notice, Pill, Row, SkeletonCard, Stat, type Tone } from "./ui";
 import { useI18n } from "./language";
 
+
 /** Database size included in the free plan of Supabase. */
 const SUPABASE_LIMIT = 500 * 1024 * 1024;
 
-/** "Administração": who uses the dashboard and how it is running. Never anything about somebody's car. */
+/** "Administration": who uses the dashboard and how it is running. Never anything about somebody's car. */
 export function AdminPage() {
   const { say, t } = useI18n();
   const [state, setState] = useState<PeopleState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
 
   const load = useCallback(() => {
     peopleCall()
@@ -85,20 +87,20 @@ function SummaryCard({ state }: { state: PeopleState }) {
 }
 
 /** Actions on the administrator's own account. They answer { ok: false, error } when BYD refuses. */
-async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: boolean; error?: string; vehicles?: number }> {
+async function act(action: "test-login" | "restart-collector"): Promise<{ ok?: boolean; error?: Said; vehicles?: number }> {
   const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-  const j = await r.json().catch(() => ({ error: `Erro ${r.status}` }));
+  const j = await r.json().catch(() => ({ error: pair(`Error ${r.status}`, `Erro ${r.status}`) }));
   track("admin_action", { action, result: r.ok && j.ok !== false ? "success" : "error" });
-  if (!r.ok && !("ok" in j)) throw new Error(j.error ?? `Erro ${r.status}`);
+  if (!r.ok && !("ok" in j)) throw new Failure(j.error ?? pair(`Error ${r.status}`, `Erro ${r.status}`));
   return j;
 }
 
 function SystemCard({ state, setState }: { state: PeopleState; setState: (s: PeopleState) => void }) {
   const { bytes, say, t, timeAgo } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string | Pair } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: Said } | null>(null);
   const ownError = state.people.find((p) => p.me)?.lastError;
-  const run = async (label: string, fn: () => Promise<{ tone: "good" | "critical"; text: string | Pair }>) => {
+  const run = async (label: string, fn: () => Promise<{ tone: "good" | "critical"; text: Said }>) => {
     setBusy(label);
     setNotice(null);
     try {
@@ -143,7 +145,7 @@ function SystemCard({ state, setState }: { state: PeopleState; setState: (s: Peo
           onClick={() =>
             void run("test", async () => {
               const j = await act("test-login");
-              if (!j.ok) return { tone: "critical", text: `A BYD recusou o login: ${j.error}` };
+              if (!j.ok) return { tone: "critical", text: wrap(messageOf(new Failure(j.error ?? "")), (m) => pair(`BYD refused the login: ${m.en}`, `A BYD recusou o login: ${m.pt}`)) };
               return { tone: "good", text: pair(`Signed in to BYD: ${j.vehicles} ${j.vehicles === 1 ? "car" : "cars"} in your account.`, `Login na BYD com sucesso: ${j.vehicles} ${j.vehicles === 1 ? "carro" : "carros"} na tua conta.`) };
             })
           }
@@ -193,14 +195,14 @@ function IntegrationsCard() {
   const { say, t } = useI18n();
   const [check, setCheck] = useState<FirebaseCheck | null>(null);
   const [browser, setBrowser] = useState<Browser | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
   const [busy, setBusy] = useState(true);
 
   const verify = useCallback(async () => {
     try {
       const r = await fetch("/api/integrations", { cache: "no-store" });
-      const j = (await r.json().catch(() => ({}))) as { firebase?: FirebaseCheck; error?: string };
-      if (!r.ok || !j.firebase) throw new Error(j.error ?? `Erro ${r.status}`);
+      const j = (await r.json().catch(() => ({}))) as { firebase?: FirebaseCheck; error?: Said };
+      if (!r.ok || !j.firebase) throw new Failure(j.error ?? pair(`Error ${r.status}`, `Erro ${r.status}`));
       setCheck(j.firebase);
       setBrowser(null);
       setError(null);

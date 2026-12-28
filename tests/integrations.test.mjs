@@ -15,19 +15,19 @@ test("Firebase: ok only when Google knows the app and the measurement ID is its 
   for (const [change, says] of [[{ appId: "outra" }, /APP_ID/], [{ projectId: "outro" }, /PROJECT_ID/], [{ measurementId: "G-OUTRO" }, /MEASUREMENT_ID/], [{ measurementId: undefined }, /não está ligado/]]) {
     const v = verdict(200, { ...APP, ...change }, CONFIG);
     assert.equal(v.state, "error");
-    assert.match(v.problem, says);
+    assert.match(v.problem.pt, says);
   }
   assert.equal(verdict(200, null, CONFIG).state, "error");
 });
 
 test("Firebase: a refusal says what to change, and an answer that never came is not an error", () => {
-  assert.match(verdict(400, refused("API_KEY_INVALID"), CONFIG).problem, /API_KEY/);
-  assert.match(verdict(403, refused("API_KEY_HTTP_REFERRER_BLOCKED"), CONFIG).problem, /outros endereços/);
-  assert.match(verdict(404, null, CONFIG).problem, /APP_ID/);
+  assert.match(verdict(400, refused("API_KEY_INVALID"), CONFIG).problem.pt, /API_KEY/);
+  assert.match(verdict(403, refused("API_KEY_HTTP_REFERRER_BLOCKED"), CONFIG).problem.pt, /outros endereços/);
+  assert.match(verdict(404, null, CONFIG).problem.pt, /APP_ID/);
   for (const body of [refused("OUTRO"), refused("<b>"), { error: { details: "x" } }, null]) {
     const v = verdict(403, body, CONFIG);
     assert.equal(v.state, "error");
-    assert.doesNotMatch(v.problem, /segredo|<b>/);
+    assert.doesNotMatch(JSON.stringify(v.problem), /segredo|<b>/);
   }
   for (const status of [429, 500, 503]) assert.equal(verdict(status, null, CONFIG).state, "unknown");
 });
@@ -40,7 +40,7 @@ test("Firebase: the request carries the key in a header and this dashboard's add
     assert.equal((await checkFirebase("https://painel.exemplo", {}, ["a", "b", "c", "d"])).state, "off");
     const partial = await checkFirebase("https://painel.exemplo", CONFIG, ["NEXT_PUBLIC_FIREBASE_APP_ID"]);
     assert.equal(partial.state, "error");
-    assert.match(partial.problem, /Falta NEXT_PUBLIC_FIREBASE_APP_ID/);
+    assert.match(partial.problem.pt, /Falta NEXT_PUBLIC_FIREBASE_APP_ID/);
     assert.equal(calls.length, 0);
     assert.equal((await checkFirebase("https://painel.exemplo", CONFIG, [])).state, "ok");
     assert.doesNotMatch(calls[0][0], /AIza/);

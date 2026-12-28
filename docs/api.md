@@ -5,7 +5,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 ## Common rules
 
 - All routes need the `byd_session` cookie, except `GET` and `POST /api/auth/login`, `POST /api/language` and `GET /api/cron`. The person is always the one in the cookie: no parameter can point to someone else. Without a session they answer `401` with `{"error": "…", "login": true}`.
-- Errors look like `{"error": "message"}`, always in Portuguese. The pages [translate](architecture.md#languages) them. Failures when talking to BYD use `502`.
+- Errors look like `{"error": {"en": "…", "pt": "…"}}`, with the text in both [languages](architecture.md#languages). Failures when talking to BYD use `502`.
 - Any request that isn't a `GET` needs an `Origin` header matching the dashboard's own address. Requests made by other sites, `GET` included, get `403`.
 - Only the administrator gets BYD's error codes. Everyone else gets the same errors in plain words ([`plain-error.ts`](../src/lib/byd/plain-error.ts)).
 - With the `byd_view=1` cookie, the administrator is answered like anyone else, on every route. The cookie can only take access away. Signing in or out deletes it.
@@ -16,7 +16,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 
 | Route | What it does | Contacts BYD |
 |---|---|---|
-| `GET /api/auth/login` | Whether registration is open | No |
+| `GET /api/auth/login` | Whether registration is open, and whether accounts from any country can sign in | No |
 | `POST /api/auth/login` | Sign in or register | For a new account, or if the account's details changed |
 | `POST /api/auth/logout` | Sign out | No |
 | `POST /api/language` | Save this browser's language | No |
@@ -38,7 +38,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 
 ### `GET /api/auth/login`
 
-Returns `{"open", "max"}`: whether someone new can register now, and how many accounts there can be. It is public, because the login page uses it, and doesn't say who has an account.
+Returns `{"open", "max", "anyCountry"}`: whether someone new can register now, how many accounts there can be, and whether the login page lets people choose the country of their account (not on Vercel). It is public, because the login page uses it, and doesn't say who has an account.
 
 ### `POST /api/auth/login`
 

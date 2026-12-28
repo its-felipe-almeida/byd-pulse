@@ -14,10 +14,12 @@ import { fixFromGps, type GpsFix } from "./analytics";
 import { MEMBER_MIN_POLL } from "@/lib/users/limits";
 import { getUser, registry, userState, type UserId } from "@/lib/users/registry";
 import type { NextReading, Snapshot } from "./types";
+import { pair } from "@/lib/i18n/lang";
+import { Failure, wrap, type Said } from "@/lib/i18n/message";
 
 /** Store a reading and tell open pages when the history changed. */
 function appendSnapshot(uid: UserId, vin: string, snap: Snapshot): void {
-  if (storeSnapshot(uid, vin, snap)) record(uid, { vin, source: "system", event: "history", summary: "Nova leitura gravada no histórico" });
+  if (storeSnapshot(uid, vin, snap)) record(uid, { vin, source: "system", event: "history", summary: pair("New reading saved to the history", "Nova leitura gravada no histórico") });
 }
 
 /** Log an event, push its fields to open pages and into the server's cached overview. */
@@ -40,7 +42,7 @@ export interface CollectorState {
   running: boolean;
   mqtt: "off" | "connecting" | "connected" | "error";
   lastPoll: number | null;
-  lastError: string | null;
+  lastError: Said | null;
   pollMinutes: number;
   /** When the timer reads the car again. */
   nextAt: number | null;
@@ -109,7 +111,7 @@ export function restartCollector(uid: UserId): void {
   slot(uid).current = undefined;
   if (CLOUD) requestPoll(uid); // the next cron call reads the car
   else if (shouldCollect(uid)) startCollector(uid);
-  record(uid, { vin: null, source: "system", event: "settings", summary: travelMode(uid) ? "Definições aplicadas: sem leituras automáticas (Modo Viagem)" : "Definições aplicadas: recolha em segundo plano reiniciada" });
+  record(uid, { vin: null, source: "system", event: "settings", summary: travelMode(uid) ? pair("Settings applied: no automatic readings (Travel Mode)", "Definições aplicadas: sem leituras automáticas (Modo Viagem)") : pair("Settings applied: background recording restarted", "Definições aplicadas: recolha em segundo plano reiniciada") });
 }
 
 const alive = (state: CollectorState) => state.running && slot(state.uid).current === state;
@@ -132,12 +134,12 @@ function startCollector(uid: UserId, delayMs = 0): void {
   const state: CollectorState = { uid, running: true, mqtt: "off", lastPoll: null, lastError: null, pollMinutes: pollMinutes(uid), nextAt: null };
   slot(uid).current = state;
   const travelling = travelMode(uid);
-  log(travelling ? "iniciado em Modo Viagem (sem consultas ao carro)" : `iniciado (consulta a cada ${state.pollMinutes} min, 5 min durante carga/viagem)`);
+  log(travelling ? "started in Travel Mode (the car is not read)" : `started (reads the car every ${state.pollMinutes} min, or 5 min during a charge or trip)`);
   state.mqttTimer = setTimeout(() => {
     state.mqttTimer = undefined;
     void connectMqtt(state);
   }, delayMs);
-  // MQTT stays on in Modo Viagem: listening never contacts the car, and Atualizar often gets the position that way.
+  // MQTT stays on in Travel Mode: listening never contacts the car, and Refresh often gets the position that way.
   if (state.pollMinutes > 0 && !travelling) {
     const wait = (ms: number) => {
       state.nextAt = Date.now() + ms;
@@ -148,16 +150,17 @@ function startCollector(uid: UserId, delayMs = 0): void {
       let active = false;
       // No session and BYD refused the last login: don't ask BYD at all.
       if (collectionPaused(uid)) {
-        state.lastError = "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.";
+        state.lastError = pair("Recording paused: BYD refused the last login. Open the dashboard or press Refresh to try again.", "Recolha em pausa: a BYD recusou o último login. Abre o painel ou carrega em Atualizar para tentar de novo.");
         wait(60_000);
         return;
       }
       try {
         active = await pollAll(state);
       } catch (err) {
-        state.lastError = errorMessage(err);
-        log("falha na consulta:", state.lastError);
-        record(uid, { vin: null, source: "poll", event: "poll-error", summary: `Falha na consulta ao carro: ${state.lastError}`, level: "error" });
+        const why = errorMessage(err);
+        state.lastError = why;
+        log("reading failed:", why.en);
+        record(uid, { vin: null, source: "poll", event: "poll-error", summary: wrap(why, (m) => pair(`Checking the car failed: ${m.en}`, `Falha na consulta ao carro: ${m.pt}`)), level: "error" });
       }
       if (!alive(state)) return;
       wait(active ? ACTIVE_POLL_MS : state.pollMinutes * 60_000);
@@ -267,7 +270,7 @@ async function pollAll(state: CollectorState): Promise<boolean> {
 }
 
 /**
- * Light check requested by an open page ("atualização automática"): realtime +
+ * Light check requested by an open page (automatic update): realtime +
  * charging only, no GPS. BYD does not push lock/door changes by itself, so this
  * is what keeps an open page current. Shared and throttled across tabs.
  */
@@ -283,7 +286,7 @@ export async function quickPoll(uid: UserId, vin: string): Promise<{ skipped: bo
     const c = getClient(uid);
     const { vehicles } = await listVehicles(uid);
     const v = vehicles.find((x) => x.vin === vin);
-    if (!v) throw new Error(`Veículo ${vin} não encontrado nesta conta`);
+    if (!v) throw new Failure(pair(`Vehicle ${vin} not found in this account`, `Veículo ${vin} não encontrado nesta conta`));
     const energyType = Math.max(0, Number(v.energyType ?? 0));
     const rt = await c.getRealtime(vin, energyType);
     const charging = await c.getChargingHome(vin).catch(() => null);
@@ -294,7 +297,7 @@ export async function quickPoll(uid: UserId, vin: string): Promise<{ skipped: bo
       vin,
       source: "poll",
       event: "auto",
-      summary: "Consulta automática (página aberta)",
+      summary: pair("Automatic check (page open)", "Consulta automática (página aberta)"),
       patch: { realtime: rt, ...(charging ? { charging } : {}) },
       raw: { realtime: rt, charging },
     });
@@ -303,7 +306,7 @@ export async function quickPoll(uid: UserId, vin: string): Promise<{ skipped: bo
   try {
     await run;
   } catch (err) {
-    record(uid, { vin, source: "poll", event: "poll-error", summary: `Falha na consulta automática: ${errorMessage(err)}`, level: "error" });
+    record(uid, { vin, source: "poll", event: "poll-error", summary: wrap(errorMessage(err), (m) => pair(`The automatic check failed: ${m.en}`, `Falha na consulta automática: ${m.pt}`)), level: "error" });
     throw err;
   } finally {
     quick.set(vin, { at: Date.now() });
@@ -320,27 +323,28 @@ const LINGER_MS = 3_000;
  * the car, already subscribed before the first request. Without MQTT the
  * reading still goes on. `error` says why there was none.
  */
-export async function withPushes<T>(uid: UserId, fn: () => Promise<T>): Promise<{ value: T; mqtt: "off" | "connected" | "error"; error: string | null }> {
+export async function withPushes<T>(uid: UserId, fn: () => Promise<T>): Promise<{ value: T; mqtt: "off" | "connected" | "error"; error: Said | null }> {
   if (!flag(uid, "BYD_MQTT")) return { value: await fn(), mqtt: "off", error: null };
   let client: MqttClient | undefined;
-  let error: string | null = null;
+  let error: Said | null = null;
   try {
     const boot = await getClient(uid).mqttBootstrap();
     client = mqtt.connect(boot.url, { ...mqttOptions(boot), reconnectPeriod: 0, connectTimeout: 10_000 });
     const c = client;
     c.on("message", (topic, payload) => onMessage(uid, topic, payload, boot.contentKey));
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("sem resposta do servidor")), 12_000);
+      const timer = setTimeout(() => reject(new Failure(pair("no answer from the server", "sem resposta do servidor"))), 12_000);
       const fail = (err: Error) => (clearTimeout(timer), reject(err));
       c.on("error", fail);
-      c.once("close", () => fail(new Error("a ligação foi fechada")));
+      c.once("close", () => fail(new Failure(pair("the connection was closed", "a ligação foi fechada"))));
       c.once("connect", () => c.subscribe(boot.topic, { qos: 0 }, (err) => (err ? fail(err) : (clearTimeout(timer), resolve()))));
     });
   } catch (err) {
-    error = `MQTT: ${errorMessage(err)}`;
+    const why = overMqtt(err);
+    error = why;
     client?.end(true);
     client = undefined;
-    record(uid, { vin: null, source: "system", event: "mqtt-error", summary: error, level: "error" });
+    record(uid, { vin: null, source: "system", event: "mqtt-error", summary: why, level: "error" });
   }
   try {
     const value = await fn();
@@ -350,6 +354,9 @@ export async function withPushes<T>(uid: UserId, fn: () => Promise<T>): Promise<
     client?.end(true);
   }
 }
+
+/** Whatever went wrong with the MQTT connection. Only the administrator sees it. */
+const overMqtt = (err: unknown) => wrap(errorMessage(err), (m) => pair(`MQTT: ${m.en}`, `MQTT: ${m.pt}`));
 
 type Boot = Awaited<ReturnType<BydClient["mqttBootstrap"]>>;
 const mqttOptions = (boot: Boot) => ({
@@ -367,7 +374,7 @@ function onMessage(uid: UserId, topic: string, payload: Buffer, contentKey: stri
     handlePush(uid, JSON.parse(plain) as Json);
   } catch {
     // Payload for another session of the account, or a stale key.
-    record(uid, { vin: null, source: "mqtt", event: "encrypted", summary: "Mensagem cifrada que não foi possível ler (de outra sessão da conta ou chave antiga)", raw: { topic, bytes: payload.length } });
+    record(uid, { vin: null, source: "mqtt", event: "encrypted", summary: pair("Encrypted message that couldn't be read (from another session of the account, or an old key)", "Mensagem cifrada que não foi possível ler (de outra sessão da conta ou chave antiga)"), raw: { topic, bytes: payload.length } });
   }
 }
 
@@ -404,13 +411,13 @@ async function connectMqtt(state: CollectorState): Promise<void> {
       failures = 0;
       state.mqttFailures = 0;
       client.subscribe(boot.topic, { qos: 0 });
-      log("MQTT conectado");
-      record(uid, { vin: null, source: "system", event: "mqtt-connected", summary: "Ligado às notificações em tempo real da BYD (MQTT)" });
+      log("MQTT connected");
+      record(uid, { vin: null, source: "system", event: "mqtt-connected", summary: pair("Connected to BYD's real-time notifications (MQTT)", "Ligado às notificações em tempo real da BYD (MQTT)") });
     });
     client.on("message", (topic, payload) => onMessage(uid, topic, payload, boot.contentKey));
     client.on("error", (err) => {
       state.mqtt = "error";
-      state.lastError = `MQTT: ${err.message}`;
+      state.lastError = overMqtt(err);
       record(uid, { vin: null, source: "system", event: "mqtt-error", summary: state.lastError, level: "error" });
       if (++failures >= 3) {
         // Stop this client and try again later with fresh MQTT credentials.
@@ -424,8 +431,9 @@ async function connectMqtt(state: CollectorState): Promise<void> {
     });
   } catch (err) {
     state.mqtt = "error";
-    state.lastError = `MQTT: ${errorMessage(err)}`;
-    log("MQTT indisponível:", state.lastError);
+    const why = overMqtt(err);
+    state.lastError = why;
+    log("MQTT unavailable:", why.en);
     record(uid, { vin: null, source: "system", event: "mqtt-error", summary: state.lastError, level: "error" });
     scheduleMqtt(state);
   }
@@ -434,7 +442,7 @@ async function connectMqtt(state: CollectorState): Promise<void> {
 function handlePush(uid: UserId, msg: Json): void {
   const vin = typeof msg.vin === "string" ? msg.vin : null;
   if (!vin) {
-    record(uid, { vin: null, source: "mqtt", event: String(msg.event ?? "mensagem"), summary: "Aviso sem VIN", raw: msg });
+    record(uid, { vin: null, source: "mqtt", event: String(msg.event ?? "message"), summary: pair("Notice without a VIN", "Aviso sem VIN"), raw: msg });
     return;
   }
   const data = (msg.data && typeof msg.data === "object" ? msg.data : {}) as Json;

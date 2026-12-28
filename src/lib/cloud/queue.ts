@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { pair, type Pair } from "@/lib/i18n/lang";
 
 /**
  * Cloud mode (Vercel + Supabase): the server has no disk of its own and there
@@ -11,10 +12,10 @@ import path from "node:path";
 export const CLOUD = !!process.env.SUPABASE_URL?.trim();
 
 /** Variables that are missing for cloud mode, or null. On Vercel, cloud mode is the only one that can work. */
-export function cloudProblem(): string | null {
+export function cloudProblem(): Pair | null {
   if (!CLOUD && !process.env.VERCEL) return null;
   const missing = ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "BYD_SECRET_KEY", "BYD_OWNER_EMAIL", "CRON_SECRET"].filter((k) => !process.env[k]?.trim());
-  return missing.length ? `Faltam variáveis de ambiente na Vercel: ${missing.join(", ")}. Depois de as juntares, publica de novo (Redeploy).` : null;
+  return missing.length ? pair(`Environment variables missing on Vercel: ${missing.join(", ")}. After adding them, publish again (Redeploy).`, `Faltam variáveis de ambiente na Vercel: ${missing.join(", ")}. Depois de as juntares, publica de novo (Redeploy).`) : null;
 }
 
 export const CLOUD_DIR = path.join(os.tmpdir(), `byd-pulse-${process.pid}`);

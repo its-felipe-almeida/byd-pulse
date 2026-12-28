@@ -8,6 +8,8 @@ import { CLOUD } from "@/lib/cloud/queue";
 import { DATA_DIR, writePrivate } from "@/lib/security/files";
 import { setting } from "@/lib/settings/store";
 import { isAdmin, registry, type User } from "@/lib/users/registry";
+import { pair } from "@/lib/i18n/lang";
+import { Failure } from "@/lib/i18n/message";
 
 /**
  * Browser sessions for the dashboard. The cookie holds an expiry, the person's
@@ -30,7 +32,7 @@ function key(): Buffer {
   if (g.bydSessionKey) return g.bydSessionKey;
   if (!existsSync(KEY_FILE)) writePrivate(KEY_FILE, randomBytes(32).toString("hex"));
   const k = Buffer.from(readFileSync(KEY_FILE, "utf8").trim(), "hex");
-  if (k.length < 32) throw new Error("data/session.key está danificado");
+  if (k.length < 32) throw new Failure(pair("data/session.key is damaged", "data/session.key está danificado"));
   return (g.bydSessionKey = k);
 }
 

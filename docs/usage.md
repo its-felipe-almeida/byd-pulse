@@ -12,9 +12,9 @@ What it shows of the app is of a made-up car. The charts are the app's own: move
 
 ## Signing in and out
 
-Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked, and so is signing in by mobile phone.
+Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked. On your own computer you can [change them](configuration.md#accounts-from-other-countries). Signing in by mobile phone isn't available.
 
-The first time you sign in, your account is created. There is no separate registration form. A notice on the page says that the dashboard is currently open to users in Portugal, with a link to contact the developer from another country. It is only text: nothing checks the country. When there are no places left, it says instead that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
+The first time you sign in, your account is created. There is no separate registration form. On the published dashboard, a notice says that the dashboard is currently open to users in Portugal, with a link to contact the developer from another country. It is only text: nothing checks the country. When there are no places left, it says instead that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
 
 You stay signed in on that browser for 30 days. Every page except the public one needs you to be signed in.
 
@@ -189,7 +189,7 @@ Only appears if [Firebase Analytics](analytics.md) is set up. **Usage statistics
 
 ### Support
 
-The last card. **Contact the developer** opens the contact form at [felipealmeida.xyz](https://felipealmeida.xyz/#contact) in a new tab. It stays on the page even if the settings can't be loaded. The dashboard sends nothing along with it.
+The last card. **Contact the developer** opens the contact form at [felipealmeida.xyz](https://felipealmeida.xyz/#contact) in a new tab. It stays on the page even if the settings can't be loaded. The dashboard sends nothing along with it. Whoever runs their own copy can [point it to themselves](configuration.md#other-variables).
 
 ## Administration (`/admin`)
 

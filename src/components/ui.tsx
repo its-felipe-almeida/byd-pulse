@@ -1,11 +1,12 @@
 "use client";
 
+import type { Said } from "@/lib/i18n/message";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "./language";
 import { IconAdmin, IconAlert, IconCheck, IconInfo, IconX } from "./icons";
 
 /**
- * The one sign of what only the administrator sees: the shield of Administração, in violet. Beside a button it is
+ * The one sign of what only the administrator sees: the shield of Administration, in violet. Beside a button it is
  * the shield alone; `tag` adds the word, for a section or a page; `corner` puts it on a round button.
  */
 export function AdminMark({ tag = false, corner = false }: { tag?: boolean; corner?: boolean }) {
@@ -41,7 +42,7 @@ export function Card({
   subtitle?: ReactNode;
   icon?: ReactNode;
   /** As the server sent it. */
-  error?: string;
+  error?: Said;
   children: ReactNode;
   className?: string;
   action?: ReactNode;
@@ -236,7 +237,7 @@ export function EmptyState({ icon, title, children }: { icon: ReactNode; title: 
   );
 }
 
-/** Re-render every `ms` so relative times ("há 3 min") stay current. */
+/** Re-render every `ms` so relative times ("3 min ago") stay current. */
 /**
  * Re-render every `ms`; returns the time of the last tick, or 0 before the
  * first one. The clock is only read in effects, never during render (Next.js

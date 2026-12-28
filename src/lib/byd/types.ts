@@ -1,4 +1,5 @@
 import type { LastGps } from "@/lib/history/analytics";
+import type { Said } from "@/lib/i18n/message";
 
 export type Json = Record<string, unknown>;
 
@@ -16,7 +17,7 @@ export interface VehicleOverview {
   /** Unread inbox messages (charging started/stopped, alerts). */
   notifications: Json[] | null;
   /** Section -> error message, for sections that failed. */
-  errors: Record<string, string>;
+  errors: Record<string, Said>;
   fetchedAt: number;
   /** Last time a BYD push (MQTT) changed these fields, if after fetchedAt. */
   liveAt?: number;
@@ -25,6 +26,6 @@ export interface VehicleOverview {
   saved?: boolean;
   /** When this server received the reading (fetchedAt can be the car's own, older, time). */
   readAt?: number;
-  /** Every BYD field is here, for "Todos os dados": only in the administrator's answers (see visible.ts). */
+  /** Every BYD field is here, for "All data": only in the administrator's answers (see visible.ts). */
   allData?: boolean;
 }

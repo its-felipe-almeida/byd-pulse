@@ -6,7 +6,8 @@ import { after, before, test } from "node:test";
 import ts from "typescript";
 import { cleanNumber } from "../src/components/number-input.ts";
 import { i18n, problem } from "../src/lib/i18n/index.ts";
-import { serverText } from "../src/lib/i18n/server-text.ts";
+import { Failure, messageOf, wrap } from "../src/lib/i18n/message.ts";
+import { oldText } from "../src/lib/i18n/old-text.ts";
 import { fakeByd } from "./fake-byd.mjs";
 import { ROOT, startApp, workspace } from "./helpers.mjs";
 
@@ -33,8 +34,6 @@ const PORTUGUESE = /[ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔÀ]|\b(de|do|
 const SAME = /^(BYD Pulse( ·)?|Google Maps|© OpenStreetMap|felipealmeida\.xyz|Firebase Analytics|km|kW|kWh(\/100( ?km)?)?|https:.*|\/kWh|AC|VIN|GPS|[^\p{L}]*)$/u;
 /** Text attributes and properties: what is in them is read by people. */
 const SHOWN = new Set(["title", "aria-label", "placeholder", "alt", "label", "subtitle", "hint", "small", "sub", "note", "description", "more"]);
-/** Kept in a page's state as the server writes them, and translated by say(). */
-const CANONICAL = ["src/components/dashboard.tsx", "src/components/history.tsx", "src/components/admin-page.tsx", "src/components/login-form.tsx", "src/components/people-card.tsx", "src/components/settings-page.tsx"];
 
 /** Words that only the Portuguese texts have: found in a text on its own, it was not translated. */
 const only = (() => {
@@ -63,8 +62,6 @@ test("pages have no text in only one language", () => {
         const shown = (ts.isJsxAttribute(holder) || ts.isPropertyAssignment(holder)) && SHOWN.has(holder.name.getText().replace(/"/g, ""));
         const child = ts.isJsxExpression(n.parent) && !ts.isJsxAttribute(holder);
         if (SAME.test(text)) return;
-        // What is translated on its way to the screen has to be in the server's list.
-        if (CANONICAL.includes(file) && translated(n)) return;
         if (shown || child || (portuguese(text) && !/^([a-z][\w./:-]*|[A-Z][A-Z0-9_]*_[A-Z0-9_]*)$/.test(text) && !classes(n))) bad.push(`${where(sf, n)} ${text}`);
       }
     });
@@ -81,7 +78,7 @@ test("both texts are complete, with the same parts that change", () => {
   let count = 0;
   /** Names and words that are the same in English. */
   const alike = /^(E-mail|Home|GPS|VIN|PT|pt|Europe\/Lisbon|Airbags \(SRS\)|Normal|Online|BYD push|24 h|Euro \(€\)|Real \(R\$\)|MQTT: \{error\}|)$/;
-  const values = (n) => (ts.isTemplateExpression(n) ? n.templateSpans.map((s) => s.expression.getText().replace(/"[^"]*"/g, '""').replace(/\.label\.(en|pt)$/, "")).sort() : []);
+  const values = (n) => (ts.isTemplateExpression(n) ? n.templateSpans.map((s) => s.expression.getText().replace(/"[^"]*"/g, '""').replace(/\.(en|pt)\b/g, "")).sort() : []);
   for (const file of [...PAGES, ...files("src/lib", /\.ts$/), ...files("src/app", /\.ts$/)]) {
     const sf = parse(file);
     walk(sf, (n) => {
@@ -95,7 +92,7 @@ test("both texts are complete, with the same parts that change", () => {
       if (/[ãõçáéíóúâêôà]/i.test(words(en))) bad.push(`${at} português no inglês: ${inner(en)}`);
       if (/\b(the|and|with|your|from|this)\b/i.test(words(pt).replace(/Management API|the/g, "x"))) bad.push(`${at} inglês no português: ${inner(pt)}`);
       const holes = (x) => (inner(x).match(/\{\w+,?\}/g) ?? []).sort();
-      if (/server-text/.test(file) && JSON.stringify(holes(en)) !== JSON.stringify(holes(pt))) bad.push(`${at} partes diferentes: ${inner(en)}`);
+      if (/old-text/.test(file) && JSON.stringify(holes(en)) !== JSON.stringify(holes(pt))) bad.push(`${at} partes diferentes: ${inner(en)}`);
       // A word in the singular or plural may need a value more in one of them.
       const [a, b] = [new Set(values(en)), new Set(values(pt))];
       for (const v of [...a].filter((x) => !b.has(x)).concat([...b].filter((x) => !a.has(x)))) if (!/=== 1 \?/.test(v)) bad.push(`${at} partes diferentes: ${v}`);
@@ -104,14 +101,6 @@ test("both texts are complete, with the same parts that change", () => {
   assert.deepEqual(bad, []);
   assert.ok(count > 500, `só ${count} textos encontrados`);
 });
-
-/** Whether a text of a page is one of the server's, so say() translates it. */
-function translated(n) {
-  // BYD's error codes have their explanation in brackets, after what BYD said.
-  return [sample(n), `Xpto7 (${sample(n)})`].some((text) => serverText("en", text) !== text);
-}
-/** The text with something in each part that changes. */
-const sample = (n) => (ts.isTemplateExpression(n) ? n.head.text + n.templateSpans.map((s) => `Xpto7${s.literal.text}`).join("") : n.text);
 
 /** Only for the terminal, the browser's console or the server's owner, never sent to a page. */
 const INTERNAL = /^(\[byd-pulse\]|Dados de vários utilizadores)/;
@@ -123,7 +112,7 @@ const inLog = (n) => {
   return false;
 };
 
-test("every text the server writes has its English one", () => {
+test("the server writes every text in both languages", () => {
   const bad = [];
   for (const file of [...files("src/lib", /\.ts$/), ...files("src/app/api", /\.ts$/), "src/proxy.ts"]) {
     // Titles that go to Google Analytics never change with the language (docs/analytics.md).
@@ -132,28 +121,34 @@ test("every text the server writes has its English one", () => {
     walk(sf, (n) => {
       if (isPair(n) || ts.isImportDeclaration(n) || ts.isTypeNode(n)) return false;
       if (!isText(n) || !portuguese(words(n)) || !/\s/.test(words(n).trim())) return;
-      if (inLog(n) || INTERNAL.test(words(n)) || translated(n) || SAME.test(words(n))) return;
+      if (inLog(n) || INTERNAL.test(words(n)) || SAME.test(words(n))) return;
       bad.push(`${where(sf, n)} ${n.getText().slice(0, 160)}`);
     });
   }
   assert.deepEqual(bad, []);
 });
 
-test("texts of the server are translated when shown, also stored ones with changing parts", () => {
-  const en = (text) => serverText("en", text);
+test("messages keep both languages, and what is for everybody apart from the details", () => {
+  const why = new Failure({ en: "code=1", pt: "code=1", plain: { en: "No signal", pt: "Sem sinal" } });
+  const told = wrap(messageOf(why), (m) => ({ en: `Failed: ${m.en}`, pt: `Falhou: ${m.pt}` }));
+  assert.deepEqual(told, { en: "Failed: code=1", pt: "Falhou: code=1", plain: { en: "Failed: No signal", pt: "Falhou: Sem sinal" } });
+  assert.deepEqual([i18n("en").say(told), i18n("pt").say(told)], ["Failed: code=1", "Falhou: code=1"]);
+  assert.deepEqual(messageOf(new Error("x")), { en: "x", pt: "x" });
+  assert.equal(i18n("en").say(problem(new TypeError("Failed to fetch"))), "The dashboard couldn't be reached. Check your internet connection.");
+  assert.equal(i18n("pt").say(problem(new DOMException("x", "TimeoutError"))), "O painel demorou demasiado a responder. Tenta de novo.");
+});
+
+test("events stored before the server kept both languages are still translated", () => {
+  const en = (text) => i18n("en").say(text);
   assert.equal(en("Definições alteradas: Fuso horário, Modo Viagem"), "Settings changed: Time zone, Travel Mode");
   assert.equal(en("Leitura completa do carro (com falhas: realtime, gps)"), "Full reading of the car (with failures: realtime, gps)");
-  assert.equal(en('"Capacidade útil da bateria" tem de ser um número'), '"Usable battery capacity" must be a number');
   assert.equal(
     en("Falha na consulta ao carro: Falha no login BYD: code=1033 Network busy | A BYD está a limitar os logins desta conta. Espera alguns minutos."),
     "Checking the car failed: BYD login failed: code=1033 Network busy | BYD is limiting this account's logins. Wait a few minutes.",
   );
-  assert.equal(en("A BYD não aceitou este login: Rede ocupada"), "BYD didn't accept this login: Network busy");
   // BYD's own words, and everything in Portuguese, stay as they came.
   assert.equal(en("車輛離線"), "車輛離線");
-  assert.equal(serverText("pt", "Erro 500"), "Erro 500");
-  assert.equal(en(problem(new TypeError("Failed to fetch"))), "The dashboard couldn't be reached. Check your internet connection.");
-  assert.equal(en(problem(new DOMException("x", "TimeoutError"))), "The dashboard took too long to answer. Try again.");
+  assert.equal(oldText("pt", "Viagem"), "Viagem");
 });
 
 test("numbers, dates and money follow the language", () => {

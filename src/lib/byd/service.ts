@@ -1,8 +1,8 @@
 import "server-only";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { CLOUD } from "@/lib/cloud/queue";
-import { BydApiError, BydClient } from "./client";
-import { plainError } from "./plain-error";
+import { BydClient } from "./client";
+import { UNEXPECTED, UNREACHABLE, plainError } from "./plain-error";
 import { loadConfig } from "./config";
 import { currentUser } from "@/lib/auth/session";
 import { removePrivate, writePrivate } from "@/lib/security/files";
@@ -11,6 +11,8 @@ import { appendSnapshot, historyFile, lastSnapshot, readingsBetween, snapshotFro
 import { record } from "@/lib/live/bus";
 import { isAdmin, prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import type { Json, VehicleOverview } from "./types";
+import { pair } from "@/lib/i18n/lang";
+import { Failure, failureText, messageOf, type Message, type Said } from "@/lib/i18n/message";
 
 /** What this server holds for one person: BYD client, car list and readings. Never shared between people, even for the same car. */
 interface AccountState {
@@ -87,21 +89,25 @@ export function getClient(uid: UserId): BydClient {
   return (account(uid).client ??= new BydClient(loadConfig(uid)));
 }
 
-export function errorMessage(err: unknown): string {
-  if (err instanceof BydApiError) return err.message;
-  if (err instanceof Error) {
-    const cause = (err as Error & { cause?: { message?: string; code?: string } }).cause;
-    const detail = cause?.code ?? cause?.message;
-    return detail ? `${err.message}: ${detail} (não foi possível falar com o servidor da BYD)` : err.message;
-  }
-  return String(err);
+/** Any error of a reading as a message. One that nobody wrote for people to read has a plain version for whoever doesn't run the dashboard. */
+export function errorMessage(err: unknown): Message {
+  const known = failureText(err);
+  if (known) return known;
+  const raw = messageOf(err);
+  const cause = err instanceof Error ? (err as Error & { cause?: { message?: string; code?: string } }).cause : undefined;
+  const detail = cause?.code ?? cause?.message;
+  if (!detail) return { ...raw, plain: UNEXPECTED };
+  return {
+    ...pair(`${raw.en}: ${detail} (BYD's server couldn't be reached)`, `${raw.pt}: ${detail} (não foi possível falar com o servidor da BYD)`),
+    plain: UNREACHABLE,
+  };
 }
 
 /** The error as sent to a page: with BYD's codes only for the administrator. */
-export const shownError = (admin: boolean, err: unknown): string => (admin ? errorMessage(err) : plainError(errorMessage(err)));
+export const shownError = (admin: boolean, err: unknown): Said => (admin ? errorMessage(err) : plainError(errorMessage(err)));
 
 /** The answer to anybody else who asks for what is only the administrator's. */
-export const adminOnly = () => Response.json({ error: "Só o administrador do painel tem acesso a isto." }, { status: 403 });
+export const adminOnly = () => Response.json({ error: pair("Only the dashboard's administrator has access to this.", "Só o administrador do painel tem acesso a isto.") }, { status: 403 });
 
 const vehiclesFile = (uid: UserId) => userFile(uid, "vehicles.json");
 
@@ -123,7 +129,7 @@ export async function ownsVehicle(uid: UserId, vin: string): Promise<boolean> {
 
 /** The answer to a request without a valid session. */
 export function signedOut(): Response {
-  return Response.json({ error: "Sessão terminada. Entra de novo.", login: true }, { status: 401 });
+  return Response.json({ error: pair("Your session has ended. Sign in again.", "Sessão terminada. Entra de novo."), login: true }, { status: 401 });
 }
 
 /**
@@ -140,7 +146,7 @@ export async function vehicleParam(params: Promise<{ vin: string }>): Promise<{ 
     // Badly encoded: no such car.
   }
   if (await ownsVehicle(user.id, vin)) return { uid: user.id, vin, admin: isAdmin(user) };
-  return { denied: Response.json({ error: "Veículo não encontrado nesta conta" }, { status: 404 }) };
+  return { denied: Response.json({ error: pair("Vehicle not found in this account", "Veículo não encontrado nesta conta") }, { status: 404 }) };
 }
 
 /** Delete what is kept about a person's BYD account on this computer, besides the history. */
@@ -175,10 +181,10 @@ export function keepVehicles(uid: UserId, vehicles: Json[]): void {
  * Like listVehicles, but when BYD cannot be reached it answers with the last
  * known list (offline: true) so pages that read local data still open.
  */
-export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{ vehicles: Json[]; offline?: boolean; warning?: string }> {
-  // Without a BYD session, a list request (Histórico, its 60 s refresh, the
+export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{ vehicles: Json[]; offline?: boolean; warning?: Said }> {
+  // Without a BYD session, a list request (History, its 60 s refresh, the
   // page opening) never logs in by itself: the saved list is enough. Only
-  // reading the car (refresh=1 / Atualizar) or the login page logs in.
+  // reading the car (refresh=1 / Refresh) or the login page logs in.
   // In the cloud only the reader of the car talks to BYD (cloud/car.ts), so the saved list is always the answer.
   if (CLOUD && !force) {
     const saved = savedVehicles(uid);
@@ -186,7 +192,7 @@ export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{
   }
   if (!force && !account(uid).vehicles && !getClient(uid).hasSession()) {
     const saved = savedVehicles(uid);
-    if (saved) return { vehicles: saved, offline: true, warning: "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada." };
+    if (saved) return { vehicles: saved, offline: true, warning: pair("No BYD session right now: the list of cars comes from the saved copy.", "Sem sessão na BYD neste momento: a lista de carros vem da cópia guardada.") };
   }
   try {
     return await listVehicles(uid, force);
@@ -197,7 +203,7 @@ export async function listVehiclesOrSaved(uid: UserId, force = false): Promise<{
   }
 }
 
-async function settle<T>(errors: Record<string, string>, key: string, fn: () => Promise<T>): Promise<T | null> {
+async function settle<T>(errors: Record<string, Said>, key: string, fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn();
   } catch (err) {
@@ -221,12 +227,12 @@ async function rarely<T>(uid: UserId, vin: string, what: string, fn: () => Promi
 async function fetchOverview(uid: UserId, vin: string): Promise<VehicleOverview> {
   const { vehicles } = await listVehicles(uid);
   const vehicle = vehicles.find((v) => v.vin === vin);
-  if (!vehicle) throw new Error(`Veículo ${vin} não encontrado nesta conta`);
+  if (!vehicle) throw new Failure({ ...pair(`Vehicle ${vin} not found in this account`, `Veículo ${vin} não encontrado nesta conta`), plain: UNEXPECTED });
   const energyType = Number(vehicle.energyType ?? 0);
   const powerType = energyType >= 0 ? energyType : 0;
   const modelName = String(vehicle.outModelType || vehicle.modelName || "") || undefined;
   const c = getClient(uid);
-  const errors: Record<string, string> = {};
+  const errors: Record<string, Said> = {};
   // Realtime and GPS wake the car: run them together, the rest in parallel too.
   const [realtime, gps, energy, charging, maintenance, notifications] = await Promise.all([
     settle(errors, "realtime", () => c.getRealtime(vin, powerType)),
@@ -309,7 +315,12 @@ export async function getOverview(uid: UserId, vin: string, force = false): Prom
     vin,
     source: "refresh",
     event: "refresh",
-    summary: failed.length ? `Leitura completa do carro (com falhas: ${failed.join(", ")})` : "Leitura completa do carro",
+    summary: failed.length
+      ? {
+          ...pair(`Full reading of the car (with failures: ${failed.join(", ")})`, `Leitura completa do carro (com falhas: ${failed.join(", ")})`),
+          plain: pair("Incomplete reading of the car", "Leitura do carro incompleta"),
+        }
+      : pair("Full reading of the car", "Leitura completa do carro"),
     level: failed.length ? "warning" : "info",
     patch: { realtime: data.realtime ?? undefined, charging: data.charging ?? undefined },
   });

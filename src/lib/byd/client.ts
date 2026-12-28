@@ -29,6 +29,9 @@ import {
   randomHex16,
   sha1Mixed,
 } from "./crypto";
+import { pair, type Pair } from "@/lib/i18n/lang";
+import { Failure, type Said } from "@/lib/i18n/message";
+import { plainByCode } from "./plain-error";
 
 type Json = Record<string, unknown>;
 
@@ -38,22 +41,24 @@ const SESSION_TTL_MS = 12 * 3600 * 1000;
 const USER_TYPE_OWNER = "0";
 const USER_TYPE_GUEST = "1";
 
-const ERROR_HINTS: Record<string, string> = {
-  "1001": "Endpoint não suportado para este veículo",
-  "1003": "Diferença de horário com o servidor",
-  "1008": "Servidor BYD ocupado, tente de novo em instantes",
-  "6002": "Veículo inacessível (dormindo ou sem sinal)",
-  "6051": "Sem sinal de GPS",
-  "8002": "Sem permissão para esta informação",
+const ERROR_HINTS: Record<string, Pair> = {
+  "1001": pair("Not supported for this vehicle", "Endpoint não suportado para este veículo"),
+  "1003": pair("The clock differs from the server's", "Diferença de horário com o servidor"),
+  "1008": pair("BYD's server is busy, try again in a moment", "Servidor BYD ocupado, tenta de novo em instantes"),
+  "6002": pair("Vehicle out of reach: asleep or without signal", "Veículo inacessível: em repouso ou sem sinal"),
+  "6051": pair("No GPS signal", "Sem sinal de GPS"),
+  "8002": pair("No permission for this information", "Sem permissão para esta informação"),
 };
 
-export class BydApiError extends Error {
+/** Something BYD refused or didn't answer. People who don't run the dashboard read `plain`, without BYD's codes. */
+export class BydApiError extends Failure {
   constructor(
-    message: string,
+    text: Said,
     readonly code: string,
     readonly endpoint: string,
   ) {
-    super(message);
+    // A text stored by an older version stays as it is: old-text.ts knows what it means.
+    super(typeof text === "string" ? text : { plain: plainByCode(code), ...text });
     this.name = "BydApiError";
   }
 }
@@ -102,7 +107,7 @@ function currentBlock(c: BydConfig): LoginBlock | undefined {
       const file = blockFile(c.userId);
       if (existsSync(/*turbopackIgnore: true*/ file)) {
         const b = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as {
-          until: number; failures: number; key: string; message: string; code: string; endpoint: string;
+          until: number; failures: number; key: string; message: Said; code: string; endpoint: string;
         };
         // A 1033 block is kept after its pause too: only a person retries it.
         if (b.until > Date.now() || b.code === "1033") {
@@ -131,7 +136,7 @@ function setBlock(c: BydConfig, block: LoginBlock | undefined): void {
   try {
     prepareUserDir(c.userId);
     const data = block
-      ? { until: block.until, failures: block.failures, key: block.key, message: block.error.message, code: block.error.code, endpoint: block.error.endpoint }
+      ? { until: block.until, failures: block.failures, key: block.key, message: block.error.text, code: block.error.code, endpoint: block.error.endpoint }
       : {};
     writePrivate(blockFile(c.userId), JSON.stringify(data));
   } catch {
@@ -193,7 +198,7 @@ function credentialsKey(c: BydConfig): string {
 /**
  * Whether the background (collector, MQTT) may log in by itself. After BYD
  * throttled the account (1033), it never does: the next login waits for a
- * person (opening the page, Atualizar or the login page), after the pause.
+ * person (opening the page, Refresh or the login page), after the pause.
  * A 1033 of anybody here also holds the background logins of the others until
  * that pause ends, because BYD may be refusing this address.
  */
@@ -264,15 +269,15 @@ export class BydClient {
       this.clockOffsetMs = Math.abs(drift) > 30_000 ? drift : 0;
     }
     const text = await res.text();
-    if (!res.ok) throw new BydApiError(`HTTP ${res.status} em ${endpoint}`, `http_${res.status}`, endpoint);
+    if (!res.ok) throw new BydApiError(pair(`HTTP ${res.status} from ${endpoint}`, `HTTP ${res.status} em ${endpoint}`), `http_${res.status}`, endpoint);
     let body: { response?: unknown };
     try {
       body = JSON.parse(text);
     } catch {
-      throw new BydApiError(`Resposta inválida de ${endpoint}`, "invalid_json", endpoint);
+      throw new BydApiError(pair(`Invalid answer from ${endpoint}`, `Resposta inválida de ${endpoint}`), "invalid_json", endpoint);
     }
     if (typeof body.response !== "string" || !body.response.trim()) {
-      throw new BydApiError(`Resposta vazia de ${endpoint}`, "empty", endpoint);
+      throw new BydApiError(pair(`Empty answer from ${endpoint}`, `Resposta vazia de ${endpoint}`), "empty", endpoint);
     }
     let decoded = decodeEnvelope(body.response).trim();
     if (decoded.startsWith("F{") || decoded.startsWith("F[")) decoded = decoded.slice(1);
@@ -343,18 +348,15 @@ export class BydClient {
     const response = await this.postSecure("/app/account/login", outer);
     const code = String(response.code ?? "");
     if (code !== "0") {
-      const hint =
-        code === "3008"
-          ? " | A BYD recusou o e-mail ou a palavra-passe. Confirma-os na página de login."
-          : code === "1033"
-            ? " | A BYD está a limitar os logins desta conta. Espera alguns minutos."
-            : "";
-      throw new BydApiError(`Falha no login BYD: code=${code} ${String(response.message ?? "")}${hint}`, code, "/app/account/login");
+      const said = `code=${code} ${String(response.message ?? "")}`;
+      const hint = code === "3008" || code === "1033" ? plainByCode(code) : null;
+      const failed = pair(`BYD login failed: ${said}`, `Falha no login BYD: ${said}`);
+      throw new BydApiError(hint ? pair(`${failed.en} | ${hint.en}`, `${failed.pt} | ${hint.pt}`) : failed, code, "/app/account/login");
     }
     const data = JSON.parse(aesDecryptUtf8(String(response.respondData), pwdLoginKey(c.password)));
     const token = data?.token;
     if (!token?.userId || !token?.signToken || !token?.encryToken) {
-      throw new BydApiError("Login sem token na resposta", "no_token", "/app/account/login");
+      throw new BydApiError(pair("Login without a token in the answer", "Login sem token na resposta"), "no_token", "/app/account/login");
     }
     return {
       userId: String(token.userId),
@@ -382,7 +384,10 @@ export class BydClient {
     const block = currentBlock(this.config);
     if (block && Date.now() < block.until && block.key === credentialsKey(this.config)) {
       const at = new Date(block.until).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-      throw new BydApiError(`${block.error.message} (o painel só volta a tentar o login às ${at}, para não ser bloqueado pela BYD)`, block.error.code, block.error.endpoint);
+      const { text, code, endpoint } = block.error;
+      const waiting = pair(`${text.en} (the dashboard only tries to sign in again at ${at}, so that BYD doesn't block it)`, `${text.pt} (o painel só volta a tentar o login às ${at}, para não ser bloqueado pela BYD)`);
+      const plain = pair(`BYD is limiting this account's logins. The dashboard tries again at ${at}.`, `A BYD está a limitar os logins desta conta. O painel volta a tentar às ${at}.`);
+      throw new BydApiError({ ...waiting, plain }, code, endpoint);
     }
     if (!this.loginPromise) {
       this.loginPromise = inLoginQueue(() => this.login())
@@ -456,8 +461,9 @@ export class BydClient {
     const response = await this.postSecure(endpoint, outer);
     const code = String(response.code ?? "");
     if (code !== "0") {
-      const hint = ERROR_HINTS[code] ? ` (${ERROR_HINTS[code]})` : "";
-      throw new BydApiError(`${endpoint}: code=${code} ${String(response.message ?? "")}${hint}`.trim(), code, endpoint);
+      const said = `${endpoint}: code=${code} ${String(response.message ?? "")}`.trim();
+      const hint = ERROR_HINTS[code];
+      throw new BydApiError(hint ? pair(`${said} (${hint.en})`, `${said} (${hint.pt})`) : pair(said, said), code, endpoint);
     }
     const respondData = response.respondData;
     if (typeof respondData !== "string" || !respondData) return {};
@@ -511,7 +517,7 @@ export class BydClient {
   async mqttBootstrap(): Promise<{ url: string; clientId: string; username: string; password: string; topic: string; contentKey: string }> {
     const data = (await this.postToken("/app/emqAuth/getEmqBrokerIp", this.innerBase())) as Json;
     const raw = String(data.emqBorker ?? data.emqBroker ?? "").trim();
-    if (!raw) throw new BydApiError("Servidor MQTT não informado pela BYD", "no_broker", "/app/emqAuth/getEmqBrokerIp");
+    if (!raw) throw new BydApiError(pair("BYD didn't say which MQTT server to use", "Servidor MQTT não informado pela BYD"), "no_broker", "/app/emqAuth/getEmqBrokerIp");
     let hostPort = raw.includes("://") ? raw.split("://")[1] : raw;
     hostPort = hostPort.split("/")[0];
     if (!/:\d+$/.test(hostPort)) hostPort += ":8883";

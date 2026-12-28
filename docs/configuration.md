@@ -53,7 +53,7 @@ Only the administrator sees and changes `BYD_CACHE_SECONDS` and `BYD_MQTT` in Se
 
 **Travel Mode** (`BYD_TRAVEL_MODE`) turns off every reading that doesn't come from the **Refresh** button. Each person changes it in Settings, and nowhere else: it is ignored in the environment and in `.env.local`, because History needs to know when it was turned on. See [Travel Mode](usage.md#travel-mode).
 
-**About `BYD_CACHE_SECONDS`:** when the Home page reads the car on opening, it always asks for a new reading, so it ignores this cache. What prevents repeated readings are the [page's rules](usage.md#home-home) and the fixed 10-minute limit on reloading (`RELOAD_READ_MS`, in `dashboard.tsx`). The value only matters for requests without `refresh=1`, such as the **Try again** button after an error. The help text in Settings still says that opening the page uses the cache, which is no longer what the code does.
+**About `BYD_CACHE_SECONDS`:** when the Home page reads the car on opening, it always asks for a new reading, so it ignores this cache. What prevents repeated readings are the [page's rules](usage.md#home-home) and the fixed 10-minute limit on reloading (`RELOAD_READ_MS`, in `home/use-car.ts`). The value only matters for requests without `refresh=1`, such as the **Try again** button after an error. The help text in Settings still says that opening the page uses the cache, which is no longer what the code does.
 
 ## Battery and costs
 
@@ -72,6 +72,7 @@ Only in the environment or in `.env.local`, with no field on the page.
 | Variable | Description |
 |---|---|
 | `DASHBOARD_PASSWORD` | Asks for an extra password (HTTP Basic, any user name) before login |
+| `NEXT_PUBLIC_CONTACT_URL` | Where the contact links go, for whoever runs their own copy. Without it, they go to the developer. It is fixed when the app is built |
 | `BYD_ALLOWED_HOSTS` | Your own domains the dashboard can be opened from, separated by commas. IP addresses, `localhost`, local names (`.local`, `.lan`, `.home`) and the Vercel address don't need it |
 | `BYD_KEY_FILE` | On a computer only. Where the key that encrypts passwords is kept. Built-in: `~/.byd-pulse/secret.key`. Don't put it inside the project folder |
 | `PORT`, `HTTPS_PORT` | Ports for `npm run secure`. As environment variables only, not in `.env.local` |
@@ -84,11 +85,13 @@ Only in the environment or in `.env.local`, with no field on the page.
 
 The four Firebase variables are public and go to the browser. The ones from `BYD_APP_VERSION` to `BYD_MOBILE_MODEL` are for diagnosis. The built-in values are in [`config.ts`](../src/lib/byd/config.ts).
 
-## Use an account from another country
+## Accounts from other countries
 
-The fields on the login page are fixed. To unlock them, change `DEFAULTS` and remove the `disabled` attribute from the fields in [`login-form.tsx`](../src/components/login-form.tsx). The server already accepts and checks the other values.
+On a computer, the login page lets you choose the region, country, language and time zone. The browser remembers them. The region is the one where the BYD account was created, because an account only exists on that region's server.
 
-Available regions: `eu`, `br`, `mx`, `sg`, `au`, `jp`, `uz`, `no`, `id`, `tr`, `kr`, `in`, `vn`, `sa`, `om` and `kz`. An account only exists on the server of the region it was created in.
+Available regions: `eu`, `br`, `mx`, `sg`, `au`, `jp`, `uz`, `no`, `id`, `tr`, `kr`, `in`, `vn`, `sa`, `om` and `kz`. The dashboard has only been used with accounts from Portugal, so expect surprises elsewhere, and please [report them](../CONTRIBUTING.md).
+
+On Vercel these fields are fixed to Portugal, in `DEFAULTS`, in [`login-form.tsx`](../src/components/login-form.tsx). The page unlocks them when `GET /api/auth/login` answers `anyCountry: true`.
 
 ## Vercel variables
 

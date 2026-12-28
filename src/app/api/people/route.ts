@@ -12,6 +12,8 @@ import { setting, travelMode } from "@/lib/settings/store";
 import { MAX_USERS } from "@/lib/users/limits";
 import { deleteUser, isAdmin, ownerEmail, registry, transferOwnership, userFile, type User, type UserId } from "@/lib/users/registry";
 import { legacyState, removeLegacy } from "@/lib/users/upgrade";
+import { pair } from "@/lib/i18n/lang";
+import { messageOf } from "@/lib/i18n/message";
 
 /** How somebody's background recording is going. Nothing about their car leaves their own account. */
 function status(uid: UserId): "forgotten" | "paused" | "recording" | "stopped" | "travel" {
@@ -83,7 +85,7 @@ async function state(me: User) {
   };
 }
 
-const onlyAdmin = () => Response.json({ error: "Só o administrador do painel tem acesso a esta página." }, { status: 403 });
+const onlyAdmin = () => Response.json({ error: pair("Only the dashboard's administrator can open this page.", "Só o administrador do painel tem acesso a esta página.") }, { status: 403 });
 
 export const GET = stored(async () => {
   const user = await currentUser();
@@ -102,23 +104,23 @@ export const POST = stored(async (req: Request) => {
   try {
     switch (body?.action) {
       case "remove":
-        if (!target || target.role === "owner" || target.id === user.id) return Response.json({ error: "Pessoa não encontrada." }, { status: 400 });
+        if (!target || target.role === "owner" || target.id === user.id) return Response.json({ error: pair("Person not found.", "Pessoa não encontrada.") }, { status: 400 });
         stopCollector(target.id);
         await changingPeople(() => deleteUser(target.id));
         break;
       case "transfer":
-        if (ownerEmail()) return Response.json({ error: "Quem administra o painel é a conta definida em BYD_OWNER_EMAIL. Muda-a lá." }, { status: 400 });
-        if (!target || target.id === user.id) return Response.json({ error: "Pessoa não encontrada." }, { status: 400 });
+        if (ownerEmail()) return Response.json({ error: pair("The dashboard is run by the account set in BYD_OWNER_EMAIL. Change it there.", "Quem administra o painel é a conta definida em BYD_OWNER_EMAIL. Muda-a lá.") }, { status: 400 });
+        if (!target || target.id === user.id) return Response.json({ error: pair("Person not found.", "Pessoa não encontrada.") }, { status: 400 });
         await changingPeople(() => transferOwnership(target.id));
         return Response.json({ transferred: true });
       case "remove-legacy":
         removeLegacy();
         break;
       default:
-        return Response.json({ error: "Ação desconhecida" }, { status: 400 });
+        return Response.json({ error: pair("Unknown action", "Ação desconhecida") }, { status: 400 });
     }
   } catch (err) {
-    return Response.json({ error: (err as Error).message }, { status: 400 });
+    return Response.json({ error: messageOf(err) }, { status: 400 });
   }
   return Response.json(await state(user), { headers: { "Cache-Control": "no-store" } });
 });

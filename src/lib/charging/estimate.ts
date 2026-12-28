@@ -55,7 +55,7 @@ export interface Level {
   t: number;
   soc: number;
   charging?: boolean | null;
-  /** The first reading after Modo Viagem: what came before says nothing about this charge. */
+  /** The first reading after Travel Mode: what came before says nothing about this charge. */
   afterGap?: boolean;
 }
 

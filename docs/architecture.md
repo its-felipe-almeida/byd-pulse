@@ -81,7 +81,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Creates, checks and ends sessions |
 | [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Names of two cookies: `byd_admin`, which only tells the menu what to show, and `byd_view`, for seeing the dashboard without administrator access |
 | [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limits login attempts |
-| [`src/lib/i18n/server-text.ts`](../src/lib/i18n/server-text.ts) | Translation of the text the server writes. See [Languages](#languages) |
+| [`src/lib/i18n/message.ts`](../src/lib/i18n/message.ts), [`old-text.ts`](../src/lib/i18n/old-text.ts) | The text of errors and events, in both languages, and the translation of what was stored before. See [Languages](#languages) |
 | [`src/lib/security/`](../src/lib/security) | `request.ts` checks where requests come from and how big they are, `files.ts` handles file permissions, `secret.ts` encrypts BYD passwords and sessions |
 | [`scripts/secure.mjs`](../scripts/secure.mjs) | HTTPS server in front of Next.js. See [HTTPS](https.md) |
 | [`src/lib/settings/`](../src/lib/settings) | `schema.ts` describes the settings, `store.ts` reads and saves them, `apply.ts` applies them and undoes them if BYD refuses |
@@ -113,12 +113,12 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 
 | File | What it does |
 |---|---|
-| [`dashboard.tsx`](../src/components/dashboard.tsx) | Home page: loads the data and shows the detail cards |
+| [`dashboard.tsx`](../src/components/dashboard.tsx) | Home page. Its parts are in [`home/`](../src/components/home): `use-car.ts` loads the data and decides when the car is read, and the other files are the cards |
 | [`hero.tsx`](../src/components/hero.tsx) | First screen of the Home page |
 | [`battery-curve.tsx`](../src/components/battery-curve.tsx) | Battery curve of the Home page, also on the public page |
 | [`charge-eta.tsx`](../src/components/charge-eta.tsx) | Estimated times during a charge, on the first screen |
 | [`charge-simulator.tsx`](../src/components/charge-simulator.tsx) | **Estimate charge**: how long a charge would take, when the car isn't charging |
-| [`history.tsx`](../src/components/history.tsx) | History page |
+| [`history.tsx`](../src/components/history.tsx) | History page. Its parts are in [`history/`](../src/components/history): charges, trips, period, prices and the readings of a trip |
 | [`events-page.tsx`](../src/components/events-page.tsx) | Events page |
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Settings page, generated from `schema.ts` |
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
@@ -150,10 +150,10 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 |---|---|
 | In a component | `const { t } = useI18n()`, then `t("Trips", "Viagens")` |
 | In a constant outside a component | `pair("Trips", "Viagens")`, shown with `t(pair)` |
-| On the server: errors and events | Only in Portuguese, with the translation in `TEXTS`, in `server-text.ts`. The page shows it with `say(text)` |
+| On the server: errors and events | `new Failure(pair("…", "…"))`, or a `pair()` in the answer or event. The page shows it with `say(text)` |
 | Dates, numbers and prices | `fmt`, `fmtDate`, `money`, `time`, `date` and `decimal`, from `useI18n()`. Never a fixed language |
 
-The server writes only in Portuguese because some of that text is stored: the events and each person's last error. It is translated when shown, so nothing stored changes, and old texts appear in English too.
+The server always sends and stores both languages, so the page can show either, even long after. A message can also have a `plain` version, without codes, for people other than the administrator. Until December 2026 only the Portuguese was stored: `old-text.ts` translates those texts when they are shown. New texts don't go there.
 
 The chosen language is in the `byd_lang` cookie. Without it, `pickLang()` uses the language the browser asks for (`Accept-Language`), and English if it asks for neither. The layout reads this before drawing the page, so it already arrives in the right language. The English is British (day before month, 24-hour clock). Logic never compares displayed text: it uses BYD's codes, not words like "Open".
 
@@ -244,7 +244,9 @@ npm run build    # builds and checks the types
 npm test         # after the build: runs everything in tests/
 ```
 
-The tests, in `tests/`, need Node.js 22.18 or later and `openssl`. They use a fake BYD and temporary folders: they never contact BYD or touch `data/`. The ones for Vercel mode (`cloud.test.mjs`) are skipped unless you point them to a PostgreSQL with PostgREST: the variables are at the start of the file. Run lint, build and tests before publishing.
+The tests, in `tests/`, need Node.js 22.18 or later and `openssl`. `npm test` stops at once if there is no build. The tests use a fake BYD and temporary folders: they never contact BYD or touch `data/`. The ones for Vercel mode (`cloud.test.mjs`) are skipped unless you point them to a PostgreSQL with PostgREST: the variables are at the start of the file, and `scripts/test-database.sh` prepares the database. Run lint, build and tests before publishing.
+
+GitHub runs all of them, with a database, on every pull request and every push to `main` ([`ci.yml`](../.github/workflows/ci.yml)). It doesn't hold back Vercel, which publishes `main` at the same time.
 
 **Every push to `main` publishes the dashboard on Vercel.** If you change `supabase/esquema.sql`, run it in the SQL Editor before the push: Vercel doesn't touch the database.
 
@@ -258,7 +260,7 @@ The project uses Next.js 16, which differs from earlier versions. See `node_modu
 
 **New setting:** add it to `SETTINGS`, in `schema.ts`, and read it with `setting()`, `flag()` or `numSetting()`, which take the person. The field appears in Settings by itself. Mark it `restart` if recording has to restart, `relogin` if it changes the account, and `admin` if only the administrator should see and change it.
 
-**New BYD field:** look for its name in **All data**, on the Home page, with the administrator's account. Show it in the right card in `dashboard.tsx`, add it to `SHOWN`, in `visible.ts`, so that everyone else gets it too, and give it a readable name in `FIELDS`, in `live.tsx`, in both languages. Add it to the tests' made-up car as well, in `tests/sample-car.mjs`.
+**New BYD field:** look for its name in **All data**, on the Home page, with the administrator's account. Show it in the right card in `components/home/`, add it to `SHOWN`, in `visible.ts`, so that everyone else gets it too, and give it a readable name in `FIELDS`, in `live.tsx`, in both languages. Add it to the tests' made-up car as well, in `tests/sample-car.mjs`.
 
 **New data file:** save it with `writePrivate()` or `appendPrivate()`, so that it goes to Supabase too, and add it to `forget()`, in `mirror.ts`, if it stays in memory. Add it to the list in [Supabase](supabase.md#pulse_docs).
 

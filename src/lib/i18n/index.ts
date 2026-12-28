@@ -1,6 +1,7 @@
 import { toDate } from "../format.ts";
-import { LOCALE, type Lang, type Pair } from "./lang.ts";
-import { serverText } from "./server-text.ts";
+import { LOCALE, pair, type Lang, type Pair } from "./lang.ts";
+import { messageOf, type Message, type Said } from "./message.ts";
+import { oldText } from "./old-text.ts";
 
 type Time = number | Date;
 
@@ -16,8 +17,8 @@ function create(lang: Lang) {
     return pt === undefined ? (en as Pair)[lang] : lang === "pt" ? pt : (en as T);
   }
 
-  /** A text the server sent or a page kept, in this language. See server-text.ts. */
-  const say = (text: string | Pair): string => (typeof text === "string" ? serverText(lang, text) : text[lang]);
+  /** What the server said or a page kept, in this language. See message.ts. */
+  const say = (text: Said): string => (typeof text === "string" ? oldText(lang, text) : text[lang]);
 
   const fmt = (value: number | null | undefined, unit = "", digits?: number): string => {
     if (value === null || value === undefined) return "—";
@@ -98,13 +99,13 @@ export function i18n(lang: Lang): I18n {
 }
 
 /**
- * Why a request failed, as a text of the server's list, to keep in a page's state and show with say(). The browser's
- * own words for a lost connection, a timeout or an unreadable answer are in its language, not in the page's.
+ * Why a request failed, in both languages, to keep in a page's state and show with say(). The browser's own words for
+ * a lost connection, a timeout or an unreadable answer are in its language, not in the page's.
  */
-export function problem(err: unknown): string {
+export function problem(err: unknown): Message {
   const e = err as Error;
-  if (e?.name === "TimeoutError" || e?.name === "AbortError") return "O painel demorou demasiado a responder. Tenta de novo.";
-  if (e instanceof TypeError) return "Não foi possível chegar ao painel. Confirma a ligação à internet.";
-  if (e instanceof SyntaxError) return "O painel deu uma resposta que não se consegue ler. Tenta de novo.";
-  return e?.message ?? String(err);
+  if (e?.name === "TimeoutError" || e?.name === "AbortError") return pair("The dashboard took too long to answer. Try again.", "O painel demorou demasiado a responder. Tenta de novo.");
+  if (e instanceof TypeError) return pair("The dashboard couldn't be reached. Check your internet connection.", "Não foi possível chegar ao painel. Confirma a ligação à internet.");
+  if (e instanceof SyntaxError) return pair("The dashboard gave an answer that can't be read. Try again.", "O painel deu uma resposta que não se consegue ler. Tenta de novo.");
+  return messageOf(err);
 }

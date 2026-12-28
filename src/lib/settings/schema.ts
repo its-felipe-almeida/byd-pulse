@@ -1,6 +1,7 @@
 import { pair, type Pair } from "../i18n/lang.ts";
 
-/** Settings that the "Definições" page can change. Shared by server and browser. */
+
+/** Settings that the "Settings" page can change. Shared by server and browser. */
 
 export type SettingKind = "text" | "secret" | "number" | "select" | "toggle";
 
@@ -12,7 +13,7 @@ export interface SettingDef {
   helpOn?: Pair;
   helpOff?: Pair;
   kind: SettingKind;
-  /** "account" settings are set on the login page, not on Definições. */
+  /** "account" settings are set on the login page, not on Settings. */
   section: "account" | "travel" | "updates" | "battery";
   /** Value used when neither the page nor .env.local sets one. */
   fallback: string;
@@ -62,10 +63,10 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: "0", label: pair("E-mail", "E-mail") }, { value: "1", label: pair("Mobile phone", "Telemóvel") }],
   },
 
-  // Modo Viagem
+  // Travel Mode
   { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: pair("Travel Mode", "Modo Viagem"), helpOn: pair("On: no automatic readings. The car is only contacted when you press Refresh, on the Home page.", "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Home."), helpOff: pair("Off: the dashboard reads the car by itself, as set in Automatic readings.", "Desligado: o painel lê o carro sozinho, como está definido em Leituras automáticas."), fallback: "0", restart: true },
 
-  // Atualizações
+  // Updates
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: pair("Background check", "Consulta em segundo plano"), help: pair("With the page closed. Every 5 min during a charge or trip. 0 turns it off.", "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga."), fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },
   { key: "BYD_CACHE_SECONDS", section: "updates", admin: true, kind: "number", label: pair("Reuse the last full reading for", "Reaproveitar a última leitura completa durante"), help: pair("Opening the page within this time doesn't ask the car again.", "Abrir a página dentro deste tempo não volta a perguntar ao carro."), fallback: "300", min: 0, max: 86400, step: 10, unit: "s" },
   { key: "BYD_MQTT", section: "updates", admin: true, kind: "toggle", label: pair("BYD real-time notifications (MQTT)", "Notificações em tempo real da BYD (MQTT)"), helpOn: pair("On: the dashboard gets BYD's notices as soon as they arrive (doors, locks, charging).", "Ligado: o painel recebe os avisos da BYD logo que chegam (portas, fecho, carga)."), helpOff: pair("Off: the page only shows what comes from the readings of the car.", "Desligado: a página só mostra o que vem das leituras do carro."), fallback: "1", restart: true },
@@ -86,9 +87,9 @@ export const SECTIONS: { id: SettingDef["section"]; title: Pair; description: Pa
   { id: "battery", title: pair("Battery and costs", "Bateria e custos"), description: pair("Used in History to work out energy and costs.", "Usados no Histórico para calcular energia e custos.") },
 ];
 
-/** Said instead of a reading when Modo Viagem is on and there is nothing saved to show. */
-/** As the server sends it; pages translate it like any other text of the server (i18n/server-text.ts). */
-export const TRAVEL_NOTE = "O Modo Viagem está ligado, por isso o painel não lê o carro sozinho. Carrega em Atualizar para o ler agora.";
+/** Said instead of a reading when Travel Mode is on and there is nothing saved to show. */
+/** As the server sends it; pages translate it like any other text of the server (i18n/message.ts). */
+export const TRAVEL_NOTE = pair("Travel Mode is on, so the dashboard doesn't read the car by itself. Press Refresh to read it now.", "O Modo Viagem está ligado, por isso o painel não lê o carro sozinho. Carrega em Atualizar para o ler agora.");
 
 export type SettingSource = "page" | "env" | "default";
 

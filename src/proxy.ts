@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { pullDocs } from "@/lib/cloud/mirror";
+import { pullDocs, unreachable } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
-import { LANG_COOKIE, PAGE_LANG, PUBLIC_PAGE, isLang, pickLang, type Lang } from "@/lib/i18n/lang";
-import { serverText } from "@/lib/i18n/server-text";
+import { LANG_COOKIE, PAGE_LANG, PUBLIC_PAGE, isLang, pair, pickLang, type Lang, type Pair } from "@/lib/i18n/lang";
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
@@ -42,15 +41,15 @@ function publicPage(request: NextRequest): NextResponse {
  */
 export async function proxy(request: NextRequest) {
   // Answers read as they are, without a page to translate them.
-  const say = (text: string) => serverText(pickLang(request.cookies.get(LANG_COOKIE)?.value, request.headers.get("accept-language")), text);
-  if (!hostAllowed(request.headers)) return new NextResponse(say("Endereço não permitido"), { status: 421 });
+  const say = (text: Pair) => text[pickLang(request.cookies.get(LANG_COOKIE)?.value, request.headers.get("accept-language"))];
+  if (!hostAllowed(request.headers)) return new NextResponse(say(pair("Address not allowed", "Endereço não permitido")), { status: 421 });
 
   const basic = process.env.DASHBOARD_PASSWORD;
   // The cron job uses the same header for its own secret.
   if (basic && request.nextUrl.pathname !== "/api/cron") {
     const given = basicPassword(request.headers.get("authorization") ?? "");
     if (given === null || !sameSecret(given, basic)) {
-      return new NextResponse(say("Autenticação necessária"), { status: 401, headers: { "WWW-Authenticate": 'Basic realm="BYD Pulse"' } });
+      return new NextResponse(say(pair("Authentication required", "Autenticação necessária")), { status: 401, headers: { "WWW-Authenticate": 'Basic realm="BYD Pulse"' } });
     }
   }
 
@@ -67,17 +66,17 @@ export async function proxy(request: NextRequest) {
   if (CLOUD && !cloudError && (!open || front)) {
     await pullDocs().catch((err: Error) => {
       console.error("[byd-pulse] Supabase:", err.message);
-      cloudError = `Não foi possível chegar aos dados do painel: ${err.message}`;
+      cloudError = unreachable(err);
     });
   }
   if (cloudError || (!CLOUD && !server.ready)) {
-    const problem = cloudError ?? server.problem ?? "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.";
+    const problem = cloudError ?? server.problem ?? pair("The dashboard was updated. Stop the server (Ctrl+C) and start it again to finish.", "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.");
     if (isApi) return NextResponse.json({ error: problem }, { status: 503 });
     return new NextResponse(say(problem), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   const reads = request.method === "GET" || request.method === "HEAD";
   if ((isApi && crossSite(request.headers)) || (!reads && !sameOrigin(request.headers))) {
-    return NextResponse.json({ error: "Pedido recusado" }, { status: 403 });
+    return NextResponse.json({ error: pair("Request refused", "Pedido recusado") }, { status: 403 });
   }
   if (open && !front) return NextResponse.next();
   const user = sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
@@ -97,7 +96,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isApi) {
-    return NextResponse.json({ error: "Sessão terminada. Entra de novo.", login: true }, { status: 401 });
+    return NextResponse.json({ error: pair("Your session has ended. Sign in again.", "Sessão terminada. Entra de novo."), login: true }, { status: 401 });
   }
   const to = new URL("/login", request.url);
   if (pathname !== "/home") to.searchParams.set("next", pathname + search);

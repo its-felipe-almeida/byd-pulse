@@ -1,9 +1,9 @@
 /**
- * What the history may conclude from two readings with Modo Viagem on between them. Pure calculation:
+ * What the history may conclude from two readings with Travel Mode on between them. Pure calculation:
  * the server keeps the intervals in travel.ts. See docs/history.md, "Travel Mode".
  */
 
-/** One time Modo Viagem was on. */
+/** One time Travel Mode was on. */
 export interface TravelInterval {
   from: number;
   /** null while it is still on. */
@@ -21,7 +21,7 @@ interface Reading {
   odoKm: number | null;
 }
 
-/** True when Modo Viagem hid what the car did between these two readings: several trips and charges can be in there. */
+/** True when Travel Mode hid what the car did between these two readings: several trips and charges can be in there. */
 export type Hidden = (before: Reading, after: Reading) => boolean;
 
 export function hiddenBy(intervals: TravelInterval[], vin: string): Hidden {

@@ -133,7 +133,7 @@ test("two people who join at once on different servers are both kept", { skip },
   const gone = await Promise.all([ZE, BIA].map((e, i) => post(i ? a : b, "/api/people", ana, { action: "remove", id: people.find((p) => p.email === e).id })));
   assert.deepEqual(gone.map((r) => r.status), [200, 200]);
   for (const s of [a, b]) assert.deepEqual((await s.request("/api/people", { cookie: ana })).json.people.map((p) => p.email), [ANA]);
-  assert.deepEqual((await b.request("/api/auth/login")).json, { open: true, max: 10 });
+  assert.deepEqual((await b.request("/api/auth/login")).json, { open: true, max: 10, anyCountry: false });
 });
 
 test("strangers stay out: no cookie, wrong cron secret", { skip }, async () => {
@@ -304,7 +304,7 @@ test("after a 1033 the cron job stops signing in", { skip }, async () => {
   assert.equal(byd.log.logins.length, n + 1);
   const me = (await a.request("/api/people", { cookie: ana })).json.people.find((p) => p.me);
   assert.equal(me.status, "paused");
-  assert.match(me.lastError, /pausa/, "Administração says why");
+  assert.match(me.lastError.pt, /pausa/, "Administração says why");
   assert.deepEqual((await a.request(`/api/history/${CAR}`, { cookie: ana })).json.collector.next, { state: "paused", at: null });
   byd.log.refuse = null;
 });

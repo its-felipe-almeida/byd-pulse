@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
 import { pair, type Pair } from "@/lib/i18n/lang";
+import { AUTHOR } from "@/lib/site";
 import { Title, useI18n } from "./language";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
 
@@ -21,10 +22,10 @@ const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = 
 const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} className="text-[#c9b3ff]" /> };
 
 const never = () => () => {};
-/** Whether to show Administração. The server refuses the page and its data to everybody else, whatever this says. */
+/** Whether to show Administration. The server refuses the page and its data to everybody else, whatever this says. */
 const useHint = (value: string) => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=${value}`), () => false);
 export const useAdminHint = () => useHint("1");
-/** The administrator is seeing the dashboard as somebody who isn't. The menu shows nothing of it: only Definições does. */
+/** The administrator is seeing the dashboard as somebody who isn't. The menu shows nothing of it: only Settings does. */
 export const useViewing = () => useHint("view");
 
 /** See the dashboard as anybody else does, or stop. A full reload drops everything the page already had. It ends with the browser. */
@@ -195,9 +196,9 @@ export function Disclaimer() {
     <>
       <p>{t("BYD Pulse is not an official BYD app and has no connection with the brand.", "O BYD Pulse não é uma aplicação oficial da BYD nem tem qualquer ligação à marca.")}</p>
       <p className="mt-1">
-        {t("Developed by Felipe Almeida ·", "Desenvolvido por Felipe Almeida ·")}{" "}
-        <a href="https://felipealmeida.xyz/" target="_blank" rel="noopener" className="-my-2 inline-block py-2 text-ink-2 underline underline-offset-2 hover:text-ink">
-          felipealmeida.xyz
+        {t("Developed by", "Desenvolvido por")} {AUTHOR.name} ·{" "}
+        <a href={AUTHOR.url} target="_blank" rel="noopener" className="-my-2 inline-block py-2 text-ink-2 underline underline-offset-2 hover:text-ink">
+          {new URL(AUTHOR.url).host}
         </a>
       </p>
     </>

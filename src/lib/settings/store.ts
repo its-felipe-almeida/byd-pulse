@@ -89,7 +89,7 @@ export function flag(uid: UserId | null, key: string): boolean {
   return ["1", "true", "yes", "on"].includes(v);
 }
 
-/** Modo Viagem: only the Atualizar button may contact the car, nothing may do it by itself. */
+/** Travel Mode: only the Refresh button may contact the car, nothing may do it by itself. */
 export const travelMode = (uid: UserId) => flag(uid, "BYD_TRAVEL_MODE");
 
 /** A number setting, or the fallback when it is empty or invalid. */

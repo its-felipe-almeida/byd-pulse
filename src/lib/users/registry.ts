@@ -4,6 +4,8 @@ import path from "node:path";
 import { CLOUD, noteDropUser } from "@/lib/cloud/queue";
 import { DATA_DIR, PRIVATE_DIR, writePrivate } from "@/lib/security/files";
 import { MAX_USERS } from "./limits";
+import { pair, type Pair } from "@/lib/i18n/lang";
+import { Failure } from "@/lib/i18n/message";
 
 /**
  * Who uses this dashboard. data/users.json lists the people: anybody with a BYD
@@ -42,7 +44,7 @@ export const USERS_DIR = path.join(DATA_DIR, "users");
 const g = globalThis as unknown as {
   bydRegistry?: { stamp: string; data: Registry };
   bydUserState?: Map<string, Map<string, unknown>>;
-  bydServer?: { ready: boolean; problem?: string };
+  bydServer?: { ready: boolean; problem?: Pair };
 };
 
 /** Set by instrumentation.ts once the data folder is in the current format. */
@@ -58,7 +60,7 @@ export function registry(): Registry {
   // A damaged list must stop everything: read as "nobody yet", it would let anyone in as the owner.
   const data = JSON.parse(readFileSync(/*turbopackIgnore: true*/ REGISTRY_FILE, "utf8")) as Registry;
   const valid = data?.version === 1 && Array.isArray(data.users) && Array.isArray(data.allowed) && data.users.every((u) => /^[a-f0-9]{16}$/.test(u.id) && u.email && u.salt);
-  if (!valid) throw new Error("data/users.json está danificado");
+  if (!valid) throw new Failure(pair("data/users.json is damaged", "data/users.json está danificado"));
   g.bydRegistry = { stamp, data };
   return data;
 }
@@ -88,7 +90,7 @@ export function newUser(email: string, role: User["role"]): User {
 /** BYD_OWNER_EMAIL, normalised, or null when it is not set. In the cloud it always is (cloudProblem()). */
 export const ownerEmail = () => normalizeEmail(process.env.BYD_OWNER_EMAIL ?? "") || null;
 
-/** Who may open Administração and manage people: the account in BYD_OWNER_EMAIL or, on a computer without it, the owner. */
+/** Who may open Administration and manage people: the account in BYD_OWNER_EMAIL or, on a computer without it, the owner. */
 export function isAdmin(user: User): boolean {
   if (user.viewing) return false;
   const fixed = ownerEmail();
@@ -109,14 +111,14 @@ export function registrationOpen(): boolean {
   return n < MAX_USERS && (n > 0 || !CLOUD);
 }
 
-export const CLOSED = `O registo está fechado: os ${MAX_USERS} lugares estão ocupados. Se já tens conta, confirma o e-mail.`;
+export const CLOSED = pair(`Registration is closed: all ${MAX_USERS} places are taken. If you already have an account, check the e-mail.`, `O registo está fechado: os ${MAX_USERS} lugares estão ocupados. Se já tens conta, confirma o e-mail.`);
 
 /** Add somebody BYD has just accepted. Checked again here, because asking BYD took a while: call it inside changingPeople(). */
 export function addUser(email: string): User {
   return updateRegistry((r) => {
     const role = seatFor(email);
-    if (!role && r.users.length >= MAX_USERS) throw new Error(CLOSED);
-    if (!role || r.users.some((u) => u.email === normalizeEmail(email))) throw new Error("O acesso deste e-mail mudou entretanto. Tenta de novo.");
+    if (!role && r.users.length >= MAX_USERS) throw new Failure(CLOSED);
+    if (!role || r.users.some((u) => u.email === normalizeEmail(email))) throw new Failure(pair("Access for this e-mail has changed meanwhile. Try again.", "O acesso deste e-mail mudou entretanto. Tenta de novo."));
     const user = newUser(email, role);
     r.users.push(user);
     r.allowed = r.allowed.filter((a) => a.email !== user.email);
@@ -136,8 +138,8 @@ export function endSessions(id: UserId): void {
 export function deleteUser(id: UserId): void {
   updateRegistry((r) => {
     const u = r.users.find((x) => x.id === id);
-    if (!u) throw new Error("Pessoa não encontrada.");
-    if (u.role === "owner") throw new Error("O dono do painel não pode ser removido.");
+    if (!u) throw new Failure(pair("Person not found.", "Pessoa não encontrada."));
+    if (u.role === "owner") throw new Failure(pair("The dashboard's owner can't be removed.", "O dono do painel não pode ser removido."));
     r.users = r.users.filter((x) => x.id !== id);
   });
   const dir = userFile(id);
@@ -149,20 +151,20 @@ export function deleteUser(id: UserId): void {
 /** Hand the dashboard over to another person who already uses it. */
 export function transferOwnership(to: UserId): void {
   updateRegistry((r) => {
-    if (!r.users.some((u) => u.id === to)) throw new Error("Pessoa não encontrada.");
+    if (!r.users.some((u) => u.id === to)) throw new Failure(pair("Person not found.", "Pessoa não encontrada."));
     for (const u of r.users) u.role = u.id === to ? "owner" : "member";
   });
 }
 
 /** A path inside one person's folder. */
 export function userFile(id: UserId, ...parts: string[]): string {
-  if (!/^[a-f0-9]{16}$/.test(id)) throw new Error("Utilizador inválido");
+  if (!/^[a-f0-9]{16}$/.test(id)) throw new Failure(pair("Invalid user", "Utilizador inválido"));
   return path.join(/*turbopackIgnore: true*/ USERS_DIR, id, ...parts);
 }
 
 /** Before writing: somebody just removed must not get their folder back from a reading that was still under way. */
 export function prepareUserDir(id: UserId, ...parts: string[]): void {
-  if (!getUser(id)) throw new Error("Este utilizador já não existe");
+  if (!getUser(id)) throw new Failure(pair("This user no longer exists", "Este utilizador já não existe"));
   mkdirSync(/*turbopackIgnore: true*/ userFile(id, ...parts), PRIVATE_DIR);
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Failure, type Said } from "@/lib/i18n/message";
 import { useState } from "react";
 import type { EventParams } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/track";
@@ -8,6 +9,7 @@ import { pair, type Pair } from "@/lib/i18n/lang";
 import { IconPeople } from "./icons";
 import { Card, Notice, Pill, type Tone } from "./ui";
 import { useI18n } from "./language";
+
 
 export interface Person {
   id: string;
@@ -19,7 +21,7 @@ export interface Person {
   /** The last background reading failed. */
   failing: boolean;
   /** Why, only for the administrator's own readings. */
-  lastError?: string | null;
+  lastError?: Said | null;
   lastPoll: number | null;
   pollMinutes: number;
   cars: number;
@@ -66,7 +68,7 @@ function usage(p: Person, { t, date, timeAgo, bytes }: I18n): string {
 export async function peopleCall(body?: object): Promise<PeopleState & { transferred?: boolean }> {
   const r = await fetch("/api/people", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? `Erro ${r.status}`);
+  if (!r.ok) throw new Failure(j.error ?? pair(`Error ${r.status}`, `Erro ${r.status}`));
   return j;
 }
 
@@ -75,9 +77,9 @@ export function PeopleCard({ state, setState }: { state: PeopleState; setState: 
   const loc = useI18n();
   const { say, t } = loc;
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: string | Pair } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "good" | "critical"; text: Said } | null>(null);
 
-  const run = async (body: { action: EventParams<"admin_action">["action"]; id?: string }, done: string | Pair, confirmText?: string) => {
+  const run = async (body: { action: EventParams<"admin_action">["action"]; id?: string }, done: Said, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return false;
     setBusy(true);
     setNotice(null);

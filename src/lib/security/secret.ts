@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PRIVATE_DIR } from "./files";
+import { pair } from "@/lib/i18n/lang";
+import { Failure } from "@/lib/i18n/message";
 
 /**
  * Encrypts what gives access to a BYD account (password and session) before it
@@ -24,7 +26,7 @@ function key(create: boolean): Buffer | null {
   const given = envKey();
   if (given) {
     const k = Buffer.from(given, "hex");
-    if (k.length !== 32) throw new Error("BYD_SECRET_KEY tem de ter 64 dígitos hexadecimais");
+    if (k.length !== 32) throw new Failure(pair("BYD_SECRET_KEY must have 64 hexadecimal digits", "BYD_SECRET_KEY tem de ter 64 dígitos hexadecimais"));
     return k;
   }
   const file = keyFile();
@@ -36,7 +38,7 @@ function key(create: boolean): Buffer | null {
     writeFileSync(/*turbopackIgnore: true*/ file, randomBytes(32).toString("hex"), { mode: 0o600, flag: "wx" });
   }
   const k = Buffer.from(readFileSync(/*turbopackIgnore: true*/ file, "utf8").trim(), "hex");
-  if (k.length !== 32) throw new Error(`A chave em ${file} está danificada`);
+  if (k.length !== 32) throw new Failure(pair(`The key in ${file} is damaged`, `A chave em ${file} está danificada`));
   g.bydSecretKey = { file, key: k };
   return k;
 }

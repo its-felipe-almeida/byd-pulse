@@ -60,7 +60,7 @@ export async function buildReport(uid: UserId, vin: string, periodId?: string | 
     .filter((e) => e.event !== "remoteControl")
     .map((e) => parkedCheckFrom(e.raw, e.at))
     .filter((c): c is ParkedCheck => c !== null);
-  // A price set on a trip wins over the one in Definições, which is only the fallback. 0 (free charging) is a price.
+  // A price set on a trip wins over the one in Settings, which is only the fallback. 0 (free charging) is a price.
   const own = readPrices("trip", uid, vin);
   const allTrips = narrowDepartures(detectTrips(snaps, capacityKwh, price, hidden), snaps, checks).map((t) => {
     const key = tripKey(t.endOdoKm);
