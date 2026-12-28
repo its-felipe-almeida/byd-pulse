@@ -34,7 +34,7 @@ flowchart LR
 
 | Page | Address | What it is for |
 |---|---|---|
-| **Public page** | `/`, `/pt` | What BYD Pulse is, for whoever is not signed in. It says it is free and what to know first |
+| **Public page** | `/`, `/pt` | What BYD Pulse is, for whoever is not signed in. It says it is free, that the code is open and what to know first |
 | **Home** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
 | **History** | `/history` | Charges, trips, consumption, costs and route maps |
 | **Events** | `/events` | A log of everything the server received from the car and from BYD, with filters |

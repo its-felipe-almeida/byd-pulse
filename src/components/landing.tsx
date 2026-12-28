@@ -9,7 +9,7 @@ import statePhoneEn from "@/assets/landing/state-phone-en.webp";
 import statePhonePt from "@/assets/landing/state-phone-pt.webp";
 import { DEMO, DEMO_PRICE } from "@/lib/demo";
 import { PUBLIC_PAGE } from "@/lib/i18n/lang";
-import { PUBLIC_TITLE } from "@/lib/site";
+import { PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconChart, IconEuro, IconLeaf, IconPlug, IconRoute } from "./icons";
 import { LanguageSwitch, Title, useI18n } from "./language";
@@ -236,6 +236,23 @@ export function Landing() {
               {t(". If you leave, your history, settings and password are deleted for good.", ". Se saíres, o teu histórico, as definições e a palavra-passe são apagados de vez.")}
             </Point>
           </dl>
+        </section>
+
+        <section className="border-t border-line">
+          <div className={`${WIDTH} grid gap-8 py-16 sm:py-24 md:grid-cols-2 md:gap-16`}>
+            <h2 className={HEADING}>{t("The code is open, so you can run it yourself", "O código é aberto, por isso também o podes executar tu")}</h2>
+            <div>
+              <p className={TEXT}>
+                {t(
+                  "Anyone can run BYD Pulse on their own computer. Your BYD password and the history are then kept there and not here, and the history is only recorded while it is running.",
+                  "Qualquer pessoa pode executar o BYD Pulse no seu próprio computador. Assim, a palavra-passe da BYD e o histórico ficam guardados lá e não aqui, e o histórico só é gravado enquanto ele estiver a correr.",
+                )}
+              </p>
+              <a href={`${SOURCE_CODE}#run-it-on-a-computer`} target="_blank" rel="noopener" className={`mt-4 inline-block py-2 text-ink ${LINK}`}>
+                {t("See the code and how to run it, on GitHub", "Ver o código e como o executar, no GitHub (em inglês)")}
+              </a>
+            </div>
+          </div>
         </section>
       </main>
 

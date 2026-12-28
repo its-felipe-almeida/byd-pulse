@@ -3,6 +3,9 @@ import { LANGS, LOCALE, PUBLIC_PAGE, pair, type Lang } from "./i18n/lang.ts";
 
 /** What search engines and shared links show. See "Search engines" in docs/architecture.md. */
 
+/** Where the code is, for whoever wants to read it or run it. */
+export const SOURCE_CODE = "https://github.com/its-felipe-almeida/byd-pulse";
+
 /** The published address. Search engines need full addresses, the same ones whichever server answers. */
 export const SITE = "https://bydpulse.vercel.app";
 

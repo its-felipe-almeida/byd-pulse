@@ -4,7 +4,7 @@ What each page shows and how to read the values. To change how it behaves, see [
 
 ## The public page (`/` and `/pt`)
 
-The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, and what to know before giving it a BYD password. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Home.
+The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, what to know before giving it a BYD password, and that the code is open for anyone to run on their own computer. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Home.
 
 It has an address for each language: `/` in English and `/pt` in Portuguese. The dashboard sends you to the one for your [language](#language). A link to `/pt` opens in Portuguese unless you chose English in this browser.
 
