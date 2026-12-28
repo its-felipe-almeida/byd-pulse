@@ -11,8 +11,8 @@ export function GET(req: Request) {
     description: DESCRIPTION[lang],
     start_url: "/home",
     display: "standalone",
-    background_color: "#04121b",
-    theme_color: "#04121b",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     lang: LOCALE[lang],
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },

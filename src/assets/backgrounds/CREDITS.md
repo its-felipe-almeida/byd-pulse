@@ -1,4 +1,4 @@
-# Background photos
+# Photos
 
 From Unsplash (https://unsplash.com/license), darkened for this site.
 To add one: darken it, put it here and list it in `src/components/scene.tsx`.

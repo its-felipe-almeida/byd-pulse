@@ -109,5 +109,5 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 and MQTT. The publ
 The code of BYD Pulse is under the [MIT licence](LICENSE): you can use it, change it and share it, as long as you keep the copyright notice. What comes from others keeps its own licence:
 
 - The BYD protocol was documented by [pneuma6/BYD-re](https://github.com/pneuma6/BYD-re) and [jkaberg/pyBYD](https://github.com/jkaberg/pyBYD). The cipher tables and the ported logic come from pyBYD, under the MIT licence ([data/PYBYD_LICENSE](data/PYBYD_LICENSE)).
-- Background photos are from Unsplash. Authors are listed in [CREDITS.md](src/assets/backgrounds/CREDITS.md).
+- Photos are from Unsplash. Authors are listed in [CREDITS.md](src/assets/backgrounds/CREDITS.md).
 - Maps are from [OpenStreetMap](https://www.openstreetmap.org/copyright).

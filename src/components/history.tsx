@@ -86,7 +86,7 @@ export function History() {
       <main className="page page-top mx-auto w-full max-w-7xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("History", "Histórico")}</h1>
+            <h1 className="page-title">{t("History", "Histórico")}</h1>
             <p className="mt-1.5 text-sm text-ink-2">{t("Charges, trips and consumption recorded by this dashboard", "Cargas, viagens e consumo registados por este painel")}</p>
           </div>
         </div>

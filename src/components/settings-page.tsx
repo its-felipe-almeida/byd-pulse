@@ -112,7 +112,7 @@ export function SettingsPage() {
       <AppHeader current="settings" />
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Settings", "Definições")}</h1>
+          <h1 className="page-title">{t("Settings", "Definições")}</h1>
           <p className="mt-1.5 text-sm text-ink-2">{t("Changes are yours only and apply at once, without restarting the server.", "As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.")}</p>
         </div>
 
@@ -187,7 +187,7 @@ export function SettingsPage() {
               <button
                 onClick={saveDraft}
                 disabled={busy !== null}
-                className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-60"
+                className="h-9 rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-60"
               >
                 {busy === "save" ? t("Saving…", "A guardar…") : t("Save changes", "Guardar alterações")}
               </button>
@@ -408,7 +408,7 @@ function Switch({ id, on, disabled, onChange }: { id: string; on: boolean; disab
       onClick={() => onChange(!on)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition before:absolute before:-inset-2.5 before:content-[""] ${on ? "bg-accent" : "bg-surface-3 ring-1 ring-inset ring-line"}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white"}`} />
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${on ? "left-[22px] bg-accent-ink" : "left-0.5 bg-white shadow-sm"}`} />
     </button>
   );
 }

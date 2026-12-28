@@ -196,12 +196,12 @@ export const ORIGIN: Record<Origin, { label: Pair; hint: Pair; cls: string }> = 
   request: {
     label: pair("Request to the car", "Pedido ao carro"),
     hint: pair("The dashboard asked BYD's cloud for data, and the cloud contacts the car. It may wake it up and use a little of the 12 V battery.", "O painel pediu dados à nuvem da BYD, que contacta o carro. Pode acordá-lo e gastar um pouco da bateria de 12 V."),
-    cls: "bg-[rgba(246,183,60,0.16)] text-[#f6c25a] ring-1 ring-inset ring-[rgba(246,183,60,0.35)]",
+    cls: "bg-warning/10 text-warning ring-1 ring-inset ring-warning/25",
   },
   byd: {
     label: pair("From BYD", "Da BYD"),
     hint: pair("Sent by BYD's cloud, usually in reply to a request from the dashboard. It isn't a new request to the car.", "Enviado pela nuvem da BYD, normalmente em resposta a um pedido do painel. Não é um pedido novo ao carro."),
-    cls: "bg-[rgba(90,170,255,0.16)] text-[#8cc4ff] ring-1 ring-inset ring-[rgba(90,170,255,0.35)]",
+    cls: "bg-[#1f55bd]/10 text-[#1f55bd] ring-1 ring-inset ring-[#1f55bd]/25",
   },
   panel: {
     label: pair("From the dashboard", "Do painel"),
@@ -328,7 +328,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
   }, [events, filter, loc]);
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("Live events", "Eventos ao vivo")}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#0b1d3a]/30 backdrop-blur-[2px]" onClick={onClose} />
       <aside className="pop animate-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line shadow-pop">
         <header className="border-b border-line px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center justify-between gap-3">
@@ -367,7 +367,7 @@ function EventsPanel({ events, status, onClose }: { events: LiveEvent[]; status:
                 return (
                   <li key={ev.id}>
                     {header ? (
-                      <div className="sticky top-0 z-10 -mx-5 bg-[#10222c] px-5 pb-2 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-3 first-letter:uppercase">
+                      <div className="sticky top-0 z-10 -mx-5 bg-white px-5 pb-2 pt-4 text-xs font-semibold uppercase tracking-wider text-ink-3 first-letter:uppercase">
                         {header}
                       </div>
                     ) : null}

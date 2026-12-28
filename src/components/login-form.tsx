@@ -2,6 +2,7 @@
 
 import { Failure, type Said } from "@/lib/i18n/message";
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { noteLogin, track } from "@/lib/analytics/track";
 import { REGION_OPTIONS } from "@/lib/settings/schema";
@@ -10,12 +11,12 @@ import { problem } from "@/lib/i18n";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { IconLock } from "./icons";
 import { AppMark, Disclaimer } from "./nav";
-import { Notice, Segmented } from "./ui";
+import { ButtonDot, Notice, Segmented } from "./ui";
 import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
 
 const INPUT =
-  "h-11 w-full rounded-xl bg-surface-1 px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full rounded-xl bg-white px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line-strong placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Where a BYD account is from. The published dashboard is only for Portugal; on a computer, each person chooses. */
 type Place = { region: string; country: string; language: string; timeZone: string };
@@ -134,20 +135,17 @@ export function LoginForm() {
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="scene-dim scene-none" aria-hidden />
       <Title>{t("Sign in", "Entrar")}</Title>
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <LanguageSwitch />
         </div>
         <div className="mb-7 flex flex-col items-center text-center">
-          {/* A full load on purpose: this page has no background photo, and the public one picks it while loading. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/" aria-label={t("What BYD Pulse is", "O que é o BYD Pulse")}>
+          <Link href="/" aria-label={t("What BYD Pulse is", "O que é o BYD Pulse")}>
             <AppMark className="h-14 w-14" />
-          </a>
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t("Sign in to BYD Pulse", "Entrar no BYD Pulse")}</h1>
-          <p className="mt-1.5 text-sm text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
+          </Link>
+          <h1 className="mt-6 text-balance text-[clamp(2.25rem,9vw,3rem)] leading-[1.03] tracking-[-0.035em]">{t("Sign in to BYD Pulse", "Entrar no BYD Pulse")}</h1>
+          <p className="mt-3 text-base text-ink-2">{t("Use the same account as in the BYD app.", "Usa a mesma conta da app da BYD.")}</p>
         </div>
 
         {!open ? (
@@ -165,7 +163,7 @@ export function LoginForm() {
           </Notice>
         )}
 
-        <form onSubmit={submit} className="glass animate-in space-y-5 rounded-3xl p-5 sm:p-6">
+        <form onSubmit={submit} className="glass animate-in space-y-5 rounded-[28px] p-5 sm:p-7">
           {error ? <Notice tone="critical">{say(error)}</Notice> : null}
 
           <div className="flex items-center justify-between gap-3">
@@ -279,9 +277,11 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-accent-ink transition hover:brightness-105 disabled:opacity-70"
+            aria-busy={busy}
+            className="btn btn-lg w-full"
           >
             {busy ? t("Checking with BYD…", "A verificar com a BYD…") : t("Sign in", "Entrar")}
+            <ButtonDot />
           </button>
         </form>
 

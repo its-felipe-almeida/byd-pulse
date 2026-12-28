@@ -165,7 +165,7 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
         {avg !== null ? (
           <g>
             <line x1={pad.l} x2={W - pad.r} y1={y(avg)} y2={y(avg)} stroke="var(--text-secondary)" strokeDasharray="5 4" strokeWidth={1.25} />
-            <text x={W - pad.r} y={y(avg) - 6} textAnchor="end" fontSize={10.5} fill="var(--text-secondary)" className="tabular">
+            <text stroke="var(--page)" strokeWidth={3} paintOrder="stroke" x={W - pad.r} y={y(avg) - 6} textAnchor="end" fontSize={10.5} fill="var(--text-secondary)" className="tabular">
               {t(`average ${fmt(avg, unit)}`, `média ${fmt(avg, unit)}`)}
             </text>
           </g>

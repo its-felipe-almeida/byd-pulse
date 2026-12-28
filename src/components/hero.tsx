@@ -176,7 +176,7 @@ export function Hero({
       <BatteryCurve report={report} soc={s.soc} readAt={data ? readAt(data) : null} />
 
       <div className="rail">
-        <section className="lcard big sheen a-card order-2 desk:order-none" style={d(0.8)}>
+        <section className="lcard big photo on-dark sheen a-card order-2 desk:order-none" style={d(0.8)}>
           <div className="flex items-center justify-between text-[calc(17*var(--u))] font-medium">
             <h2>{s.range !== null ? t("Range", "Autonomia") : t("Battery", "Bateria")}</h2>
             {s.charging ? <IconBolt size={20} /> : s.status === "plugged" ? <IconPlug size={20} /> : <IconBattery size={20} />}
@@ -236,7 +236,7 @@ export function Hero({
 
       <a
         href="#details"
-        className="a-rise absolute bottom-[calc(36*var(--u))] left-[calc(126*var(--u))] hidden items-center gap-2 text-[calc(14*var(--u))] font-medium [text-shadow:0_0_12px_rgba(4,16,24,.8)] hover:underline desk:flex"
+        className="a-rise absolute bottom-[calc(36*var(--u))] left-[calc(126*var(--u))] hidden items-center gap-2 text-[calc(14*var(--u))] font-medium hover:underline desk:flex"
         style={d(2.4)}
       >
         {t("See all details", "Ver todos os detalhes")} <IconChevron size={16} />
@@ -267,16 +267,16 @@ function RowCard({ href, delay, small, title, sub, value, unit, icon }: { href: 
   return (
     <Link href={href} className="lcard row sheen a-card" style={d(delay)}>
       <span className="min-w-0">
-        <span className="block text-[calc(13*var(--u))] text-white/90">{small}</span>
+        <span className="block text-[calc(13*var(--u))] text-ink-2">{small}</span>
         <span className="mt-[calc(5*var(--u))] block truncate text-[calc(17.5*var(--u))] font-semibold tracking-[-0.02em]">{title}</span>
-        <span className="mt-[calc(9*var(--u))] block text-[calc(13*var(--u))] leading-tight text-white/90">{sub}</span>
+        <span className="mt-[calc(9*var(--u))] block text-[calc(13*var(--u))] leading-tight text-ink-2">{sub}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
         <span className="tabular flex items-center gap-[calc(9*var(--u))] text-[calc(33*var(--u))] leading-none tracking-[-0.03em] [&_svg]:h-[calc(23*var(--u))] [&_svg]:w-[calc(23*var(--u))]">
           {value ?? "—"}
           {icon}
         </span>
-        {value ? <span className="mt-[calc(7*var(--u))] text-[calc(12*var(--u))] text-white/90">{unit}</span> : null}
+        {value ? <span className="mt-[calc(7*var(--u))] text-[calc(12*var(--u))] text-ink-2">{unit}</span> : null}
       </span>
     </Link>
   );

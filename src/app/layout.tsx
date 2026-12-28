@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Inter_Tight } from "next/font/google";
+import { Inter_Tight } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { AnalyticsRoot } from "@/components/analytics";
 import { LanguageProvider } from "@/components/language";
@@ -9,14 +9,8 @@ import { LANG_COOKIE, LOCALE, PAGE_LANG, isLang, pair, pickLang, type Lang } fro
 import { SITE, shareCard } from "@/lib/site";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
 const interTight = Inter_Tight({
   variable: "--font-inter-tight",
-  weight: "500",
   subsets: ["latin"],
 });
 
@@ -43,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...shareCard(lang),
     applicationName: "BYD Pulse",
     manifest: `/manifest.webmanifest?lang=${lang}`,
-    appleWebApp: { capable: true, title: "BYD Pulse", statusBarStyle: "black-translucent" },
+    appleWebApp: { capable: true, title: "BYD Pulse", statusBarStyle: "default" },
   };
 }
 
@@ -51,7 +45,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#04121b",
+  themeColor: "#ffffff",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -59,7 +53,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={LOCALE[lang]}
-      className={`${inter.variable} ${interTight.variable} h-full antialiased`}
+      className={`${interTight.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

@@ -213,4 +213,4 @@ The page doesn't show the names, positions or readings of other people's cars.
 
 The pages fit any screen, and you can add the dashboard to your home screen, where it opens like an app. It still has to reach the server: it doesn't work offline.
 
-The background photo changes each time you open it. The login page has none.
+The photo in the range card changes each time you open it.

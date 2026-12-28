@@ -143,13 +143,13 @@ export function BatteryCurve({ report, soc, readAt, short = false }: { report: C
             <svg width={w} height={h} className="block overflow-visible" role="img" aria-label={t(`Battery: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`, `Bateria: ${view.ticks.map((k) => `${label(k.t, true)} ${fmt(k.soc, "%", 0)}`).join(", ")}`)}>
               <defs>
                 <linearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1="0" x2={w} y1="0" y2="0">
-                  <stop stopColor="#fff" stopOpacity="0.55" />
-                  <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
-                  <stop offset="1" stopColor="#fff" />
+                  <stop stopColor="var(--curve)" stopOpacity="0.55" />
+                  <stop offset="0.5" stopColor="var(--curve)" stopOpacity="0.85" />
+                  <stop offset="1" stopColor="var(--curve)" />
                 </linearGradient>
                 <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={h}>
-                  <stop stopColor="#fff" stopOpacity="0.42" />
-                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
+                  <stop stopColor="var(--curve)" stopOpacity="0.3" />
+                  <stop offset="1" stopColor="var(--curve)" stopOpacity="0" />
                 </linearGradient>
                 <clipPath id={`${id}c`}>
                   <rect className="wfill" y={-20} width={w} height={h + 20} />
@@ -165,8 +165,8 @@ export function BatteryCurve({ report, soc, readAt, short = false }: { report: C
               ))}
               {point ? (
                 <g>
-                  <line x1={x(point.t)} x2={x(point.t)} y1={0} y2={h} stroke="#fff" strokeOpacity={0.55} />
-                  <circle cx={x(point.t)} cy={y(point.soc)} r={6} fill="#fff" stroke="#04121b" strokeWidth={2} />
+                  <line x1={x(point.t)} x2={x(point.t)} y1={0} y2={h} stroke="var(--curve)" strokeOpacity={0.55} />
+                  <circle cx={x(point.t)} cy={y(point.soc)} r={6} fill="var(--curve)" stroke="#fff" strokeWidth={2} />
                 </g>
               ) : null}
             </svg>

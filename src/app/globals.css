@@ -4,36 +4,67 @@
 @custom-variant desk (@media (min-width: 1100px));
 
 /*
- * One theme: frosted glass over a dark photo. Surfaces are translucent white, so they only
- * work over the dimmed photo; anything that floats over content uses the opaque --pop.
- * Chart colours pass the dataviz palette checks on the dimmed glass (about #26363f).
+ * One theme: white cards and navy ink over a glow of sky blue. `.on-dark` turns a part of the page into its dark
+ * counterpart (the card with the photo, the navy sections of the public page) and `.on-light` turns one back.
+ * Chart colours pass the dataviz palette checks on white.
  */
-:root {
+:root,
+.on-light {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface-1: rgba(255, 255, 255, 0.78);
+  --surface-2: rgba(11, 29, 58, 0.05);
+  --surface-3: rgba(11, 29, 58, 0.12);
+  --pop: rgba(255, 255, 255, 0.97);
+  --border: rgba(11, 29, 58, 0.09);
+  --border-strong: rgba(11, 29, 58, 0.2);
+  --text-primary: #0b1d3a;
+  --text-secondary: rgba(11, 29, 58, 0.76);
+  --text-tertiary: rgba(11, 29, 58, 0.7);
+  --grid: rgba(11, 29, 58, 0.1);
+  --axis: rgba(11, 29, 58, 0.36);
+  --series-1: #2f6fe0;
+  --series-2: #d9541e;
+  --series-3: #00876c;
+  --series-4: #a56a00;
+  --status-good: #146c35;
+  --status-warning: #855300;
+  --status-serious: #a8430d;
+  --status-critical: #b3261e;
+  --admin: #6a3fc4;
+  --accent: #0b1d3a;
+  --accent-ink: #ffffff;
+  --focus: #3f63e8;
+  --curve: #3f63e8;
+  --card-shadow: 0 0 0 1px rgba(11, 29, 58, 0.05), 0 14px 34px -22px rgba(11, 29, 58, 0.35);
+  --shadow-lg: 0 16px 40px -16px rgba(11, 29, 58, 0.4);
+  --map-filter: saturate(0.75);
+}
+.on-dark {
   color-scheme: dark;
-  --page: #04121b;
+  --page: var(--navy);
   --surface-1: rgba(255, 255, 255, 0.11);
   --surface-2: rgba(255, 255, 255, 0.08);
   --surface-3: rgba(255, 255, 255, 0.18);
-  --pop: rgba(16, 34, 44, 0.94);
   --border: rgba(255, 255, 255, 0.13);
   --border-strong: rgba(255, 255, 255, 0.24);
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.8);
   --text-tertiary: rgba(255, 255, 255, 0.66);
-  --grid: rgba(255, 255, 255, 0.12);
-  --axis: rgba(255, 255, 255, 0.38);
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --status-good: #6fdc86;
   --status-warning: #ffcb52;
-  --status-serious: #ffab80;
-  --status-critical: #ff9a94;
-  --accent: #a9e2ee;
-  --accent-ink: #04121b;
-  --shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
-  --map-filter: invert(0.92) hue-rotate(180deg) saturate(0.6) brightness(0.95);
+  --accent: #8fd5f1;
+  --accent-ink: #0b1d3a;
+  --focus: #ffffff;
+}
+.on-light,
+.on-dark {
+  color: var(--text-primary);
+}
+:root {
+  --navy: #0e1f3d;
+  --blue: #5b7cf0;
+  --dot: #2fe0d0;
+  --ease: cubic-bezier(0.22, 0.7, 0.2, 1);
 
   /* Layout unit: the 1357×871 reference canvas fitted to the window, never below a readable size. */
   --u: min(100vw / 430, 1.22px);
@@ -60,6 +91,7 @@
   --color-ink-3: var(--text-tertiary);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-admin: var(--admin);
   --color-good: var(--status-good);
   --color-warning: var(--status-warning);
   --color-serious: var(--status-serious);
@@ -68,7 +100,7 @@
   --color-s2: var(--series-2);
   --color-s3: var(--series-3);
   --color-s4: var(--series-4);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter-tight);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --shadow-pop: var(--shadow-lg);
 }
@@ -79,41 +111,28 @@ html {
 
 body {
   color: var(--text-primary);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-feature-settings: "kern" 1;
+  font-family: var(--font-inter-tight), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The photo behind every page but the login one; components/scene.tsx picks one per page load. */
+/* The glow behind every page, the same as on the public one but still, so that nothing moves while the car's data is read. */
 .scene {
   position: fixed;
   inset: 0;
   z-index: -2;
-  background: center / cover no-repeat;
+  background: radial-gradient(84% 78% at 50% -6%, #8fd5f1 0%, #97d7f3 34%, #d2daff 66%, rgba(210, 218, 255, 0) 100%);
 }
-.scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(105deg, rgba(4, 16, 24, 0.34) 0%, rgba(4, 16, 24, 0.2) 40%, rgba(4, 16, 24, 0.06) 78%, transparent 100%),
-    linear-gradient(180deg, rgba(4, 16, 24, 0.12) 0%, transparent 22%),
-    linear-gradient(0deg, rgba(4, 16, 24, 0.07), rgba(4, 16, 24, 0.07));
+@media (max-aspect-ratio: 1) {
+  .scene {
+    background-image: radial-gradient(150% 62% at 50% -6%, #8fd5f1 0%, #97d7f3 34%, #d2daff 66%, rgba(210, 218, 255, 0) 100%);
+  }
 }
-/* Pages full of text and charts sit on a darker photo. */
+/* Pages full of text and charts sit on a paler one. */
 .scene-dim {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: rgba(4, 16, 24, 0.6);
-}
-/* Error pages have little text, so the photo shows more. */
-.scene-dim-light {
-  background: rgba(4, 16, 24, 0.25);
-}
-/* The login page has no photo: scene.tsx loads none, and this covers the one of a page left without loading again. */
-.scene-none {
-  background: var(--page);
+  background: linear-gradient(rgba(255, 255, 255, 0.3), rgba(244, 247, 255, 0.8) 60vh);
 }
 
 ::selection {
@@ -121,14 +140,20 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 8px;
 }
 
 option {
-  background: #10222c;
-  color: #fff;
+  background: #fff;
+  color: #0b1d3a;
+}
+
+.page-title {
+  font-size: clamp(2.125rem, 3.4vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
 
 .tabular {
@@ -141,6 +166,7 @@ option {
 
 .glass {
   background: var(--surface-1);
+  box-shadow: var(--card-shadow);
   -webkit-backdrop-filter: blur(18px) saturate(115%);
   backdrop-filter: blur(18px) saturate(115%);
 }
@@ -162,35 +188,31 @@ option {
   z-index: 30;
   display: flex;
   align-items: center;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.125) 0%, rgba(255, 255, 255, 0.135) 13%, rgba(255, 255, 255, 0.098) 34%, rgba(255, 255, 255, 0.092) 100%);
-  -webkit-backdrop-filter: blur(calc(18 * var(--u))) saturate(115%);
-  backdrop-filter: blur(calc(18 * var(--u))) saturate(115%);
-  border-radius: calc(26 * var(--u));
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(11, 29, 58, 0.06), 0 12px 32px -10px rgba(11, 29, 58, 0.32);
+  border-radius: 999px;
 }
 .sidebar a,
 .sidebar button {
   position: relative;
   display: grid;
   place-items: center;
-  opacity: 0.82;
-  transition: opacity 0.2s, transform 0.2s;
+  border-radius: 999px;
+  transition: background 0.2s, color 0.2s;
 }
-.sidebar a[aria-current="page"] {
-  opacity: 1;
-}
-.sidebar a:hover,
+.sidebar a:not(.logo):hover,
 .sidebar button:hover {
-  opacity: 1;
-  transform: translateY(calc(-1 * var(--u)));
+  background: var(--surface-2);
 }
-.pip {
-  position: absolute;
-  left: calc(-26.5 * var(--u));
-  width: calc(5 * var(--u));
-  height: calc(29 * var(--u));
-  border-radius: calc(3 * var(--u));
-  background: #fff;
-  box-shadow: 0 0 calc(10 * var(--u)) rgba(255, 255, 255, 0.55);
+.sidebar :focus-visible {
+  border-radius: 999px;
+}
+.sidebar nav a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.sidebar nav a[aria-current="page"] svg {
+  color: inherit;
 }
 .tool {
   position: relative;
@@ -200,13 +222,12 @@ option {
   width: calc(44 * var(--u));
   height: calc(44 * var(--u));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.15);
-  -webkit-backdrop-filter: blur(calc(16 * var(--u))) saturate(115%);
-  backdrop-filter: blur(calc(16 * var(--u))) saturate(115%);
+  background: #fff;
+  box-shadow: var(--card-shadow);
   transition: background 0.2s;
 }
 .tool:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.24);
+  background: #e9eefb;
 }
 .tool:focus-visible {
   border-radius: 999px;
@@ -229,9 +250,7 @@ option {
     right: max(12px, 50vw - 260px);
     bottom: calc(10px + env(safe-area-inset-bottom));
     height: 64px;
-    padding: 0 10px;
-    -webkit-backdrop-filter: blur(22px) brightness(0.55) saturate(120%);
-    backdrop-filter: blur(22px) brightness(0.55) saturate(120%);
+    padding: 0 9px;
   }
   .sidebar nav {
     display: flex;
@@ -249,8 +268,7 @@ option {
     width: 21px;
     height: 21px;
   }
-  .sidebar .logo,
-  .pip {
+  .sidebar .logo {
     display: none;
   }
   /* Icons only in the dock; the names stay for screen readers and as tooltips. */
@@ -265,17 +283,7 @@ option {
   .sidebar nav a,
   .sidebar button {
     height: 46px;
-    margin: 0 3px;
-    border-radius: 16px;
-    transition: background 0.2s, opacity 0.2s;
-  }
-  .sidebar a[aria-current="page"] {
-    background: rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  }
-  .sidebar a:not([aria-current="page"]),
-  .sidebar button {
-    opacity: 0.72;
+    margin: 0 2px;
   }
 }
 @media (min-width: 1100px) {
@@ -285,7 +293,7 @@ option {
     bottom: calc(7 * var(--u));
     width: calc(72 * var(--u));
     flex-direction: column;
-    padding: calc(22 * var(--u)) 0 calc(52 * var(--u));
+    padding: calc(16 * var(--u)) 0 calc(14 * var(--u));
   }
   .sidebar .logo svg {
     width: calc(40 * var(--u));
@@ -294,8 +302,13 @@ option {
   .sidebar nav {
     display: flex;
     flex-direction: column;
-    gap: calc(43 * var(--u));
-    margin-top: calc(57.5 * var(--u));
+    gap: calc(16 * var(--u));
+    margin-top: calc(44 * var(--u));
+  }
+  .sidebar nav a,
+  .sidebar button {
+    width: calc(50 * var(--u));
+    height: calc(50 * var(--u));
   }
   .sidebar nav svg,
   .sidebar button svg {
@@ -344,6 +357,109 @@ option {
   gap: calc(9 * var(--u));
 }
 
+/* ------------------------------------------------------------------ button: its dot grows into an arrow */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 46px 0 18px;
+  border-radius: 999px;
+  background: #0b1d3a;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.btn:disabled {
+  opacity: 0.7;
+}
+/* The dot says that something is on its way. */
+.btn[aria-busy="true"] .btn-dot {
+  animation: btn-wait 0.9s ease-in-out infinite alternate;
+}
+@keyframes btn-wait {
+  to { opacity: 0.25; }
+}
+.btn-dot {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: var(--dot);
+  box-shadow: 0 0 10px rgba(47, 224, 208, 0.7);
+  transition: width 0.45s var(--ease), height 0.45s var(--ease), margin 0.45s var(--ease), right 0.45s var(--ease), box-shadow 0.45s;
+}
+.btn-dot svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.3s 0.05s, transform 0.45s var(--ease);
+}
+.btn-lg {
+  height: 62px;
+  padding: 0 62px 0 28px;
+  font-size: 17px;
+}
+.btn-lg .btn-dot {
+  right: 24px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+}
+.btn-lg .btn-dot svg {
+  width: 16px;
+  height: 16px;
+}
+.btn:focus-visible .btn-dot {
+  right: 5px;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  box-shadow: none;
+}
+.btn-lg:focus-visible .btn-dot {
+  right: 7px;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+}
+.btn:focus-visible .btn-dot svg {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) {
+  .btn:hover .btn-dot {
+    right: 5px;
+    width: 32px;
+    height: 32px;
+    margin-top: -16px;
+    box-shadow: none;
+  }
+  .btn-lg:hover .btn-dot {
+    right: 7px;
+    width: 48px;
+    height: 48px;
+    margin-top: -24px;
+  }
+  .btn:hover .btn-dot svg {
+    opacity: 1;
+    transform: none;
+  }
+}
+.btn:focus-visible {
+  border-radius: 999px;
+}
+
 /* ------------------------------------------------------------------ home, first screen */
 
 .stage {
@@ -365,17 +481,15 @@ option {
   white-space: nowrap;
   font-size: calc(14 * var(--u));
   font-weight: 500;
-  background: rgba(255, 255, 255, 0.175);
-  -webkit-backdrop-filter: blur(calc(16 * var(--u))) saturate(115%);
-  backdrop-filter: blur(calc(16 * var(--u))) saturate(115%);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 1px var(--border);
 }
 .stage h1 {
   margin-top: calc(16 * var(--u));
-  font-family: var(--font-inter-tight), var(--font-inter), sans-serif;
-  font-weight: 500;
+  font-weight: 400;
   font-size: calc(48 * var(--u));
   line-height: calc(58 * var(--u));
-  letter-spacing: calc(0.25 * var(--u));
+  letter-spacing: -0.035em;
 }
 .ln {
   display: block;
@@ -390,21 +504,17 @@ option {
   line-height: calc(24 * var(--u));
   font-weight: 500;
   letter-spacing: calc(-0.3 * var(--u));
-  color: rgba(255, 255, 255, 0.95);
-  text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.55);
 }
 /* Modo Viagem: solid, so that it is not forgotten. */
 .chip-travel {
   background: #f6b73c;
   color: #1d1300;
   font-weight: 650;
-  text-shadow: none;
 }
 /* Estimated times of a charge in progress. */
 .eta,
 .eta-note {
   margin-top: calc(16 * var(--u));
-  text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.55);
 }
 .eta dl {
   display: flex;
@@ -414,7 +524,6 @@ option {
 .eta dt {
   font-size: calc(13.5 * var(--u));
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
 }
 .eta dd {
   font-size: calc(28 * var(--u));
@@ -434,7 +543,6 @@ option {
   font-size: calc(13 * var(--u));
   line-height: calc(19 * var(--u));
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.92);
 }
 .eta p {
   margin-top: calc(7 * var(--u));
@@ -454,7 +562,7 @@ option {
   transition: background 0.2s;
 }
 .sim-toggle:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: #fff;
 }
 .sim-toggle:focus-visible {
   border-radius: 22px;
@@ -476,9 +584,8 @@ option {
 .sim-power label {
   height: 44px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.175);
-  -webkit-backdrop-filter: blur(16px) saturate(115%);
-  backdrop-filter: blur(16px) saturate(115%);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .sim-power button {
   display: grid;
@@ -487,7 +594,7 @@ option {
   transition: background 0.2s;
 }
 .sim-power button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.28);
+  background: #fff;
 }
 .sim-power button:disabled {
   opacity: 0.45;
@@ -507,7 +614,7 @@ option {
   cursor: text;
 }
 .sim-power label:focus-within {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .sim-value {
@@ -532,7 +639,7 @@ option {
   outline: none;
 }
 .sim-power input::placeholder {
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-tertiary);
 }
 /* Two short lines, so that it fits beside the rest on a small phone and moves nothing when it appears. */
 .sim-power .sim-back {
@@ -559,10 +666,8 @@ option {
   position: relative;
   overflow: hidden;
   border-radius: calc(24 * var(--u));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.258) 24%, rgba(255, 255, 255, 0.252) 78%, rgba(255, 255, 255, 0.232) 100%);
-  /* The brightness step keeps white text readable where the photo is light. */
-  -webkit-backdrop-filter: blur(calc(26 * var(--u))) saturate(118%) brightness(0.72);
-  backdrop-filter: blur(calc(26 * var(--u))) saturate(118%) brightness(0.72);
+  background: var(--surface-1);
+  box-shadow: var(--card-shadow);
 }
 .lcard.big {
   display: flex;
@@ -571,6 +676,10 @@ option {
   min-height: calc(210 * var(--u));
   padding: calc(20 * var(--u)) calc(22 * var(--u));
   border-radius: calc(26 * var(--u));
+}
+/* The one place with a photo: a different BYD each time the app is opened (components/scene.tsx). */
+.photo {
+  background: linear-gradient(rgba(9, 24, 50, 0.62), rgba(9, 24, 50, 0.4) 50%, rgba(9, 24, 50, 0.78)), var(--photo, none) center / cover, var(--navy);
 }
 .lcard.row {
   display: flex;
@@ -629,7 +738,6 @@ option {
   font-size: calc(18.5 * var(--u));
   line-height: 1.2;
   letter-spacing: calc(-0.7 * var(--u));
-  text-shadow: 0 0 calc(14 * var(--u)) rgba(4, 16, 24, 0.5);
 }
 .temps svg {
   width: calc(14 * var(--u));
@@ -652,7 +760,7 @@ option {
   z-index: 10;
   width: var(--tip);
   padding: 8px 12px;
-  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.2));
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   font-size: 12px;
   line-height: 1.45;
@@ -665,11 +773,10 @@ option {
   margin-top: calc(-28 * var(--u));
   font-size: calc(13 * var(--u));
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.88);
-  text-shadow: 0 0 calc(10 * var(--u)) rgba(4, 16, 24, 0.7);
+  color: var(--text-secondary);
 }
 .days .on {
-  color: #fff;
+  color: var(--text-primary);
   font-weight: 700;
 }
 @media (min-width: 1100px) {
@@ -699,7 +806,7 @@ option {
     align-self: start;
     margin-top: calc(30 * var(--u));
     padding-left: calc(26 * var(--u));
-    border-left: 1px solid rgba(255, 255, 255, 0.35);
+    border-left: 1px solid var(--border-strong);
   }
   .eta dd {
     font-size: calc(34 * var(--u));
@@ -795,14 +902,14 @@ option {
   margin: 0 auto;
   padding: 8px;
   border-radius: calc(66 * var(--u));
-  background: #0b1a22;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 40px 80px -20px rgba(0, 0, 0, 0.8);
+  background: #050d1c;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 40px 80px -20px rgba(0, 0, 0, 0.6);
 }
 .phone-screen {
   position: relative;
   padding: calc(16 * var(--u)) calc(28 * var(--u)) calc(26 * var(--u));
   border-radius: calc(56 * var(--u));
-  background: center / cover;
+  background: radial-gradient(130% 46% at 50% -3%, #8fd5f1 0%, #97d7f3 38%, #d2daff 70%, #fff 100%);
 }
 .phone .forecast {
   position: static;
@@ -839,9 +946,6 @@ option {
 @keyframes pop-in {
   from { opacity: 0; transform: scale(0.7); }
 }
-@keyframes grow-y {
-  from { transform: scaleY(0); }
-}
 @keyframes line-up {
   from { transform: translateY(115%); }
 }
@@ -875,7 +979,6 @@ option {
   .a-card { animation-name: slide-r; }
   .a-side { animation-name: slide-l; }
 }
-.pip { animation: grow-y 0.5s var(--e-out) 0.68s backwards; }
 .wline {
   stroke-dasharray: 1;
   animation: draw-line 1.6s var(--e-pen) 0.35s backwards;
@@ -885,13 +988,16 @@ option {
   transform-origin: 0 0;
   animation: wipe-x 1.42s var(--e-pen) 0.57s backwards;
 }
+.photo.sheen::after {
+  opacity: 0.35;
+}
 .sheen::after {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
   width: 38%;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.17) 50%, transparent 100%);
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.5) 50%, transparent 100%);
   animation: sheen 1.15s var(--e-soft) 2.55s 1 both;
 }
 
@@ -952,7 +1058,7 @@ option {
   scrollbar-color: var(--surface-3) transparent;
 }
 
-/* Home, below the first screen: the photo dims as the detail cards scroll in. */
+/* Home, below the first screen: the glow fades as the detail cards scroll in. */
 .details {
   position: relative;
 }
@@ -961,7 +1067,7 @@ option {
   position: absolute;
   inset: 0 0 -120px;
   z-index: -1;
-  background: linear-gradient(180deg, transparent 0, rgba(4, 16, 24, 0.6) 140px);
+  background: linear-gradient(180deg, rgba(244, 247, 255, 0), rgba(244, 247, 255, 0.85) 140px);
 }
 
 /* Privacy mode (eye button on Home): what identifies the car, its owner or
@@ -1004,7 +1110,7 @@ select {
   height: 9px;
   border-radius: 999px;
   background: #f6b73c;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 2px #fff;
 }
 @keyframes tool-stale-pulse {
   0%,

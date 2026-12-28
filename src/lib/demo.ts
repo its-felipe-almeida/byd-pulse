@@ -11,6 +11,7 @@ const CAPACITY = 60.5;
 const PER_100_KM = 14.2;
 export const DEMO_PRICE = 0.16;
 const POWER = 7.2;
+const INSIDE = 19;
 const KM_PER_PERCENT = 4.15;
 
 /** A Thursday, at 15:20, with the car charging. */
@@ -102,11 +103,23 @@ function build() {
   const estimate = estimateCharge({ soc: level, readAt: now, powerKw: POWER, capacityKwh: CAPACITY, capacityKnown: true, bydMinutes: null, limitSoc: null, series: socSeries });
   return {
     name: "Dolphin",
-    insideC: 19,
+    insideC: INSIDE,
     now,
     soc: level,
     rangeKm: Math.round(level * KM_PER_PERCENT),
     powerKw: POWER,
+    /** The rest of what BYD sends about it, with BYD's own codes. */
+    realtime: {
+      ...Object.fromEntries(["leftFront", "rightFront", "leftRear", "rightRear"].flatMap((k) => [[`${k}Door`, 0], [`${k}DoorLock`, 2], [`${k}Window`, 1], [`${k}Tirepressure`, k === "rightRear" ? 2.4 : 2.5]])),
+      backCover: 0,
+      forehold: 0,
+      tirepressureSystem: 0,
+      tempInCar: INSIDE,
+      mainSettingTempNew: 21,
+      airRunState: 1,
+      mainSeatHeatState: 2,
+      copilotSeatHeatState: 1,
+    },
     /** When it reaches 80 % and 100 %, worked out as in the dashboard. */
     targets: estimate.kind === "ok" ? estimate.targets : [],
     report: { socSeries, trips, charges },

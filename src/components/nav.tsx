@@ -19,7 +19,7 @@ const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = 
   { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} /> },
   { id: "settings", href: "/settings", label: pair("Settings", "Definições"), icon: <IconGear size={23} /> },
 ];
-const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} className="text-[#c9b3ff]" /> };
+const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} className="text-admin" /> };
 
 const never = () => () => {};
 /** Whether to show Administration. The server refuses the page and its data to everybody else, whatever this says. */
@@ -34,7 +34,7 @@ export function viewAsOther(on: boolean) {
   window.location.reload();
 }
 
-/** Glass sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
+/** White sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
   const { t } = useI18n();
   const admin = useAdminHint() || current === "admin";
@@ -47,7 +47,6 @@ function Sidebar({ current }: { current: Section }) {
       <nav aria-label={t("Sections", "Secções")} style={{ "--icons": sections.length } as CSSProperties}>
         {sections.map((s, i) => (
           <Link key={s.id} href={s.href} title={t(s.label)} aria-current={current === s.id ? "page" : undefined} className="a-rise" style={{ "--d": `${0.36 + i * 0.05}s` } as CSSProperties}>
-            {current === s.id ? <span className="pip" /> : null}
             {s.icon}
             <span className="label">{t(s.label)}</span>
           </Link>
@@ -65,7 +64,7 @@ export function VehicleSelect({ vehicles, vin, onChange }: { vehicles: Json[] | 
     <label className="relative">
       <span className="sr-only">{t("Vehicle", "Veículo")}</span>
       <select
-        className="h-10 max-w-32 appearance-none truncate rounded-full bg-white/15 pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
+        className="h-10 max-w-32 appearance-none truncate rounded-full bg-white shadow-(--card-shadow) pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
         value={vin ?? ""}
         onChange={(e) => {
           track("vehicle_switch");
@@ -83,11 +82,11 @@ export function VehicleSelect({ vehicles, vin, onChange }: { vehicles: Json[] | 
   );
 }
 
-/** Original app mark: an electric car on a glass tile. No manufacturer logo or lettering. */
+/** Original app mark: an electric car on a blue tile. No manufacturer logo or lettering. */
 export function AppMark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={`shrink-0 ${className}`} aria-hidden>
-      <rect width="64" height="64" rx="19" fill="#fff" fillOpacity=".2" />
+      <rect width="64" height="64" rx="19" fill="var(--blue)" />
       <path
         fillRule="evenodd"
         d="M14 40v-7.5l4.6-9.2A4 4 0 0 1 22.2 21h19.6a4 4 0 0 1 3.6 2.3L50 32.5V40a3 3 0 0 1-3 3h-1.5v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-3H24.5v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-3H17a3 3 0 0 1-3-3ZM20.5 31.5h23L40.4 25H23.6ZM21 34.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2ZM43 34.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z"
@@ -162,7 +161,7 @@ function recordAppOpen(current: Section) {
   appOpen = { entry: current, fresh };
 }
 
-/** Navigation and page header shared by every page. The home page passes the car's name and shows the photo undimmed. */
+/** Navigation and page header shared by every page. The home page passes the car's name and shows the whole glow. */
 export function AppHeader({ current, hello, title = "BYD Pulse", children }: { current: Section; hello?: ReactNode; title?: string; children?: ReactNode }) {
   const { t } = useI18n();
   useSessionGuard();
@@ -174,10 +173,10 @@ export function AppHeader({ current, hello, title = "BYD Pulse", children }: { c
       <Sidebar current={current} />
       <header className="header">
         <div className="min-w-0">
-          <p className="a-rise truncate text-[calc(16*var(--u))] leading-none text-white/93" style={{ "--d": ".14s" } as CSSProperties}>
+          <p className="a-rise truncate text-[calc(16*var(--u))] leading-none text-ink-2" style={{ "--d": ".14s" } as CSSProperties}>
             {hello ?? t("Car dashboard", "Painel do carro")}
           </p>
-          <p className="a-rise mt-[calc(9*var(--u))] truncate text-[calc(19.5*var(--u))] font-bold leading-[1.25] tracking-[calc(-.35*var(--u))]" style={{ "--d": ".22s" } as CSSProperties}>
+          <p className="a-rise mt-[calc(9*var(--u))] truncate text-[calc(19.5*var(--u))] font-semibold leading-[1.25] tracking-[calc(-.35*var(--u))]" style={{ "--d": ".22s" } as CSSProperties}>
             {title}
           </p>
         </div>

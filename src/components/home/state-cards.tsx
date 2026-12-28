@@ -256,7 +256,7 @@ export function NotificationsCard({ items, error }: { items: Json[] | null; erro
         <ol className="scroll-thin relative max-h-80 space-y-4 overflow-auto pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-line">
           {sorted.map((m, i) => (
             <li key={String(m.pushId ?? m.messageId ?? i)} className="relative text-sm">
-              <span className={`absolute -left-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-[#24343d] ${i === 0 ? "bg-accent" : "bg-surface-3"}`} />
+              <span className={`absolute -left-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-white ${i === 0 ? "bg-accent" : "bg-surface-3"}`} />
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-medium">{str(m.title ?? m.messageTitle) ?? t("Message", "Mensagem")}</span>
                 <span className="tabular shrink-0 text-xs text-ink-3">{timeAgo(m.pushTime)}</span>

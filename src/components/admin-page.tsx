@@ -37,7 +37,7 @@ export function AdminPage() {
       <AppHeader current="admin" />
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="flex flex-wrap items-center gap-3 page-title">
             {t("Administration", "Administração")} <AdminMark tag />
           </h1>
           <p className="mt-1.5 text-sm text-ink-2">{t("Who uses the dashboard and how it is running. Only you can see this page.", "Quem usa o painel e como está a correr. Só tu vês esta página.")}</p>

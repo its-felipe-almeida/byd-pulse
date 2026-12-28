@@ -14,13 +14,13 @@ export function AdminMark({ tag = false, corner = false }: { tag?: boolean; corn
   const note = t("Only the administrator sees this", "Só o administrador vê isto");
   if (tag)
     return (
-      <span data-admin title={note} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#c9b3ff]/15 px-2 py-0.5 align-middle text-[11px] font-semibold leading-4 tracking-normal text-[#c9b3ff] ring-1 ring-inset ring-[#c9b3ff]/40">
+      <span data-admin title={note} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-admin/10 px-2 py-0.5 align-middle text-[11px] font-semibold leading-4 tracking-normal text-admin ring-1 ring-inset ring-admin/30">
         <IconAdmin size={12} />
         {t("Admin only", "Só admin")}
       </span>
     );
   return (
-    <span data-admin title={note} className={`shrink-0 text-[#c9b3ff] ${corner ? "absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#1c2733] ring-1 ring-[#c9b3ff]/50" : "inline-flex"}`}>
+    <span data-admin title={note} className={`shrink-0 text-admin ${corner ? "absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-white ring-1 ring-admin/40" : "inline-flex"}`}>
       <IconAdmin size={corner ? 13 : 14} style={corner ? { width: 13, height: 13 } : undefined} />
       <span className="sr-only">{note}</span>
     </span>
@@ -64,7 +64,7 @@ export function Card({
               <span className={`${subtitle ? "mt-0.5 " : ""}grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-2`}>{icon}</span>
             ) : null}
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold leading-tight text-ink">{title}</h2>
+              <h2 className="text-[15px] font-semibold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
               {subtitle ? <p className="mt-1 text-xs leading-snug text-ink-2">{subtitle}</p> : null}
             </div>
           </div>
@@ -78,6 +78,17 @@ export function Card({
       ) : null}
       {children}
     </section>
+  );
+}
+
+/** The dot of a `.btn`, which grows into an arrow. */
+export function ButtonDot() {
+  return (
+    <span className="btn-dot" aria-hidden>
+      <svg viewBox="0 0 12 12" fill="none" stroke="#0b1d3a" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.5 2.5 8 6l-3.5 3.5" />
+      </svg>
+    </span>
   );
 }
 
@@ -209,7 +220,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-surface-2 p-0.5 ring-1 ring-inset ring-line">
+    <div role="radiogroup" aria-label={label} className="inline-flex w-fit rounded-full bg-surface-2 p-0.5 ring-1 ring-inset ring-line">
       {options.map((o) => (
         <button
           key={o.value}
@@ -218,7 +229,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition pointer-coarse:min-h-9 pointer-coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-surface-3 text-ink" : "text-ink-2 enabled:hover:text-ink"}`}
+          className={`rounded-full px-3 py-1 text-xs font-medium transition pointer-coarse:min-h-9 pointer-coarse:px-3.5 disabled:cursor-not-allowed disabled:opacity-40 ${value === o.value ? "bg-accent text-accent-ink" : "text-ink-2 enabled:hover:text-ink"}`}
         >
           {o.label}
         </button>

@@ -124,6 +124,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
 | [`people-card.tsx`](../src/components/people-card.tsx) | People card, in Administration |
 | [`landing.tsx`](../src/components/landing.tsx), [`public-page.tsx`](../src/components/public-page.tsx) | Public page at the site's address |
+| [`landing-motion.ts`](../src/components/landing-motion.ts), [`landing.css`](../src/components/landing.css) | What moves on the public page as it scrolls: the glow, the texts that appear letter by letter, the button in the bar and the photo |
 | [`phone-demo.tsx`](../src/components/phone-demo.tsx) | The phone on the public page. Its car and the history shown there are made up, in [`src/lib/demo.ts`](../src/lib/demo.ts) |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Login form |
 | [`live.tsx`](../src/components/live.tsx) | Real-time connection, events panel and readable field names |
@@ -135,7 +136,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`trip-map.tsx`](../src/components/trip-map.tsx) | Map of a trip or of the place of a charge, with no outside library |
 | [`charts.tsx`](../src/components/charts.tsx) | SVG charts |
 | [`raw-data.tsx`](../src/components/raw-data.tsx) | Table with every field, administrator only |
-| [`scene.tsx`](../src/components/scene.tsx) | Background photo |
+| [`scene.tsx`](../src/components/scene.tsx) | The glow behind every page, and the photo of the range card |
 | [`ui.tsx`](../src/components/ui.tsx), [`icons.tsx`](../src/components/icons.tsx) | Reusable pieces and icons |
 
 [`src/lib/analytics/`](../src/lib/analytics) is for the browser: `events.ts` lists what may be sent to [Firebase Analytics](analytics.md), and `track.ts` sends it.
@@ -226,11 +227,11 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 
 ## Look and feel
 
-There is a single theme: translucent glass over a darkened photo. Colours and sizes are CSS variables at the start of [`globals.css`](../src/app/globals.css), also available as Tailwind classes such as `text-ink-2` or `bg-surface-1`.
+There is a single theme: white cards and navy text over a still glow of sky blue. `.on-dark` gives a part of a page the dark colours, as in the range card and the navy sections of the public page, and `.on-light` gives them back. Colours and sizes are CSS variables at the start of [`globals.css`](../src/app/globals.css), also available as Tailwind classes such as `text-ink-2` or `bg-surface-1`.
 
 - `--u` is the scale unit. It fits the first screen, the navigation and the header to the size of the window.
 - `desk:` is the 1100 px breakpoint. Above it there is a sidebar, below it a bottom bar.
-- `.glass` is for cards over the photo. `.pop` is opaque, for things that float above content.
+- `.glass` is for cards over the glow. `.btn` is the main button of a page, with `<ButtonDot />` inside. `.pop` is opaque, for things that float above content.
 - Animations respect `prefers-reduced-motion`.
 
 To add a photo: darken it, put it in `src/assets/backgrounds`, add it to the list in `scene.tsx`, and credit the author in `CREDITS.md`.

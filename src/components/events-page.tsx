@@ -140,7 +140,7 @@ export function EventsPage() {
       <main className="page page-top mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Events", "Eventos")}</h1>
+            <h1 className="page-title">{t("Events", "Eventos")}</h1>
             <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-2">
               <StatusDot status={live.status} />
               {liveLabel(live.status, loc)} · {t("everything the server received from the car and from BYD", "tudo o que o servidor recebeu do carro e da BYD")}
