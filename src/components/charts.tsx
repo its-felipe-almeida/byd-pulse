@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { PeriodStats } from "@/lib/history/types";
 import { useI18n } from "./language";
 
@@ -63,13 +63,43 @@ function useWidth(fallback: number) {
   return [ref, w] as const;
 }
 
+/**
+ * Shows the details of what is under the mouse or the finger, wherever it moves over the chart. `find` gets how far
+ * across it is, in the chart's own units. A lifted finger leaves the details open; touching anywhere else closes them.
+ * Up and down still scrolls the page.
+ */
+function usePick(box: RefObject<HTMLDivElement | null>, width: number, find: (x: number) => number | null) {
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    if (picked === null) return;
+    const close = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setPicked(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [box, picked]);
+  const pick = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPicked(find(((e.clientX - r.left) / r.width) * width));
+  };
+  const on = {
+    className: "w-full touch-pan-y select-none",
+    onPointerDown: pick,
+    onPointerMove: pick,
+    onPointerLeave: (e: PointerEvent) => {
+      if (e.pointerType === "mouse") setPicked(null);
+    },
+    onPointerCancel: () => setPicked(null),
+  };
+  return [picked, on] as const;
+}
+
 // ------------------------------------------------------------- daily bar chart
 
 export type DailyMetric = "km" | "kwhUsed";
 
 export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats[]; keys: string[]; metric: DailyMetric; currency: string }) {
   const { date, fmt, money, t } = useI18n();
-  const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(720);
   const byKey = new Map(days.map((d) => [d.key, d]));
   const list: { key: string; label: string; long: string; d: PeriodStats | null }[] = [];
@@ -91,6 +121,9 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
   const H = 220;
   const pad = { l: 36, r: 8, t: 12, b: 26 };
   const step = (W - pad.l - pad.r) / list.length;
+  const [picked, on] = usePick(box, W, (x) => (x < pad.l || x > W - pad.r ? null : Math.min(list.length - 1, Math.floor((x - pad.l) / step))));
+  // A shorter period may no longer have the bar that was open.
+  const hover = picked !== null && picked < list.length ? picked : null;
   const bw = Math.max(4, step * 0.6);
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
   const rough = max / 4;
@@ -102,7 +135,7 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
   const labelEvery = list.length <= 7 ? 1 : W < 480 ? 10 : 5;
   return (
     <div className="relative" ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={metric === "km" ? t("Kilometres driven per day", "Quilómetros percorridos por dia") : t("Energy used per day", "Energia gasta por dia")}>
+      <svg {...on} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={metric === "km" ? t("Kilometres driven per day", "Quilómetros percorridos por dia") : t("Energy used per day", "Energia gasta por dia")}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--grid)" strokeDasharray={v === 0 ? undefined : "2 4"} />
@@ -144,9 +177,6 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
             </text>
           ) : null,
         )}
-        {list.map((x, i) => (
-          <rect key={x.key} x={pad.l + step * i} y={pad.t} width={step} height={H - pad.t - pad.b} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
-        ))}
       </svg>
       {h && hover !== null ? (
         <Tooltip leftPct={((pad.l + step * hover + step / 2) / W) * 100}>
@@ -166,11 +196,10 @@ export function DailyChart({ days, keys, metric, currency }: { days: PeriodStats
 }
 
 function Tooltip({ leftPct, children }: { leftPct: number; children: React.ReactNode }) {
-  const clamped = Math.max(14, Math.min(86, leftPct));
   return (
     <div
-      className="pointer-events-none absolute -top-2 z-10 min-w-44 pop rounded-xl border border-line-strong px-3 py-2.5 text-xs shadow-pop"
-      style={{ left: `${clamped}%`, transform: "translate(-50%, -100%)" }}
+      className="pointer-events-none absolute -top-2 z-10 w-max min-w-44 pop rounded-xl border border-line-strong px-3 py-2.5 text-xs shadow-pop"
+      style={{ left: `clamp(6rem, ${leftPct}%, 100% - 6rem)`, transform: "translate(-50%, -100%)" }}
     >
       {children}
     </div>
@@ -192,14 +221,18 @@ export function SocChart({ series }: { series: { t: number; soc: number }[] }) {
   const loc = useI18n();
   const { t } = loc;
   const gid = useId();
-  const ref = useRef<SVGSVGElement>(null);
-  const [hover, setHover] = useState<number | null>(null);
   const [box, W] = useWidth(1160);
+  const pad = { l: 36, r: 8, t: 12, b: 26 };
+  const t0 = series[0]?.t ?? 0;
+  const t1 = series[series.length - 1]?.t ?? 0;
+  const [hover, on] = usePick(box, W, (sx) => {
+    const t = t0 + ((sx - pad.l) / (W - pad.l - pad.r)) * (t1 - t0);
+    let best = 0;
+    for (let i = 1; i < series.length; i++) if (Math.abs(series[i].t - t) < Math.abs(series[best].t - t)) best = i;
+    return best;
+  });
   if (series.length < 2) return <p className="py-8 text-center text-sm text-ink-2">{t("There aren't enough readings yet.", "Ainda não há leituras suficientes.")}</p>;
   const H = 220;
-  const pad = { l: 36, r: 8, t: 12, b: 26 };
-  const t0 = series[0].t;
-  const t1 = series[series.length - 1].t;
   const x = (t: number) => pad.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - pad.l - pad.r);
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / 100);
   const line = series.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.soc).toFixed(1)}`).join(" ");
@@ -213,19 +246,10 @@ export function SocChart({ series }: { series: { t: number; soc: number }[] }) {
     d.setDate(d.getDate() + 1);
   }
   const every = Math.ceil(dayTicks.length / Math.max(3, Math.floor(W / 110)));
-  const onMove = (e: React.MouseEvent) => {
-    const box = ref.current?.getBoundingClientRect();
-    if (!box) return;
-    const sx = ((e.clientX - box.left) / box.width) * W;
-    const t = t0 + ((sx - pad.l) / (W - pad.l - pad.r)) * (t1 - t0);
-    let best = 0;
-    for (let i = 1; i < series.length; i++) if (Math.abs(series[i].t - t) < Math.abs(series[best].t - t)) best = i;
-    setHover(best);
-  };
-  const hp = hover !== null ? series[hover] : null;
+  const hp = hover !== null ? (series[hover] ?? null) : null;
   return (
     <div className="relative" ref={box}>
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t("Battery level over the last 14 days", "Nível da bateria nos últimos 14 dias")} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+      <svg {...on} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("Battery level over the last 14 days", "Nível da bateria nos últimos 14 dias")}>
         <defs>
           <linearGradient id={`a${gid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--series-3)" stopOpacity="0.28" />

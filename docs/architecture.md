@@ -115,6 +115,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 |---|---|
 | [`dashboard.tsx`](../src/components/dashboard.tsx) | Now page: loads the data and shows the detail cards |
 | [`hero.tsx`](../src/components/hero.tsx) | First screen of the Now page |
+| [`battery-curve.tsx`](../src/components/battery-curve.tsx) | Battery curve of the Now page, also on the public page |
 | [`charge-eta.tsx`](../src/components/charge-eta.tsx) | Estimated times during a charge, on the first screen |
 | [`charge-simulator.tsx`](../src/components/charge-simulator.tsx) | **Estimate charge**: how long a charge would take, when the car isn't charging |
 | [`history.tsx`](../src/components/history.tsx) | History page |
@@ -122,7 +123,8 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Settings page, generated from `schema.ts` |
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
 | [`people-card.tsx`](../src/components/people-card.tsx) | People card, in Administration |
-| [`landing.tsx`](../src/components/landing.tsx), [`public-page.tsx`](../src/components/public-page.tsx) | Public page at the site's address, with pictures from `src/assets/landing` |
+| [`landing.tsx`](../src/components/landing.tsx), [`public-page.tsx`](../src/components/public-page.tsx) | Public page at the site's address |
+| [`phone-demo.tsx`](../src/components/phone-demo.tsx) | The phone on the public page. Its car and the history shown there are made up, in [`src/lib/demo.ts`](../src/lib/demo.ts) |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Login form |
 | [`live.tsx`](../src/components/live.tsx) | Real-time connection, events panel and readable field names |
 | [`nav.tsx`](../src/components/nav.tsx) | Sidebar, header, footer, and redirecting when the session ends |

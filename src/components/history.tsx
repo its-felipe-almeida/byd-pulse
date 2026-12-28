@@ -12,7 +12,7 @@ import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconBolt, IconChart, IconEuro, IconExternal, IconChevron, IconLeaf, IconPin, IconPlug, IconRoute } from "./icons";
 import { MapsButton } from "./maps-button";
 import { TripMap } from "./trip-map";
-import { AdminMark, Card, EmptyState, Notice, Pill, Segmented, Skeleton, SkeletonCard, useTick } from "./ui";
+import { AdminMark, Card, EmptyState, Kpi, Notice, Pill, Segmented, Skeleton, SkeletonCard, useTick } from "./ui";
 import { AppHeader, Footer, VehicleSelect } from "./nav";
 import { LiveEvents, useLive } from "./live";
 import { useI18n } from "./language";
@@ -183,19 +183,6 @@ function Meta({ label, value }: { label: string; value: string }) {
     <span className="text-ink-2">
       {label}: <span className="text-ink">{value}</span>
     </span>
-  );
-}
-
-function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
-  return (
-    <div className="glass animate-in relative rounded-2xl p-4">
-      <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
-        <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-2 text-ink-2">{icon}</span>
-        {label}
-      </div>
-      <div className="tabular mt-3 text-2xl font-semibold tracking-tight">{value}</div>
-      {hint ? <div className="mt-0.5 text-xs text-ink-2">{hint}</div> : null}
-    </div>
   );
 }
 

@@ -8,7 +8,7 @@ The site's address opens a page that explains BYD Pulse to whoever is not signed
 
 It has an address for each language: `/` in English and `/pt` in Portuguese. The dashboard sends you to the one for your [language](#language). A link to `/pt` opens in Portuguese unless you chose English in this browser.
 
-Its pictures are of the app itself, with a made-up car. The logo on the login page leads there.
+What it shows of the app is of a made-up car. The charts are the app's own: move the mouse or your finger over them to see the details. The logo on the login page leads there.
 
 ## Signing in and out
 

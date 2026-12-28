@@ -785,6 +785,46 @@ option {
   }
 }
 
+/* ------------------------------------------------------------------ public page: the phone with Now on it */
+
+/* Its own --u, from its own width: 430 units across, as on a real phone. The battery curve keeps its phone sizes on every screen. */
+.phone {
+  --w: min(20rem, 100vw - 5rem);
+  --u: calc(var(--w) / 430);
+  width: calc(var(--w) + 16px);
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: calc(66 * var(--u));
+  background: #0b1a22;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 40px 80px -20px rgba(0, 0, 0, 0.8);
+}
+.phone-screen {
+  position: relative;
+  padding: calc(16 * var(--u)) calc(28 * var(--u)) calc(26 * var(--u));
+  border-radius: calc(56 * var(--u));
+  background: center / cover;
+}
+.phone .forecast {
+  position: static;
+  margin-top: calc(26 * var(--u));
+}
+.phone .temps > li {
+  gap: calc(3 * var(--u));
+  font-size: calc(16.5 * var(--u));
+}
+.phone .temps svg {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+}
+.phone .wave {
+  height: calc(130 * var(--u));
+  margin-top: calc(14 * var(--u));
+}
+.phone .days {
+  margin-top: calc(-26 * var(--u));
+  font-size: calc(13 * var(--u));
+}
+
 /* ------------------------------------------------------------------ entrance */
 
 @keyframes rise-in {

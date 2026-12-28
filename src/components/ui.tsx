@@ -80,6 +80,20 @@ export function Card({
   );
 }
 
+/** One total: its name, the number and, if useful, a line below. */
+export function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
+  return (
+    <div className="glass animate-in relative rounded-2xl p-4">
+      <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
+        <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-2 text-ink-2">{icon}</span>
+        {label}
+      </div>
+      <div className="tabular mt-3 text-2xl font-semibold tracking-tight">{value}</div>
+      {hint ? <div className="mt-0.5 text-xs text-ink-2">{hint}</div> : null}
+    </div>
+  );
+}
+
 export function Stat({
   label,
   value,

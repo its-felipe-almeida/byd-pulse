@@ -3,22 +3,21 @@
 import Link from "next/link";
 import type { StaticImageData } from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
-import historyEn from "@/assets/landing/history-en.webp";
-import historyPt from "@/assets/landing/history-pt.webp";
-import historyPhoneEn from "@/assets/landing/history-phone-en.webp";
-import historyPhonePt from "@/assets/landing/history-phone-pt.webp";
-import nowEn from "@/assets/landing/now-en.webp";
-import nowPt from "@/assets/landing/now-pt.webp";
 import stateEn from "@/assets/landing/state-en.webp";
 import statePt from "@/assets/landing/state-pt.webp";
 import statePhoneEn from "@/assets/landing/state-phone-en.webp";
 import statePhonePt from "@/assets/landing/state-phone-pt.webp";
+import { DEMO, DEMO_PRICE } from "@/lib/demo";
 import { PUBLIC_PAGE } from "@/lib/i18n/lang";
 import { PUBLIC_TITLE } from "@/lib/site";
+import { DailyChart, SocChart, type DailyMetric } from "./charts";
+import { IconBattery, IconChart, IconEuro, IconLeaf, IconPlug, IconRoute } from "./icons";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
+import { PhoneDemo } from "./phone-demo";
+import { Card, Kpi, Segmented } from "./ui";
 
-const WIDTH = "mx-auto w-full max-w-6xl px-5 sm:px-8";
+const WIDTH = "mx-auto w-full max-w-6xl px-6 sm:px-8";
 const HEADING = "text-balance text-3xl font-semibold leading-[1.1] tracking-tight sm:text-4xl";
 const TEXT = "text-pretty text-base leading-relaxed text-ink-2 sm:text-lg";
 const LINK = "font-medium underline underline-offset-2";
@@ -33,6 +32,50 @@ function Shot({ wide, phone, alt }: { wide: StaticImageData; phone: StaticImageD
   );
 }
 
+/** The totals and charts of the History page, with the made-up car. The charts are the app's own, so they answer the mouse and the finger. */
+function HistoryDemo() {
+  const { fmt, money, t } = useI18n();
+  const [metric, setMetric] = useState<DailyMetric>("km");
+  const { totals } = DEMO;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+        <Kpi icon={<IconRoute size={14} />} label={t("Distance", "Distância")} value={fmt(totals.km, "km", 0)} hint={t(`${totals.trips} trips`, `${totals.trips} viagens`)} />
+        <Kpi icon={<IconBattery size={14} />} label={t("Energy used", "Energia gasta")} value={fmt(totals.kwhUsed, "kWh", 0)} />
+        <Kpi icon={<IconLeaf size={14} />} label={t("Average consumption", "Consumo médio")} value={fmt(totals.kwhPer100)} hint="kWh/100 km" />
+        <Kpi icon={<IconPlug size={14} />} label={t("Energy charged", "Energia carregada")} value={fmt(totals.kwhCharged, "kWh", 0)} hint={t(`${totals.charges} charges`, `${totals.charges} cargas`)} />
+        <Kpi icon={<IconEuro size={14} />} label={t("Cost of trips", "Custo das viagens")} value={money(totals.cost, "EUR")} hint={t(`At ${money(DEMO_PRICE, "EUR")}/kWh`, `A ${money(DEMO_PRICE, "EUR")}/kWh`)} />
+        <Kpi icon={<IconEuro size={14} />} label={t("Cost per 100 km", "Custo por 100 km")} value={money(totals.costPer100, "EUR")} />
+      </div>
+      <Card
+        title={metric === "km" ? t("Kilometres per day", "Quilómetros por dia") : t("Energy used per day", "Energia gasta por dia")}
+        icon={<IconChart size={16} />}
+        subtitle={t("Move the mouse or your finger over the chart", "Passa o rato ou o dedo por cima do gráfico")}
+        action={
+          <Segmented
+            label={t("Metric", "Métrica")}
+            value={metric}
+            onChange={setMetric}
+            options={[
+              { value: "km", label: "km" },
+              { value: "kwhUsed", label: "kWh" },
+            ]}
+          />
+        }
+      >
+        <div className="mt-6">
+          <DailyChart days={DEMO.days} keys={DEMO.dayKeys} metric={metric} currency="EUR" />
+        </div>
+      </Card>
+      <Card title={t("Battery level", "Nível da bateria")} icon={<IconBattery size={16} />} subtitle={t("Last 14 days", "Últimos 14 dias")}>
+        <div className="mt-6">
+          <SocChart series={DEMO.report.socSeries} />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function Point({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
@@ -44,7 +87,7 @@ function Point({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * The site's address, for whoever is not signed in: what the dashboard is, that it is free, and what to know before
- * giving it a BYD password. The pictures are of the app itself, with a made-up car.
+ * giving it a BYD password. What it shows of the app, live or in a picture, is of a made-up car (lib/demo.ts).
  */
 export function Landing() {
   const { t, lang } = useI18n();
@@ -105,14 +148,7 @@ export function Landing() {
               {places}
             </p>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={(pt ? nowPt : nowEn).src}
-            width={nowEn.width}
-            height={nowEn.height}
-            alt={t("The Now page on a phone: a car charging until 19:25, with 216 km of range.", "A página Agora num telemóvel: um carro a carregar até às 19:25, com 216 km de autonomia.")}
-            className="mx-auto h-auto w-[min(17.5rem,78vw)] rounded-[2.4rem] shadow-[0_0_0_7px_#0b1a22,0_0_0_8px_rgba(255,255,255,.28),0_40px_80px_-20px_rgba(0,0,0,.8)] lg:w-[19rem]"
-          />
+          <PhoneDemo />
         </section>
       </div>
 
@@ -143,14 +179,14 @@ export function Landing() {
             </p>
           </div>
           <div className="mt-10">
-            <Shot wide={pt ? historyPt : historyEn} phone={pt ? historyPhonePt : historyPhoneEn} alt={t("History page: distance, energy, consumption and cost, with a chart of kilometres per day.", "Página Histórico: distância, energia, consumo e custo, com um gráfico de quilómetros por dia.")} />
+            <HistoryDemo />
           </div>
           <dl className="mt-10 grid gap-8 md:grid-cols-3">
             <Point title={t("What it costs you", "Quanto te custa")}>{t("Set your price per kWh, or a different one for a single charge or trip, and see the cost per 100 km.", "Define o teu preço por kWh, ou outro só para uma carga ou viagem, e vê o custo por 100 km.")}</Point>
             <Point title={t("Where you went", "Por onde andaste")}>{t("A map of each trip with the points recorded along the way, and the place of each charge when the car gave its position.", "Um mapa de cada viagem com os pontos gravados pelo caminho, e o local de cada carga quando o carro deu a posição.")}</Point>
             <Point title={t("By month or by week", "Por mês ou por semana")}>{t("Choose a period and the whole page follows: totals, charts, charges and trips.", "Escolhe um período e toda a página o segue: totais, gráficos, cargas e viagens.")}</Point>
           </dl>
-          <p className="mt-10 text-sm text-ink-3">{t("The pictures show the app with a made-up car.", "As imagens mostram o app com um carro inventado.")}</p>
+          <p className="mt-10 text-sm text-ink-3">{t("What you see here is the app with a made-up car.", "O que vês aqui é o app com um carro inventado.")}</p>
         </section>
 
         <section className="bg-accent text-accent-ink">
