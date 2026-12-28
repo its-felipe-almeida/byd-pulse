@@ -1,0 +1,54 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      # Signs the token of a database that only exists while this runs.
+      JWT_SECRET: only-for-tests-only-for-tests-only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+      # The same two pieces Supabase is made of, so that the tests of Vercel mode run too.
+      - name: Start the test database
+        run: |
+          sh scripts/test-database.sh "$DATABASE"
+          docker run -d --network host \
+            -e PGRST_DB_URI="$DATABASE" -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET="$JWT_SECRET" -e PGRST_SERVER_PORT=3999 \
+            postgrest/postgrest:v12.2.12
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:3999/
+          echo "PULSE_TEST_POSTGREST=http://127.0.0.1:3999" >> "$GITHUB_ENV"
+          echo "PULSE_TEST_JWT=$(node scripts/test-token.mjs "$JWT_SECRET")" >> "$GITHUB_ENV"
+
+      - run: npm test

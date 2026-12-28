@@ -1,0 +1,10 @@
+name: Idea
+description: Suggest something new or a change
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do, and what stops you today?
+      description: This page is public. Leave out personal data, such as your vehicle number or location.
+    validations:
+      required: true
