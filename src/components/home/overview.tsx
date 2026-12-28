@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useI18n } from "../language";
 import { RawData } from "../raw-data";
 import type { OverviewResponse } from "./requests";
@@ -12,7 +12,8 @@ function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="col-span-full mt-4 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{children}</h2>;
 }
 
-export function Overview({ data, searches }: { data: OverviewResponse; searches: number }) {
+/** Below the first screen and heavy to draw: only when what it shows changes. */
+export const Overview = memo(function Overview({ data, searches }: { data: OverviewResponse; searches: number }) {
   const { t } = useI18n();
   const rt = data.realtime;
   return (
@@ -41,4 +42,4 @@ export function Overview({ data, searches }: { data: OverviewResponse; searches:
       ) : null}
     </div>
   );
-}
+});

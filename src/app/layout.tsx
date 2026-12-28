@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { AnalyticsRoot } from "@/components/analytics";
 import { LanguageProvider } from "@/components/language";
 import { Scene } from "@/components/scene";
+import { HERO_BOOT } from "@/components/hero-boot";
 import { PRIVATE_BOOT } from "@/components/privacy-boot";
 import { THEME_BOOT } from "@/components/theme-boot";
 import { LANG_COOKIE, LOCALE, PAGE_LANG, isLang, pair, pickLang, type Lang } from "@/lib/i18n/lang";
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: PRIVATE_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: HERO_BOOT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <Scene />

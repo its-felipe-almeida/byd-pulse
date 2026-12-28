@@ -34,9 +34,22 @@ export function onConsentChange(cb: () => void): () => void {
 type Sdk = typeof import("firebase/analytics");
 let started: Promise<{ sdk: Sdk; analytics: Analytics } | null> | null = null;
 
+/** Google's script is heavy for a phone: it waits for the page to load and for a free moment, three seconds at most after that. */
+const calm = () =>
+  new Promise<void>((done) => {
+    const wait = () => ("requestIdleCallback" in window ? requestIdleCallback(() => done(), { timeout: 3000 }) : setTimeout(done, 1000));
+    if (document.readyState === "complete") wait();
+    else window.addEventListener("load", wait, { once: true });
+  });
+
 /** Downloads and starts Firebase the first time it is needed, always after consent. */
 function start() {
   started ??= (async () => {
+    await calm();
+    if (consent() !== "granted") {
+      started = null; // refused meanwhile: nothing was downloaded, and a new yes starts again
+      return null;
+    }
     const [{ initializeApp }, sdk] = await Promise.all([import("firebase/app"), import("firebase/analytics")]);
     if (!(await sdk.isSupported())) return null;
     sdk.setConsent({ analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });

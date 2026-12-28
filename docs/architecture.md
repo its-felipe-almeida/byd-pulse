@@ -233,6 +233,8 @@ There are two themes. The light one has white cards and navy text over a still g
 - `desk:` is the 1100 px breakpoint. Above it there is a sidebar, below it a bottom bar.
 - `.glass` is for cards over the glow. `.btn` is the main button of a page, with `<ButtonDot />` inside. `.pop` is opaque, for things that float above content.
 - Animations respect `prefers-reduced-motion`.
+- On a phone, Home keeps room from the start for the texts that come with the car's data, so that the cards below don't move. [`hero-boot.ts`](../src/components/hero-boot.ts) remembers, in the browser, the height they had last time.
+- The long parts of Home and History are drawn in small steps (`useDeferredValue` and `startTransition`), so that a slow phone answers to touches meanwhile. Keep it so when changing where their data is stored.
 
 To add a photo: darken it, save it as WebP 1200 pixels wide, put it in `src/assets/backgrounds`, add it to the list in `scene.tsx`, and credit the author in `CREDITS.md`.
 

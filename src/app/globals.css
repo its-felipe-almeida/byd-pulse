@@ -527,6 +527,12 @@ option {
   gap: calc(14 * var(--u));
   padding: calc(26 * var(--u)) calc(18 * var(--u)) calc(26 * var(--u));
 }
+/* Room for what comes with the car's data: the height of the last time on this phone (components/hero-boot.ts) or, the first time, the usual one. */
+@media (max-width: 1099.98px) {
+  .hero-wait {
+    min-height: var(--hero-h, calc(268 * var(--u)));
+  }
+}
 .chip {
   position: relative;
   display: inline-flex;

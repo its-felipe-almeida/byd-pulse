@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import { str } from "@/lib/format";
 import { Hero } from "./hero";
@@ -34,6 +34,9 @@ export function Dashboard() {
     box?.scrollIntoView();
     box?.querySelector("input")?.focus({ preventScroll: true });
   }, [searches]);
+
+  // Drawn in small steps after the first screen, so that a slow phone answers to touches meanwhile.
+  const details = useDeferredValue(data);
 
   const noCars = vehicles !== null && !vehicles.length;
   const vehicle = data?.vehicle ?? vehicles?.find((v) => v.vin === vin) ?? null;
@@ -106,7 +109,7 @@ export function Dashboard() {
             </EmptyState>
           </Card>
         ) : null}
-        {data ? <Overview data={data} searches={searches} /> : null}
+        {details ? <Overview data={details} searches={searches} /> : null}
       </main>
       <Footer />
       <LiveToast ev={toast} onDone={clearToast} />

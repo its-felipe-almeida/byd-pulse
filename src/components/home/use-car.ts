@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
@@ -198,7 +198,7 @@ export function useCar() {
     let live = true;
     getJson<HistoryReport & { error?: Said }>(`/api/history/${encodeURIComponent(vin)}`)
       .then((res) => {
-        if (live && !res.error) setReport(res);
+        if (live && !res.error) startTransition(() => setReport(res));
       })
       .catch(() => {}); // the hero shows its empty states
     return () => {

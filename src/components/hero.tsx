@@ -2,7 +2,7 @@
 
 import type { Said } from "@/lib/i18n/message";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Json, VehicleOverview } from "@/lib/byd/types";
 import type { HistoryReport } from "@/lib/history/types";
 import { chargeLimit, chargeStatus, num, str } from "@/lib/format";
@@ -10,6 +10,7 @@ import type { I18n } from "@/lib/i18n";
 import { ChargeEta, doneClock, useChargeView } from "./charge-eta";
 import { BatteryCurve } from "./battery-curve";
 import { ChargeSimulator } from "./charge-simulator";
+import { saveHeroHeight } from "./hero-boot";
 import { useAdminHint } from "./nav";
 import { IconAlert, IconBattery, IconBolt, IconCar, IconChevron, IconGauge, IconLeaf, IconOdometer, IconPlug, IconRoute, IconThermo } from "./icons";
 import { useI18n } from "./language";
@@ -91,6 +92,19 @@ export function Hero({
   const charge = useChargeView(data, report);
   const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge, loc), loc) : error ? [t("No data", "Sem dados"), t("from the car", "do carro")] : [t("Connecting", "A ligar"), t("to your car", "ao teu carro")];
   const first = data ? 0.1 : 0.56;
+  const texts = useRef<HTMLDivElement>(null);
+  // The last texts come a moment after the data, and some only when the car has answered: the room is kept until then.
+  const complete = !!data && !!report && !loading;
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (settled) {
+      if (texts.current) saveHeroHeight(texts.current.offsetHeight);
+      return;
+    }
+    if (!complete) return;
+    const id = setTimeout(() => setSettled(true), 500);
+    return () => clearTimeout(id);
+  }, [complete, settled]);
   const facts = [
     summary.ok.length ? `${summary.ok.join(", ")}.` : null,
     s.inside !== null ? t(`Cabin at ${fmt(s.inside, "°C", 0)}.`, `Interior a ${fmt(s.inside, "°C", 0)}.`) : null,
@@ -107,7 +121,7 @@ export function Hero({
 
   return (
     <section aria-label={t("Current state of the car", "Estado atual do carro")} className="stage">
-      <div className="hero">
+      <div ref={texts} className={settled || error ? "hero" : "hero hero-wait"}>
         <div className="flex flex-wrap gap-2">
           {travelling ? (
             <Link href="/settings" className="chip chip-travel a-rise" style={d(0.4)} data-testid="travel-note" title={t("There are no automatic readings. Press to open Settings and turn Travel Mode off.", "Não há leituras automáticas. Carrega para abrires as Definições e desligares o Modo Viagem.")}>

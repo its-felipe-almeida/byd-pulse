@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { periodLabel } from "@/lib/history/period";
@@ -59,14 +59,17 @@ export function History() {
         .then((r) => r.json())
         .then((res: HistoryReport & { error?: Said }) => {
           if (res.error) throw new Failure(res.error);
-          setReport(res);
-          setError(null);
+          // Long lists and charts: drawn in small steps, so that a slow phone answers to touches meanwhile.
+          startTransition(() => {
+            setReport(res);
+            setError(null);
+          });
         })
         .catch((e: Error) => {
           track("load_error", { page: "history" });
           setError(problem(e));
         })
-        .finally(() => setLoading(false));
+        .finally(() => startTransition(() => setLoading(false)));
     void load();
   }, [vin, reloadKey, period]);
   // Only while the live stream is down: new readings arrive through it otherwise.

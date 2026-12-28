@@ -42,6 +42,7 @@ The **Integrations** card says whether everything is working. It combines two ch
 Google Analytics stores cookies that the dashboard doesn't need, so Portuguese law (article 5 of Lei n.º 41/2004) requires consent first.
 
 - The question appears after login, with **Decline** and **Accept** looking the same. Until there is an answer, nothing is loaded or sent.
+- Google's script is only downloaded after the page has loaded and the browser is free, so that it doesn't slow the page down.
 - The answer stays in each browser (`byd-analytics`, in `localStorage`). You can change it in **Settings → Privacy**.
 - When you turn it off, sending stops at once, and the `_ga` cookies and the Firebase identifier are deleted from that browser. What was already sent stays in Google Analytics.
 - Google signals and ad personalisation are turned off in the code.
