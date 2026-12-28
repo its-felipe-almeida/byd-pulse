@@ -13,7 +13,7 @@ import { startMotion } from "./landing-motion";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
 import { PhoneDemo } from "./phone-demo";
-import { useDark } from "./theme";
+import { ThemeButton, useDark } from "./theme";
 import { ButtonDot, Card, Kpi, Segmented } from "./ui";
 import "./landing.css";
 
@@ -207,6 +207,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
               </a>
             ))}
           </nav>
+          <ThemeButton />
           <LanguageSwitch short />
           <div className="lp-navcta" inert={!button}>
             <Enter signedIn={signedIn}>{signedIn ? t("Dashboard", "Painel") : t("Sign in", "Entrar")}</Enter>

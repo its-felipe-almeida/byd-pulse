@@ -11,6 +11,7 @@ import { problem } from "@/lib/i18n";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { IconLock } from "./icons";
 import { AppMark, Disclaimer } from "./nav";
+import { ThemeButton } from "./theme";
 import { ButtonDot, Notice, Segmented } from "./ui";
 import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
@@ -137,8 +138,9 @@ export function LoginForm() {
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <Title>{t("Sign in", "Entrar")}</Title>
       <div className="w-full max-w-md">
-        <div className="mb-6 flex justify-center">
+        <div className="mb-6 flex items-center justify-center gap-1.5">
           <LanguageSwitch />
+          <ThemeButton />
         </div>
         <div className="mb-7 flex flex-col items-center text-center">
           <Link href="/" aria-label={t("What BYD Pulse is", "O que é o BYD Pulse")}>

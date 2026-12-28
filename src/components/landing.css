@@ -413,3 +413,16 @@ html:has(.lp:not([style*="none"])) {
     height: 190vh;
   }
 }
+/* On narrow phones the button in the bar goes without its dot, to leave room for the theme and the language. */
+@media (max-width: 389.98px) {
+  .lp-navcta {
+    --cta: 82px;
+  }
+  .lp-nav .btn {
+    justify-content: center;
+    padding: 0;
+  }
+  .lp-nav .btn-dot {
+    display: none;
+  }
+}

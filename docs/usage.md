@@ -177,7 +177,7 @@ The first card. It sets the [language of the pages](#language) in this browser, 
 
 ### Theme
 
-Right after the language. Choose **Light**, **Dark** or **System**, which follows your phone or computer and is what everyone starts with. It applies at once, on every page, and only in this browser. The public page and the login page use the same choice.
+Right after the language. Choose **Light**, **Dark** or **System**, which follows your phone or computer and is what everyone starts with. It applies at once, on every page, and only in this browser. The public page and the login page use the same choice, and have a sun or moon button at the top that changes between light and dark.
 
 ### See without administrator access
 
