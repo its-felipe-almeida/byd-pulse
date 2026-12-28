@@ -166,7 +166,7 @@ These documents are in English only.
 
 Only the public page can appear in search results. It has one address per language, `/` and `/pt`, because a search engine sends no cookie and would otherwise only ever see the English one. [`site.ts`](../src/lib/site.ts) has everything they read: title, description, the link between the two addresses, the card for shared links, and the same facts in schema.org form. If the site's address changes, change `SITE` there.
 
-- `publicPage()`, in `proxy.ts`, sends each visitor to the address of their language. A choice saved in the browser wins over the address.
+- `publicPage()`, in `proxy.ts`, sends each visitor to the address of their language. A choice saved in the browser wins over the address. It also tells the page whether the visitor is signed in, which decides where its buttons lead.
 - Every other page says `noindex`: in the layout, and in a header set in `next.config.ts`. The login page is included on purpose, because it asks for a BYD password and people should arrive at it from the page that explains why. A new public page needs its own `robots` metadata and a place in [`sitemap.ts`](../src/app/sitemap.ts).
 - [`robots.ts`](../src/app/robots.ts) only blocks `/api/`. Private pages aren't listed there, because a search engine that can't ask for a page never reads its `noindex`.
 - The pictures for shared links are `public/share-en.jpg` and `share-pt.jpg`. Make them again if the look of the Home page changes much.

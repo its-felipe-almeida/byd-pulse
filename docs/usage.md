@@ -4,11 +4,11 @@ What each page shows and how to read the values. To change how it behaves, see [
 
 ## The public page (`/` and `/pt`)
 
-The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, what to know before giving it a BYD password, and that the code is open for anyone to run on their own computer. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Home.
+The site's address opens a page that explains BYD Pulse: what it shows, that it is free, how to start, what to know before giving it a BYD password, and that the code is open for anyone to run on their own computer. It says when registration is closed, like the login page. If you are signed in, its buttons open the dashboard instead of asking you to sign in.
 
 It has an address for each language: `/` in English and `/pt` in Portuguese. The dashboard sends you to the one for your [language](#language). A link to `/pt` opens in Portuguese unless you chose English in this browser.
 
-What it shows of the app is of a made-up car. The charts are the app's own: move the mouse or your finger over them to see the details. The logo on the login page leads there.
+What it shows of the app is of a made-up car. The charts are the app's own: move the mouse or your finger over them to see the details. The logo on the login page and in the sidebar leads there, and so does *About BYD Pulse* at the bottom of every page.
 
 ## Signing in and out
 

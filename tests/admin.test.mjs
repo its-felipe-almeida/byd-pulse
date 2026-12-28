@@ -43,7 +43,7 @@ test("without BYD_OWNER_EMAIL, the owner opens Administração and nobody else d
   assert.equal((await app.request("/api/people", { cookie: rui, headers: { cookie: `byd_session=${rui}; byd_admin=1` } })).status, 403);
 });
 
-test("the site's address explains the dashboard to visitors, and takes who is signed in to it", async () => {
+test("the site's address explains the dashboard to visitors and to who is signed in", async () => {
   const at = (cookie) => fetch(`${app.url}/`, { redirect: "manual", headers: cookie ? { cookie: `byd_session=${cookie}` } : {} });
   // An old or made-up session is a visitor too.
   for (const cookie of [null, "made-up"]) {
@@ -52,8 +52,8 @@ test("the site's address explains the dashboard to visitors, and takes who is si
     assert.match(await r.text(), /BYD Pulse/);
   }
   const r = await at(rui);
-  assert.equal(r.status, 307);
-  assert.equal(new URL(r.headers.get("location"), app.url).pathname, "/home");
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /Open the dashboard/);
   const home = await fetch(`${app.url}/home`, { redirect: "manual" });
   assert.equal(new URL(home.headers.get("location"), app.url).pathname, "/login");
 });

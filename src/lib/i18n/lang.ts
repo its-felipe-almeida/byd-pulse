@@ -48,3 +48,5 @@ export const pickLang = (saved: unknown, accept: string | null | undefined): Lan
 export const PUBLIC_PAGE: Record<Lang, string> = { en: "/", pt: "/pt" };
 /** Set by proxy.ts on the request for a public page: its address decides the language. */
 export const PAGE_LANG = "x-byd-page-lang";
+/** Set by proxy.ts in the same way when the visitor of a public page is signed in: its buttons then lead to the dashboard. */
+export const PAGE_SIGNED_IN = "x-byd-signed-in";

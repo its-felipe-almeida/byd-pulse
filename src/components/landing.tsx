@@ -106,10 +106,10 @@ function Letters({ text, accent }: { text: string; accent?: string }) {
   );
 }
 
-/** The way in. */
-function Enter({ large, children }: { large?: boolean; children: string }) {
+/** The way in: to the dashboard, or to the login page first. */
+function Enter({ large, signedIn, children }: { large?: boolean; signedIn: boolean; children: string }) {
   return (
-    <Link href="/login" className={large ? "btn btn-lg" : "btn"}>
+    <Link href={signedIn ? "/home" : "/login"} className={large ? "btn btn-lg" : "btn"}>
       <span>{children}</span>
       <ButtonDot />
     </Link>
@@ -119,20 +119,21 @@ function Enter({ large, children }: { large?: boolean; children: string }) {
 const delay = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 
 /**
- * The site's address, for whoever is not signed in: what the dashboard is, that it is free, and what to know before
+ * The site's address: what the dashboard is, that it is free, and what to know before
  * giving it a BYD password. What it shows of the app is drawn live, with a made-up car (lib/demo.ts).
  */
-export function Landing() {
+export function Landing({ signedIn }: { signedIn: boolean }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(true);
 
   // The same question as the login page. Without an answer nothing changes: the server refuses by itself.
   useEffect(() => {
+    if (signedIn) return;
     fetch("/api/auth/login", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { open?: boolean } | null) => setOpen(j?.open !== false))
       .catch(() => {});
-  }, []);
+  }, [signedIn]);
 
   const root = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -164,8 +165,14 @@ export function Landing() {
     ["code", t("Open code", "Código aberto")],
   ];
 
-  const enter = <Enter large>{t("Sign in with your BYD account", "Entrar com a conta BYD")}</Enter>;
-  const places = open
+  const enter = (
+    <Enter large signedIn={signedIn}>
+      {signedIn ? t("Open the dashboard", "Abrir o painel") : t("Sign in with your BYD account", "Entrar com a conta BYD")}
+    </Enter>
+  );
+  const places = signedIn
+    ? t("You are signed in.", "Tens a sessão iniciada.")
+    : open
     ? t("Free. Currently open to users in Portugal.", "Grátis. Atualmente aberto a utilizadores em Portugal.")
     : t("Registration is closed for now. If you already have an account, sign in as usual.", "O registo está fechado de momento. Se já tens conta, entra como sempre.");
 
@@ -188,7 +195,7 @@ export function Landing() {
           <canvas data-lp="glow" width={96} height={60} />
         </div>
 
-        <header className={button ? "lp-nav on" : "lp-nav"}>
+        <header className={button ? "lp-nav on" : "lp-nav"} style={signedIn ? ({ "--cta": "138px" } as CSSProperties) : undefined}>
           <span className="lp-brand">
             <AppMark />
             <span className="max-[439px]:sr-only">BYD Pulse</span>
@@ -202,7 +209,7 @@ export function Landing() {
           </nav>
           <LanguageSwitch short />
           <div className="lp-navcta" inert={!button}>
-            <Enter>{t("Sign in", "Entrar")}</Enter>
+            <Enter signedIn={signedIn}>{signedIn ? t("Dashboard", "Painel") : t("Sign in", "Entrar")}</Enter>
           </div>
         </header>
 

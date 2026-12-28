@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pullDocs, unreachable } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
-import { LANG_COOKIE, PAGE_LANG, PUBLIC_PAGE, isLang, pair, pickLang, type Lang, type Pair } from "@/lib/i18n/lang";
+import { LANG_COOKIE, PAGE_LANG, PAGE_SIGNED_IN, PUBLIC_PAGE, isLang, pair, pickLang, type Lang, type Pair } from "@/lib/i18n/lang";
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
@@ -20,7 +20,7 @@ function basicPassword(header: string): string | null {
  * the browser's own. /pt is always Portuguese for whoever has not chosen, because the link that led there was in
  * Portuguese. Search engines send neither, so they get both addresses as they are.
  */
-function publicPage(request: NextRequest): NextResponse {
+function publicPage(request: NextRequest, signedIn: boolean): NextResponse {
   const { pathname, search } = request.nextUrl;
   const here: Lang = pathname === PUBLIC_PAGE.pt ? "pt" : "en";
   const saved = request.cookies.get(LANG_COOKIE)?.value;
@@ -28,6 +28,7 @@ function publicPage(request: NextRequest): NextResponse {
   if (lang !== here) return NextResponse.redirect(new URL(PUBLIC_PAGE[lang] + search, request.url), { headers: { "Cache-Control": "no-store" } });
   const headers = new Headers(request.headers);
   headers.set(PAGE_LANG, here);
+  headers.set(PAGE_SIGNED_IN, signedIn ? "1" : "0");
   return NextResponse.next({ request: { headers } });
 }
 
@@ -56,11 +57,11 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
   const open = PUBLIC.some((r) => r.test(pathname));
-  // The public page and the login page: whoever is signed in goes on to the dashboard.
+  // The public page tells whoever is signed in from the rest. The login page sends them on to the dashboard.
   const landing = pathname === PUBLIC_PAGE.en || pathname === PUBLIC_PAGE.pt;
   const front = landing || /^\/login\/?$/.test(pathname);
   // Visitors without a session see the public page without a question to Supabase, also when it can't be reached.
-  if (landing && !request.cookies.has(SESSION_COOKIE)) return publicPage(request);
+  if (landing && !request.cookies.has(SESSION_COOKIE)) return publicPage(request, false);
   let cloudError = cloudProblem();
   // Who is signed in comes from Supabase. Public files do not need it, and API routes check again by themselves.
   if (CLOUD && !cloudError && (!open || front)) {
@@ -70,6 +71,7 @@ export async function proxy(request: NextRequest) {
     });
   }
   if (cloudError || (!CLOUD && !server.ready)) {
+    if (landing) return publicPage(request, false);
     const problem = cloudError ?? server.problem ?? pair("The dashboard was updated. Stop the server (Ctrl+C) and start it again to finish.", "O painel foi atualizado. Para o servidor (Ctrl+C) e volta a arrancá-lo para concluir.");
     if (isApi) return NextResponse.json({ error: problem }, { status: 503 });
     return new NextResponse(say(problem), { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -81,10 +83,8 @@ export async function proxy(request: NextRequest) {
   if (open && !front) return NextResponse.next();
   const user = sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
 
-  if (front) {
-    if (user) return NextResponse.redirect(new URL("/home", request.url));
-    return landing ? publicPage(request) : NextResponse.next();
-  }
+  if (landing) return publicPage(request, !!user);
+  if (front) return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
   if (user) {
     const seen = asSeen(user, request.cookies.get(VIEW)?.value);
     const admin = isAdmin(seen);

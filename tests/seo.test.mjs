@@ -76,7 +76,9 @@ test("a visitor gets the language saved in the browser or, without one, the brow
     ["/pt", { ...PT, cookie: "byd_lang=en" }, "/"],
     ["/", { ...PT, cookie: "byd_lang=en" }, null],
     ["/", { ...PT, cookie: "byd_session=over" }, "/pt"],
-    ["/pt", { cookie: session }, "/home"],
+    ["/", { ...PT, cookie: session }, "/pt"],
+    ["/pt", { cookie: session }, null],
+    ["/login", { cookie: session }, "/home"],
   ];
   for (const [route, headers, to] of cases) {
     const r = await get(route, headers);
@@ -85,6 +87,19 @@ test("a visitor gets the language saved in the browser or, without one, the brow
   assert.match((await get("/login", PT)).html, /Entrar no BYD Pulse/);
   assert.match((await get("/login", { ...PT, cookie: "byd_lang=en" })).html, /Sign in to BYD Pulse/);
   assert.match((await get("/settings", { ...PT, cookie: session })).html, /<title>Definições · BYD Pulse<\/title>/);
+});
+
+test("the public page opens for whoever is signed in too, and leads to the dashboard", async () => {
+  const link = (html, to) => new RegExp(`<a class="btn btn-lg" href="${to}"`).test(html);
+  for (const [route, words] of [["/", /Open the dashboard/], ["/pt", /Abrir o painel/]]) {
+    const inside = await get(route, { cookie: session });
+    assert.deepEqual([inside.status, link(inside.html, "/home"), link(inside.html, "/login"), words.test(inside.html)], [200, true, false, true], route);
+    // Neither an old session nor a header of the visitor's own counts.
+    for (const headers of [{}, { cookie: "byd_session=over" }, { "x-byd-signed-in": "1" }]) {
+      const outside = await get(route, headers);
+      assert.deepEqual([outside.status, link(outside.html, "/home"), link(outside.html, "/login")], [200, false, true], `${route} ${JSON.stringify(headers)}`);
+    }
+  }
 });
 
 test("nothing but the public page may be kept by search engines", async () => {

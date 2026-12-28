@@ -6,7 +6,7 @@ import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
 import { str } from "@/lib/format";
-import { pair, type Pair } from "@/lib/i18n/lang";
+import { PUBLIC_PAGE, pair, type Pair } from "@/lib/i18n/lang";
 import { AUTHOR } from "@/lib/site";
 import { Title, useI18n } from "./language";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
@@ -36,12 +36,12 @@ export function viewAsOther(on: boolean) {
 
 /** White sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const admin = useAdminHint() || current === "admin";
   const sections = admin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
   return (
     <div className="sidebar a-side" style={{ "--d": ".05s" } as CSSProperties}>
-      <Link href="/home" className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} aria-label={t("BYD Pulse, home", "BYD Pulse, início")}>
+      <Link href={PUBLIC_PAGE[lang]} className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} title={t("About BYD Pulse", "Sobre o BYD Pulse")} aria-label={t("About BYD Pulse", "Sobre o BYD Pulse")}>
         <AppMark />
       </Link>
       <nav aria-label={t("Sections", "Secções")} style={{ "--icons": sections.length } as CSSProperties}>
@@ -205,11 +205,16 @@ export function Disclaimer() {
 }
 
 export function Footer() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <footer className="page mx-auto w-full max-w-7xl px-4 pb-28 pt-4 text-xs text-ink-3 sm:px-6 desk:max-w-none desk:pb-8">
       <Disclaimer />
       <p className="mt-1">{t("The data comes from BYD's cloud, a few minutes late.", "Os dados vêm da nuvem da BYD, com atraso de alguns minutos.")}</p>
+      <p className="mt-1">
+        <Link href={PUBLIC_PAGE[lang]} className="-my-2 inline-block py-2 text-ink-2 underline underline-offset-2 hover:text-ink">
+          {t("About BYD Pulse", "Sobre o BYD Pulse")}
+        </Link>
+      </p>
     </footer>
   );
 }
