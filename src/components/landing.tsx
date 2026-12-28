@@ -13,6 +13,8 @@ import stateEn from "@/assets/landing/state-en.webp";
 import statePt from "@/assets/landing/state-pt.webp";
 import statePhoneEn from "@/assets/landing/state-phone-en.webp";
 import statePhonePt from "@/assets/landing/state-phone-pt.webp";
+import { PUBLIC_PAGE } from "@/lib/i18n/lang";
+import { PUBLIC_TITLE } from "@/lib/site";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
 
@@ -57,6 +59,12 @@ export function Landing() {
       .catch(() => {});
   }, []);
 
+  // Each language has its address, so changing the language changes the address too, without loading the page again.
+  useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    if (pathname !== PUBLIC_PAGE[lang]) window.history.replaceState(null, "", PUBLIC_PAGE[lang] + search + hash);
+  }, [lang]);
+
   const enter = (className: string) => (
     <Link href="/login" className={`inline-flex min-h-12 items-center rounded-xl px-6 py-3 text-center text-base font-semibold transition hover:brightness-105 ${className}`}>
       {t("Sign in with your BYD account", "Entrar com a conta BYD")}
@@ -68,7 +76,7 @@ export function Landing() {
 
   return (
     <>
-      <Title />
+      <Title>{t(PUBLIC_TITLE)}</Title>
       <div className="relative overflow-hidden bg-[linear-gradient(90deg,rgba(4,18,27,.82),rgba(4,18,27,.45)_60%,rgba(4,18,27,.3))]">
         <header className={`${WIDTH} flex items-center justify-between gap-3 pt-[calc(1.25rem+env(safe-area-inset-top))]`}>
           <span className="flex min-w-0 items-center gap-3 font-semibold">

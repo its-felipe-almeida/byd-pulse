@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import { i18n } from "@/lib/i18n";
-import { DEFAULT_LANG, LANG_COOKIE, LOCALE, asLang } from "@/lib/i18n/lang";
+import { DEFAULT_LANG, LANG_COOKIE, LOCALE, pickLang } from "@/lib/i18n/lang";
 
 const never = () => () => {};
-const saved = () => asLang(document.cookie.split("; ").find((c) => c.startsWith(`${LANG_COOKIE}=`))?.slice(LANG_COOKIE.length + 1));
+const saved = () => pickLang(document.cookie.split("; ").find((c) => c.startsWith(`${LANG_COOKIE}=`))?.slice(LANG_COOKIE.length + 1), navigator.languages.join(","));
 
 /** Only when the layout itself breaks. It takes its place, so it has no styles and no LanguageProvider. */
 export default function GlobalError() {

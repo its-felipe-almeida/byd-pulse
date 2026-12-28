@@ -2,9 +2,11 @@
 
 What each page shows and how to read the values. To change how it behaves, see [Configuration](configuration.md).
 
-## The public page (`/`)
+## The public page (`/` and `/pt`)
 
 The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, and what to know before giving it a BYD password. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Now.
+
+It has an address for each language: `/` in English and `/pt` in Portuguese. The dashboard sends you to the one for your [language](#language). A link to `/pt` opens in Portuguese unless you chose English in this browser.
 
 Its pictures are of the app itself, with a made-up car. The logo on the login page leads there.
 
@@ -24,11 +26,11 @@ If you change your password in the BYD app, sign out and sign in again with the 
 
 ## Language
 
-The dashboard is in English and Portuguese. It opens in English until you choose otherwise, whatever language your browser uses.
+The dashboard is in English and Portuguese. Until you choose, it follows your browser: Portuguese if the browser prefers it, English for everything else.
 
 You can change it in three places: at the top of the public page, at the top of the login page, and in the **Language** card, the first one in Settings. The page changes at once, without reloading or contacting the car. Dates, numbers and prices follow the language too.
 
-This browser remembers the choice for 400 days, even after you sign out. Each person and each device has their own. Clearing the site's cookies takes it back to English.
+This browser remembers the choice for 400 days, even after you sign out. Each person and each device has their own. Clearing the site's cookies takes it back to the browser's language.
 
 Stored events and errors also appear in the language you chose. Some things stay as BYD sends them, in the account's language: messages from the app, recorded services and the text of BYD's own errors. The field names in **All data** aren't translated either.
 

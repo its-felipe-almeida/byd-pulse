@@ -34,7 +34,7 @@ flowchart LR
 
 | Page | Address | What it is for |
 |---|---|---|
-| **Public page** | `/` | What BYD Pulse is, for whoever is not signed in. It says it is free and what to know first |
+| **Public page** | `/`, `/pt` | What BYD Pulse is, for whoever is not signed in. It says it is free and what to know first |
 | **Now** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
 | **History** | `/history` | Charges, trips, consumption, costs and route maps |
 | **Events** | `/events` | A log of everything the server received from the car and from BYD, with filters |
@@ -42,7 +42,7 @@ flowchart LR
 | **Administration** | `/admin` | People with access, how the dashboard is running, integrations and space used in Supabase. Administrator only |
 | **Sign in** | `/login` | Sign in with the BYD app account |
 
-Pages open in English. You can change them to Portuguese in Settings or on the login page, and the browser remembers the choice. See [Language](docs/usage.md#language).
+Pages open in your browser's language if it is Portuguese, and in English otherwise. You can change them to Portuguese in Settings or on the login page, and the browser remembers the choice. See [Language](docs/usage.md#language).
 
 The dashboard only reads data. It doesn't lock the car, start the climate control or send it any other command.
 

@@ -71,7 +71,7 @@ The Mac's files **aren't deleted**. The dashboard on the Mac does stop opening, 
 5. Press **Deploy** and wait a few minutes.
 6. Press **Continue to Dashboard** and copy the address shown under **Domains**, such as `byd-pulse-xxxx.vercel.app`.
 
-If you change the domain later, publish again (**Redeploy**). Until then, the new address answers "Address not allowed".
+If you change the domain later, change `SITE` in [`src/lib/site.ts`](../src/lib/site.ts) too and publish again (**Redeploy**). Until then, the new address answers "Address not allowed".
 
 Open that address and sign in with your BYD app e-mail and password. The password is compared with the one already sent, so signing in doesn't make a new BYD login. Check that History has your trips and charges.
 

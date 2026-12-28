@@ -2,18 +2,34 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pullDocs } from "@/lib/cloud/mirror";
 import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
-import { LANG_COOKIE, asLang } from "@/lib/i18n/lang";
+import { LANG_COOKIE, PAGE_LANG, PUBLIC_PAGE, isLang, pickLang, type Lang } from "@/lib/i18n/lang";
 import { serverText } from "@/lib/i18n/server-text";
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
 /** Pages and files anyone may open: the public page, the login page and what it needs. /api/cron asks for its own secret. */
-const PUBLIC = [/^\/$/, /^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/];
+const PUBLIC = [/^\/(pt)?$/, /^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/, /^\/share-(en|pt)\.jpg$/, /^\/(robots\.txt|sitemap\.xml)$/];
 
 function basicPassword(header: string): string | null {
   if (!header.startsWith("Basic ")) return null;
   return Buffer.from(header.slice(6), "base64").toString("utf8").split(":").slice(1).join(":");
+}
+
+/**
+ * The public page, at the address of the visitor's language: the one saved in this browser or, without a choice,
+ * the browser's own. /pt is always Portuguese for whoever has not chosen, because the link that led there was in
+ * Portuguese. Search engines send neither, so they get both addresses as they are.
+ */
+function publicPage(request: NextRequest): NextResponse {
+  const { pathname, search } = request.nextUrl;
+  const here: Lang = pathname === PUBLIC_PAGE.pt ? "pt" : "en";
+  const saved = request.cookies.get(LANG_COOKIE)?.value;
+  const lang = here === "pt" && !isLang(saved) ? "pt" : pickLang(saved, request.headers.get("accept-language"));
+  if (lang !== here) return NextResponse.redirect(new URL(PUBLIC_PAGE[lang] + search, request.url), { headers: { "Cache-Control": "no-store" } });
+  const headers = new Headers(request.headers);
+  headers.set(PAGE_LANG, here);
+  return NextResponse.next({ request: { headers } });
 }
 
 /**
@@ -26,7 +42,7 @@ function basicPassword(header: string): string | null {
  */
 export async function proxy(request: NextRequest) {
   // Answers read as they are, without a page to translate them.
-  const say = (text: string) => serverText(asLang(request.cookies.get(LANG_COOKIE)?.value), text);
+  const say = (text: string) => serverText(pickLang(request.cookies.get(LANG_COOKIE)?.value, request.headers.get("accept-language")), text);
   if (!hostAllowed(request.headers)) return new NextResponse(say("Endereço não permitido"), { status: 421 });
 
   const basic = process.env.DASHBOARD_PASSWORD;
@@ -42,9 +58,10 @@ export async function proxy(request: NextRequest) {
   const isApi = pathname.startsWith("/api/");
   const open = PUBLIC.some((r) => r.test(pathname));
   // The public page and the login page: whoever is signed in goes on to the dashboard.
-  const front = /^\/(login\/?)?$/.test(pathname);
+  const landing = pathname === PUBLIC_PAGE.en || pathname === PUBLIC_PAGE.pt;
+  const front = landing || /^\/login\/?$/.test(pathname);
   // Visitors without a session see the public page without a question to Supabase, also when it can't be reached.
-  if (pathname === "/" && !request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  if (landing && !request.cookies.has(SESSION_COOKIE)) return publicPage(request);
   let cloudError = cloudProblem();
   // Who is signed in comes from Supabase. Public files do not need it, and API routes check again by themselves.
   if (CLOUD && !cloudError && (!open || front)) {
@@ -66,7 +83,8 @@ export async function proxy(request: NextRequest) {
   const user = sessionUser(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (front) {
-    return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
+    if (user) return NextResponse.redirect(new URL("/home", request.url));
+    return landing ? publicPage(request) : NextResponse.next();
   }
   if (user) {
     const seen = asSeen(user, request.cookies.get(VIEW)?.value);

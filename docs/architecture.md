@@ -122,7 +122,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Settings page, generated from `schema.ts` |
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
 | [`people-card.tsx`](../src/components/people-card.tsx) | People card, in Administration |
-| [`landing.tsx`](../src/components/landing.tsx) | Public page at the site's address, with pictures from `src/assets/landing` |
+| [`landing.tsx`](../src/components/landing.tsx), [`public-page.tsx`](../src/components/public-page.tsx) | Public page at the site's address, with pictures from `src/assets/landing` |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Login form |
 | [`live.tsx`](../src/components/live.tsx) | Real-time connection, events panel and readable field names |
 | [`nav.tsx`](../src/components/nav.tsx) | Sidebar, header, footer, and redirecting when the session ends |
@@ -153,11 +153,20 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 
 The server writes only in Portuguese because some of that text is stored: the events and each person's last error. It is translated when shown, so nothing stored changes, and old texts appear in English too.
 
-The language is in the `byd_lang` cookie, which the layout reads before drawing the page, so it already arrives in the right language. The English is British (day before month, 24-hour clock). Logic never compares displayed text: it uses BYD's codes, not words like "Open".
+The chosen language is in the `byd_lang` cookie. Without it, `pickLang()` uses the language the browser asks for (`Accept-Language`), and English if it asks for neither. The layout reads this before drawing the page, so it already arrives in the right language. The English is British (day before month, 24-hour clock). Logic never compares displayed text: it uses BYD's codes, not words like "Open".
 
 `tests/i18n.test.mjs` fails if a text exists in only one language, if the two versions have different values, or if a server text has no translation.
 
 These documents are in English only.
+
+### Search engines
+
+Only the public page can appear in search results. It has one address per language, `/` and `/pt`, because a search engine sends no cookie and would otherwise only ever see the English one. [`site.ts`](../src/lib/site.ts) has everything they read: title, description, the link between the two addresses, the card for shared links, and the same facts in schema.org form. If the site's address changes, change `SITE` there.
+
+- `publicPage()`, in `proxy.ts`, sends each visitor to the address of their language. A choice saved in the browser wins over the address.
+- Every other page says `noindex`: in the layout, and in a header set in `next.config.ts`. The login page is included on purpose, because it asks for a BYD password and people should arrive at it from the page that explains why. A new public page needs its own `robots` metadata and a place in [`sitemap.ts`](../src/app/sitemap.ts).
+- [`robots.ts`](../src/app/robots.ts) only blocks `/api/`. Private pages aren't listed there, because a search engine that can't ask for a page never reads its `noindex`.
+- The pictures for shared links are `public/share-en.jpg` and `share-pt.jpg`. Make them again if the look of the Now page changes much.
 
 ## How data moves
 
@@ -207,7 +216,7 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 | The time of each reading is the car's | It may be received much later |
 | Only readings that change something, or one per hour, go into the history | Keeps the file small |
 | Raw replies stay on disk and out of memory | They make it possible to look into old trips without weighing on the server |
-| The interface is in English by default, and in European Portuguese. Addresses are in English | Old Portuguese addresses are redirected in `next.config.ts` |
+| The interface is in European Portuguese for browsers that prefer Portuguese, and in English for the rest. Addresses are in English | Old Portuguese addresses are redirected in `next.config.ts` |
 | Anyone with a car in their BYD account can register, but only up to 10 accounts | Each person adds requests to BYD from the same servers, and uses part of the free plans |
 | A damaged `users.json` closes the dashboard | Read as empty, it would make the next person to sign in the owner |
 | Analytics only sends values from a fixed list, and only after consent | The dashboard has positions, number plates and e-mails, which can't go to Google |
