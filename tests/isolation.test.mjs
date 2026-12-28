@@ -99,8 +99,10 @@ test("two people with the same car keep separate readings, history and events", 
   assert.doesNotMatch(e.text, /MARCA/, "raw fields are only for the administrator");
   assert.equal(e.json.vehicle.autoAlias, `carro de ${EVA}`);
   assert.equal(e.json.realtime.elecPercent, 41);
-  const log = await app.request(`/api/events/${CAR_A}`, { cookie: eva });
-  assert.ok(log.json.events.length > 0);
+  const log = await app.listen(CAR_A, eva);
+  await until(() => log.text.includes("\n\n"), "registo em direto");
+  log.stop();
+  assert.match(log.text, /"event":"refresh"/);
   assert.doesNotMatch(log.text, /MARCA/);
 });
 

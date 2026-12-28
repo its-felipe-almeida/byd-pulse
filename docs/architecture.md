@@ -48,7 +48,7 @@ On Vercel, the reading route (**Refresh**) also goes through `cloud/car.ts`, whi
 `data/users.json` says who uses the dashboard. Its `allowed` list is no longer used, and is only there because older versions need it. Everything else about each person is in `data/users/<id>/` and, in memory, in `userState(id, …)`.
 
 - **The person always comes from the cookie.** `currentUser()` or `vehicleParam()` returns them, and every server function receives that `UserId` explicitly. There is no global "current" account that some part could use by mistake. `UserId` is its own type: passing a VIN in its place doesn't compile.
-- **`isAdmin()` decides who the administrator is**, in `registry.ts`: the `BYD_OWNER_EMAIL` account or, without that variable, the owner. It is checked in `proxy.ts`, in [`src/app/admin/page.tsx`](../src/app/admin/page.tsx), in `/api/people` and in `/api/integrations`. The `byd_admin` cookie gives access to nothing. With the `byd_view` cookie (**See without administrator access**), `asSeen()`, in `session.ts`, makes the administrator an ordinary person for that request, so `isAdmin()` says no. It can only take access away.
+- **`isAdmin()` decides who the administrator is**, in `registry.ts`: the `BYD_OWNER_EMAIL` account or, without that variable, the owner. It is checked in `proxy.ts`, in [`src/app/admin/page.tsx`](../src/app/admin/page.tsx), in [`src/app/events/page.tsx`](../src/app/events/page.tsx), in `/api/people`, in `/api/integrations` and in `/api/events`. The `byd_admin` cookie gives access to nothing. With the `byd_view` cookie (**See without administrator access**), `asSeen()`, in `session.ts`, makes the administrator an ordinary person for that request, so `isAdmin()` says no. It can only take access away.
 - **The car must belong to the caller's account.** Two people who share the same car in BYD have separate readings, history and events.
 - **Each person has their own BYD client, recording and MQTT connection.** Logins go through a shared queue, because BYD sees them all coming from the same address.
 - **Someone who has been removed doesn't get a folder again.** `prepareUserDir` refuses to write for anyone no longer on the list.
@@ -119,7 +119,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`charge-eta.tsx`](../src/components/charge-eta.tsx) | Estimated times during a charge, on the first screen |
 | [`charge-simulator.tsx`](../src/components/charge-simulator.tsx) | **Estimate charge**: how long a charge would take, when the car isn't charging |
 | [`history.tsx`](../src/components/history.tsx) | History page. Its parts are in [`history/`](../src/components/history): charges, trips, period, prices and the readings of a trip |
-| [`events-page.tsx`](../src/components/events-page.tsx) | Events page |
+| [`events-page.tsx`](../src/components/events-page.tsx) | Events page, administrator only |
 | [`settings-page.tsx`](../src/components/settings-page.tsx) | Settings page, generated from `schema.ts` |
 | [`admin-page.tsx`](../src/components/admin-page.tsx) | Administration page: summary, people, system and integrations |
 | [`people-card.tsx`](../src/components/people-card.tsx) | People card, in Administration |

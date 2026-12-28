@@ -143,7 +143,7 @@ Try later, or wake the car with the official app.
 
 ### Trips or charges are missing
 
-- Check in Administration that you are being recorded (**Recording**), and look at the last error. People who aren't administrators can see failures on the Events page.
+- Check in Administration that you are being recorded (**Recording**), and look at the last error. Each failed check is also on the Events page, for the administrator's own car.
 - Check that [Travel Mode](usage.md#travel-mode) isn't on, and wasn't on at the time.
 - On Vercel, check that the cron-job.org job is active.
 - On a computer, the server may have been stopped, or the computer asleep.

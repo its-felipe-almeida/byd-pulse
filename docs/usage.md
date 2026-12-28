@@ -108,7 +108,7 @@ If part of the reading fails, only the matching card shows the error.
 
 ### Buttons at the top
 
-Search all data (administrator only), open the live events panel, and refresh. If the account has more than one car, there is also a car selector.
+Search all data and open the live events panel (both administrator only), and refresh. If the account has more than one car, there is also a car selector.
 
 The dot on the bell shows the connection between the page and the server: green is connected (on Vercel, "Updated on opening"), yellow is connecting, red is no connection.
 
@@ -134,9 +134,9 @@ When BYD doesn't answer, the page still opens with the stored data and says ther
 
 ## Events (`/events`)
 
-Lists what the server received or did, with search, period, source, type, and filters for changes and errors. Two options are for the administrator only: **See received data**, on each event, shows what BYD sent, and **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
+For the administrator only, with their own car. Other people don't see its icon in the menu nor the bell on Home and History and, if they open the address, go to Home.
 
-Other people don't get events that are only useful for diagnosis (the MQTT connection, messages that couldn't be read) or changes in fields that have no readable name. They see errors in plain words, without BYD's codes.
+Lists what the server received or did, with search, period, source, type, and filters for changes and errors. **See received data**, on each event, shows what BYD sent, and **Export JSON** downloads the filtered events. The file may contain the VIN and the location, so be careful who you share it with.
 
 Each event has a source label, which is also a filter:
 
@@ -181,7 +181,7 @@ Right after the language. Choose **Light**, **Dark** or **System**, which follow
 
 ### See without administrator access
 
-For the administrator only, right after the theme. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration doesn't open.
+For the administrator only, right after the theme. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration and Events don't open.
 
 - It only applies to this browser.
 - What you change while it is on is real.
@@ -199,7 +199,7 @@ The last card. **Contact the developer** opens the contact form at [felipealmeid
 
 For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Home.
 
-A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the readings of each trip, the JSON buttons, the data received with each event, the technical settings, and details such as the T-Box version and alert numbers. Other people don't get those options, and the server doesn't send them that data. To check what they see, use [See without administrator access](#see-without-administrator-access).
+A **violet shield** marks what only the administrator sees, on every page: the menu icons of Events and Administration, the live events, the search in all data, **All data**, the readings of each trip, the JSON buttons, the data received with each event, the technical settings, and details such as the T-Box version and alert numbers. Other people don't get those options, and the server doesn't send them that data. To check what they see, use [See without administrator access](#see-without-administrator-access).
 
 - **Summary**: registered people, people being recorded now, and free places for new accounts.
 - **People**: who has access, since when, how many cars they have, their last check and the space their history takes. **Travel Mode** means that the person turned automatic readings off, not that something is wrong. This is where you [remove someone](#more-than-one-person) and delete the files of the previous version.

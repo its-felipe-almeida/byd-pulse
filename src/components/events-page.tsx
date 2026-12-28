@@ -20,7 +20,7 @@ const PAGE = 100;
 const SELECT =
   "h-10 w-full rounded-lg bg-surface-1 px-3 text-sm text-ink ring-1 ring-inset ring-line focus:outline-none focus:ring-2 focus:ring-accent sm:w-auto";
 
-/** Full event log with filters: every BYD push, check, refresh and connection event the server stored. */
+/** Full event log with filters: every BYD push, check, refresh and connection event the server stored. Only for the administrator. */
 export function EventsPage() {
   const loc = useI18n();
   const { fmt, say, t } = loc;
@@ -28,8 +28,6 @@ export function EventsPage() {
   const [vin, setVin] = useState<string | null>(null);
   const [stored, setStored] = useState<LiveEvent[] | null>(null);
   const [truncated, setTruncated] = useState(false);
-  /** The answer has BYD's payloads: only the administrator's, who may also export. */
-  const [raw, setRaw] = useState(false);
   const [error, setError] = useState<Said | null>(null);
   const [period, setPeriod] = useState<Period>("7d");
   const [source, setSource] = useState<string>("all");
@@ -60,11 +58,10 @@ export function EventsPage() {
     const since = PERIOD_MS[period] ? Date.now() - PERIOD_MS[period] : 0;
     fetch(`/api/events/${encodeURIComponent(vin)}?since=${since}`)
       .then((r) => r.json())
-      .then((res: { events: LiveEvent[]; truncated: boolean; raw?: boolean; error?: Said }) => {
+      .then((res: { events: LiveEvent[]; truncated: boolean; error?: Said }) => {
         if (res.error) throw new Failure(res.error);
         setStored(res.events);
         setTruncated(res.truncated);
-        setRaw(!!res.raw);
       })
       .catch((e: Error) => {
         track("load_error", { page: "events" });
@@ -140,22 +137,20 @@ export function EventsPage() {
       <main className="page page-top mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-6 sm:px-6 sm:pt-8 desk:max-w-none">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="page-title">{t("Events", "Eventos")}</h1>
+            <h1 className="page-title">{t("Events", "Eventos")} <AdminMark tag /></h1>
             <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-2">
               <StatusDot status={live.status} />
               {liveLabel(live.status, loc)} · {t("everything the server received from the car and from BYD", "tudo o que o servidor recebeu do carro e da BYD")}
             </p>
           </div>
-          {raw ? (
-            <button
-              onClick={exportJson}
-              disabled={!filtered.length}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-            >
-              <AdminMark />
-              {t("Export JSON", "Exportar JSON")}
-            </button>
-          ) : null}
+          <button
+            onClick={exportJson}
+            disabled={!filtered.length}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+          >
+            <AdminMark />
+            {t("Export JSON", "Exportar JSON")}
+          </button>
         </div>
 
         <div className="mb-4">

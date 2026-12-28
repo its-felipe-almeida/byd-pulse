@@ -266,10 +266,11 @@ export function liveLabel(status: LiveStatus, { t }: I18n) {
   return status === "open" ? t("Live", "Ao vivo") : status === "snapshot" ? t("Updated on opening", "Atualizado ao abrir") : status === "connecting" ? t("Connecting…", "A ligar…") : t("No connection", "Sem ligação");
 }
 
-/** Header button + slide-over panel with every event the server received. */
+/** Header button + slide-over panel with every event the server received. Only the administrator sees it, like the Events page. */
 export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEvent[]; status: LiveStatus; backlogMax?: number }) {
   const loc = useI18n();
   const { t } = loc;
+  const admin = useAdminHint();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(0);
   const last = events.length ? events[events.length - 1].id : 0;
@@ -278,6 +279,7 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
     setSeen(last);
     setOpen(false);
   }, [last]);
+  if (!admin) return null;
   return (
     <>
       <button
@@ -297,7 +299,9 @@ export function LiveEvents({ events, status, backlogMax = 0 }: { events: LiveEve
           <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold text-accent-ink">
             {unseen > 99 ? "99+" : unseen}
           </span>
-        ) : null}
+        ) : (
+          <AdminMark corner />
+        )}
       </button>
       {/* Portal: the blurred header would otherwise trap the fixed panel inside it. */}
       {open ? createPortal(<EventsPanel events={events} status={status} onClose={close} />, document.body) : null}

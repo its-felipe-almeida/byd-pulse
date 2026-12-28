@@ -16,13 +16,14 @@ export type Section = "live" | "history" | "events" | "settings" | "admin";
 const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = [
   { id: "live", href: "/home", label: pair("Home", "Home"), icon: <IconLive size={23} /> },
   { id: "history", href: "/history", label: pair("History", "Histórico"), icon: <IconChart size={23} /> },
-  { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} /> },
   { id: "settings", href: "/settings", label: pair("Settings", "Definições"), icon: <IconGear size={23} /> },
 ];
+/** In the menu of the administrator only, between History and Settings. The server refuses the page to everybody else. */
+const EVENTS_SECTION: (typeof SECTIONS)[number] = { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} className="text-admin" /> };
 const ADMIN_SECTION: (typeof SECTIONS)[number] = { id: "admin", href: "/admin", label: pair("Administration", "Administração"), icon: <IconAdmin size={23} className="text-admin" /> };
 
 const never = () => () => {};
-/** Whether to show Administration. The server refuses the page and its data to everybody else, whatever this says. */
+/** Whether to show Administration and Events. The server refuses the pages and their data to everybody else, whatever this says. */
 const useHint = (value: string) => useSyncExternalStore(never, () => document.cookie.split("; ").includes(`${ADMIN_HINT}=${value}`), () => false);
 export const useAdminHint = () => useHint("1");
 /** The administrator is seeing the dashboard as somebody who isn't. The menu shows nothing of it: only Settings does. */
@@ -34,11 +35,13 @@ export function viewAsOther(on: boolean) {
   window.location.reload();
 }
 
+const ADMIN_MENU = [...SECTIONS.slice(0, 2), EVENTS_SECTION, ...SECTIONS.slice(2), ADMIN_SECTION];
+
 /** White sidebar on wide screens; the same links become a bottom dock on phones and tablets. */
 function Sidebar({ current }: { current: Section }) {
   const { t, lang } = useI18n();
-  const admin = useAdminHint() || current === "admin";
-  const sections = admin ? [...SECTIONS, ADMIN_SECTION] : SECTIONS;
+  const admin = useAdminHint() || current === "admin" || current === "events";
+  const sections = admin ? ADMIN_MENU : SECTIONS;
   return (
     <div className="sidebar a-side" style={{ "--d": ".05s" } as CSSProperties}>
       <Link href={PUBLIC_PAGE[lang]} className="logo a-pop" style={{ "--d": ".26s" } as CSSProperties} title={t("About BYD Pulse", "Sobre o BYD Pulse")} aria-label={t("About BYD Pulse", "Sobre o BYD Pulse")}>
@@ -168,7 +171,7 @@ export function AppHeader({ current, hello, title = "BYD Pulse", children }: { c
   recordAppOpen(current);
   return (
     <>
-      <Title>{current === "live" ? undefined : t([...SECTIONS, ADMIN_SECTION].find((s) => s.id === current)!.label)}</Title>
+      <Title>{current === "live" ? undefined : t(ADMIN_MENU.find((s) => s.id === current)!.label)}</Title>
       {current === "live" ? null : <div className="scene-dim" aria-hidden />}
       <Sidebar current={current} />
       <header className="header">

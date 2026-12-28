@@ -24,7 +24,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 | `GET /api/vehicles/[vin]` | Full reading | Yes, unless cached |
 | `POST /api/vehicles/[vin]/realtime` | Light reading, not used at the moment | Yes. On Vercel, no |
 | `GET /api/live/[vin]` | Real-time events | No |
-| `GET /api/events/[vin]` | Stored events | No |
+| `GET /api/events/[vin]` | Stored events, administrator only | No |
 | `GET /api/history/[vin]` | History report | Only for the list of cars |
 | `GET /api/history/[vin]/readings` | Readings in a time range, administrator only | No |
 | `PUT /api/history/[vin]/trip-price` | kWh price of a trip | No |
@@ -109,7 +109,7 @@ A proxy in front of the dashboard must not buffer this answer. The `X-Accel-Buff
 
 ### `GET /api/events/[vin]?since=<ms>`
 
-Returns `{"total", "truncated", "raw", "events"}`, oldest to newest, 5000 at most. `raw` is `true` only for the administrator, and says whether the events carry BYD's payloads. Everyone else gets the same reduced events as in the live channel, and `total` counts only those. On Vercel it may return fewer, so that the answer fits in the 4.5 MB limit. The format is `LiveEvent`, in [`live/types.ts`](../src/lib/live/types.ts).
+Administrator only: everyone else gets `403`. Returns `{"total", "truncated", "events"}`, oldest to newest, 5000 at most, with BYD's payloads. On Vercel it may return fewer, so that the answer fits in the 4.5 MB limit. The format is `LiveEvent`, in [`live/types.ts`](../src/lib/live/types.ts).
 
 ## History
 

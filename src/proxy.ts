@@ -93,8 +93,8 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.delete(PAGE_PHOTO);
     if (pathname === "/home" && request.headers.get("sec-fetch-dest") === "document") headers.set(PAGE_PHOTO, "1");
-    const res = !admin && /^\/admin(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next({ request: { headers } });
-    // Only tells the menu whether to draw the icon; /admin and /api/people check the account themselves.
+    const res = !admin && /^\/(admin|events)(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next({ request: { headers } });
+    // Only tells the menu whether to draw the icons; /admin, /events and their data check the account themselves.
     const hint = admin ? "1" : seen.viewing ? "view" : "0";
     if (!isApi && request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
     return res;

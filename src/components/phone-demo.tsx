@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { clock } from "@/lib/charging/estimate";
 import { DEMO } from "@/lib/demo";
 import { BatteryCurve } from "./battery-curve";
-import { IconBell, IconBolt, IconChart, IconEye, IconGear, IconLive, IconLogout, IconRefresh, IconThermo } from "./icons";
+import { IconBolt, IconChart, IconEye, IconGear, IconLive, IconLogout, IconRefresh, IconThermo } from "./icons";
 import { useI18n } from "./language";
 
 const chip = "tabular flex h-[calc(34*var(--u))] items-center whitespace-nowrap rounded-full bg-chip px-[calc(14*var(--u))] text-[calc(14*var(--u))] font-medium";
@@ -38,7 +38,6 @@ export function PhoneDemo() {
             <p className="text-[calc(19*var(--u))] font-semibold leading-tight">{DEMO.name}</p>
           </div>
           <div className="flex gap-[calc(8*var(--u))]" aria-hidden>
-            {icon(<IconBell />)}
             {icon(<IconEye />)}
             {icon(<IconRefresh />)}
           </div>
@@ -92,7 +91,7 @@ export function PhoneDemo() {
           <span className="grid h-[calc(46*var(--u))] w-[calc(62*var(--u))] place-items-center rounded-full bg-accent text-accent-ink">
             <IconLive />
           </span>
-          {[IconChart, IconBell, IconGear, IconLogout].map((Icon, i) => (
+          {[IconChart, IconGear, IconLogout].map((Icon, i) => (
             <Icon key={i} className="opacity-75" />
           ))}
         </div>

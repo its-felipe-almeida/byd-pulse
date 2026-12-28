@@ -12,7 +12,7 @@ const accounts = {
 };
 let dir, byd, app, ana, rui;
 const post = (route, cookie, body) => app.request(route, { method: "POST", cookie, body });
-const open = (cookie, extra = "") => fetch(`${app.url}/admin`, { redirect: "manual", headers: { cookie: `byd_session=${cookie}${extra}` } });
+const open = (cookie, extra = "", page = "/admin") => fetch(`${app.url}${page}`, { redirect: "manual", headers: { cookie: `byd_session=${cookie}${extra}` } });
 
 before(async () => {
   dir = workspace();
@@ -58,6 +58,22 @@ test("the site's address explains the dashboard to visitors and to who is signed
   assert.equal(new URL(home.headers.get("location"), app.url).pathname, "/login");
 });
 
+test("only the administrator opens Events and gets the stored events", async () => {
+  const page = await open(ana, "", "/events");
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /<title>Events/);
+  assert.equal((await app.request(`/api/events/${CAR_A}`, { cookie: ana })).status, 200);
+  // Neither with the cookie that shows the icons, nor the administrator while seeing the dashboard as anybody else.
+  for (const [cookie, car, extra] of [[rui, CAR_B, ""], [rui, CAR_B, "; byd_admin=1"], [ana, CAR_A, "; byd_admin=1; byd_view=1"]]) {
+    const r = await open(cookie, extra, "/events");
+    assert.equal(r.status, 307);
+    assert.equal(new URL(r.headers.get("location"), app.url).pathname, "/home");
+    const log = await app.request(`/api/events/${car}`, { cookie, headers: { cookie: `byd_session=${cookie}${extra}` } });
+    assert.equal(log.status, 403);
+    assert.equal(log.json.events, undefined);
+  }
+});
+
 test("the statistics count people and say nothing about their cars", async () => {
   assert.equal((await app.request(`/api/vehicles/${CAR_B}?refresh=1`, { cookie: rui })).status, 200);
   await until(async () => (await app.request("/api/people", { cookie: ana })).json.people.every((p) => p.lastPoll), "consulta de todos", 60_000);
@@ -90,7 +106,12 @@ test("only the administrator receives BYD's payloads in events and trip readings
   await until(() => byd.connected(ANA) && byd.connected(RUI), "MQTT de todos");
   byd.push(ANA, CAR_A, { elecPercent: 40, note: "MARCA-ANA" });
   byd.push(RUI, CAR_B, { elecPercent: 61, note: "MARCA-RUI" });
-  for (const [cookie, car, soc] of [[ana, CAR_A, 40], [rui, CAR_B, 61]]) await until(async () => (await app.request(`/api/events/${car}`, { cookie })).json.events.some((e) => e.changes.some((c) => c.to === soc)), "aviso guardado");
+  for (const [cookie, car, soc] of [[ana, CAR_A, 40], [rui, CAR_B, 61]]) await until(async () => {
+    const live = await app.listen(car, cookie);
+    await until(() => live.text.includes("\n\n"), "registo em direto");
+    live.stop();
+    return live.text.includes(`"to":${soc}`);
+  }, "aviso guardado");
   const range = `from=${Date.now() - 3600_000}&to=${Date.now() + 60_000}`;
   for (const [cookie, car, admin] of [[ana, CAR_A, true], [rui, CAR_B, false]]) {
     const headers = { cookie: `byd_session=${cookie}; byd_admin=1` };
@@ -99,10 +120,12 @@ test("only the administrator receives BYD's payloads in events and trip readings
     const live = await app.listen(car, cookie);
     await until(() => live.text.includes("\n\n"), "registo em direto");
     live.stop();
-    assert.ok(events.json.events.length > 0);
-    assert.equal(events.json.raw, admin);
-    assert.equal(events.json.events.some((e) => e.raw !== undefined), admin);
-    assert.equal(events.json.events.some((e) => e.event === "mqtt-connected"), admin);
+    const { events: log } = JSON.parse(/data: (.*)/.exec(live.text)[1]);
+    assert.ok(log.length > 0, "Home of everybody is told of new readings");
+    assert.equal(log.some((e) => e.raw !== undefined), admin);
+    assert.equal(log.some((e) => e.event === "mqtt-connected"), admin);
+    assert.equal(events.status, admin ? 200 : 403);
+    if (admin) assert.ok(events.json.events.some((e) => e.raw !== undefined) && events.json.events.some((e) => e.event === "mqtt-connected"));
     assert.equal(readings.status, admin ? 200 : 403);
     if (admin) assert.ok(readings.json.readings.length > 0 && readings.json.readings.every((s) => s.soc > 0) && readings.json.readings.some((s) => s.raw !== undefined));
     else assert.equal(readings.json.readings, undefined);
@@ -139,9 +162,8 @@ test("the administrator can be answered as anybody else, and nobody gets more wi
   assert.equal(history.json.admin, undefined);
   assert.equal(settings.json.role, "member");
   assert.ok(!settings.json.settings.some((s) => s.key === "BYD_MQTT"));
-  const events = await app.request(`/api/events/${CAR_A}`, v);
-  assert.equal(events.json.raw, false);
-  for (const r of [car, history, settings, events]) assert.doesNotMatch(r.text, /MARCA|"raw":\{/);
+  assert.equal((await app.request(`/api/events/${CAR_A}`, v)).status, 403);
+  for (const r of [car, history, settings]) assert.doesNotMatch(r.text, /MARCA|"raw":\{/);
   assert.equal((await app.request(`/api/history/${CAR_A}/readings?from=1&to=2`, v)).status, 403);
   assert.equal((await app.request("/api/people", v)).status, 403);
   assert.equal((await app.request("/api/integrations", v)).status, 403);
@@ -171,8 +193,8 @@ test("with BYD_OWNER_EMAIL, only that account, whoever the owner is", async () =
   assert.equal((await open(rui)).status, 200);
   assert.equal((await app.request(`/api/vehicles/${CAR_A}?peek=1`, { cookie: ana })).json.allData, undefined);
   assert.equal((await app.request(`/api/vehicles/${CAR_B}?peek=1`, { cookie: rui })).json.allData, true);
-  assert.equal((await app.request(`/api/events/${CAR_A}`, { cookie: ana })).json.raw, false);
-  assert.equal((await app.request(`/api/events/${CAR_B}`, { cookie: rui })).json.raw, true);
+  assert.equal((await app.request(`/api/events/${CAR_A}`, { cookie: ana })).status, 403);
+  assert.equal((await app.request(`/api/events/${CAR_B}`, { cookie: rui })).status, 200);
   const r = await app.request("/api/people", { cookie: rui });
   assert.equal(r.json.canTransfer, false);
   const id = (email) => users(dir).users.find((u) => u.email === email).id;
