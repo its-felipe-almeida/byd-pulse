@@ -80,7 +80,7 @@ test("both texts are complete, with the same parts that change", () => {
   const bad = [];
   let count = 0;
   /** Names and words that are the same in English. */
-  const alike = /^(E-mail|GPS|VIN|PT|pt|Europe\/Lisbon|Airbags \(SRS\)|Normal|Online|BYD push|24 h|Euro \(€\)|Real \(R\$\)|MQTT: \{error\}|)$/;
+  const alike = /^(E-mail|Home|GPS|VIN|PT|pt|Europe\/Lisbon|Airbags \(SRS\)|Normal|Online|BYD push|24 h|Euro \(€\)|Real \(R\$\)|MQTT: \{error\}|)$/;
   const values = (n) => (ts.isTemplateExpression(n) ? n.templateSpans.map((s) => s.expression.getText().replace(/"[^"]*"/g, '""').replace(/\.label\.(en|pt)$/, "")).sort() : []);
   for (const file of [...PAGES, ...files("src/lib", /\.ts$/), ...files("src/app", /\.ts$/)]) {
     const sf = parse(file);

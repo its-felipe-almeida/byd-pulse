@@ -113,7 +113,7 @@ Before you publish screenshots, logs or exports, remove the VIN, number plate, e
 
 ### Error 1033, "Network busy"
 
-BYD refused the login. Don't keep trying: wait until the time in the message. Then open the Now page once and press **Refresh**.
+BYD refused the login. Don't keep trying: wait until the time in the message. Then open the Home page once and press **Refresh**.
 
 If it keeps happening with long pauses in between, BYD may have changed what it expects at login. See if there is news in [pyBYD](https://github.com/jkaberg/pyBYD).
 

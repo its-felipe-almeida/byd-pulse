@@ -5,7 +5,7 @@ import { plainError } from "./plain-error.ts";
 import type { Json, VehicleOverview } from "./types";
 
 /**
- * The BYD fields the cards of Agora read. Only the administrator gets the whole answers ("Todos os dados");
+ * The BYD fields the cards of Home read. Only the administrator gets the whole answers ("Todos os dados");
  * everybody else gets these. A card that reads a new field needs it here too (tests/raw-data.test.mjs checks).
  */
 export const SHOWN = {

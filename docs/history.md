@@ -8,7 +8,7 @@ BYD only reports the car's current state. The dashboard stores readings over tim
 |---|---|
 | `poll` | Background check: every 30 minutes, or every 5 during a charge or trip. None while [Travel Mode](#travel-mode) is on |
 | `mqtt` | A notification from BYD. On Vercel, only those that arrive during a reading |
-| `manual` | A full reading asked for by the Now page (on opening, after login or with Refresh) |
+| `manual` | A full reading asked for by the Home page (on opening, after login or with Refresh) |
 
 ## Format
 
@@ -60,7 +60,7 @@ A charge's price is stored under the time the charge started. It is kept if the 
 
 ## Charging estimate
 
-During a charge, the Now page shows the estimated time of 80% and 100%. The calculation is in [`estimate.ts`](../src/lib/charging/estimate.ts). It runs in the browser with readings it already has, and isn't stored.
+During a charge, the Home page shows the estimated time of 80% and 100%. The calculation is in [`estimate.ts`](../src/lib/charging/estimate.ts). It runs in the browser with readings it already has, and isn't stored.
 
 1. **Speed from the power**: power going into the battery (`gl`, in watts, or `chargePower`) ÷ capacity. The charger's losses are already taken off.
 2. **Measured speed**: how much the percentage rose in the last hour and a half of this charge. It counts once at least 2% has been gained over at least 10 minutes. It ignores anything before a trip, a pause, Travel Mode, or the last reading that saw the car not charging.
@@ -72,7 +72,7 @@ Times are rounded to 5 minutes. The method was compared with one real charge (23
 
 ### When the car isn't charging
 
-When the car isn't charging, the Now page can show how long it would take to reach 80% and 100% if you plugged it in right then. It is only an estimate: it doesn't start, schedule or store anything. It is worked out in the browser from the last percentage read, and changing the power makes no request to the server or the car.
+When the car isn't charging, the Home page can show how long it would take to reach 80% and 100% if you plugged it in right then. It is only an estimate: it doesn't start, schedule or store anything. It is worked out in the browser from the last percentage read, and changing the power makes no request to the server or the car.
 
 - **Duration**: energy still needed ÷ power, with the same slowing down at the end (point 5). Here the curve is never exceeded: entering more power than the battery accepts doesn't shorten the time. The duration is rounded to 5 minutes, and the time shown is now plus that duration.
 - **Charge limit**: if the car has a limit below 100%, it shows that limit instead of 100%.

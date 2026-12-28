@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /**
  * Fields that identify the car, its owner or where it is: hidden by the eye
- * button on Agora (privacy mode). Matched by field name, at any depth.
+ * button on Home (privacy mode). Matched by field name, at any depth.
  */
 export const SENSITIVE = /(^|[._])(vin|autoPlate|plate|latitude|longitude|lat|lon|address|autoBoughtTime|yunActiveTime|userId|identifier|email|phone|mobile|imei\w*|uuid|sign)$/i;
 

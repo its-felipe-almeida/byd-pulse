@@ -49,11 +49,11 @@ Only the administrator sees and changes `BYD_CACHE_SECONDS` and `BYD_MQTT` in Se
 | `BYD_POLL_MINUTES` | `30` | How often the car is checked in the background, from 0 to 1440 minutes. `0` turns it off. During a charge or trip it becomes 5 minutes. On Vercel it can't go below 5, the interval of the cron job. For anyone who isn't the owner, the minimum is 15 |
 | `BYD_CACHE_SECONDS` | `300` | How long a full reading can be reused |
 | `BYD_MQTT` | `1` | BYD's notifications (MQTT). On Vercel, only during each reading |
-| `BYD_COLLECTOR` | `1` | Background recording. Turning it off also stops MQTT, and the history then only gets readings made by the Now page |
+| `BYD_COLLECTOR` | `1` | Background recording. Turning it off also stops MQTT, and the history then only gets readings made by the Home page |
 
 **Travel Mode** (`BYD_TRAVEL_MODE`) turns off every reading that doesn't come from the **Refresh** button. Each person changes it in Settings, and nowhere else: it is ignored in the environment and in `.env.local`, because History needs to know when it was turned on. See [Travel Mode](usage.md#travel-mode).
 
-**About `BYD_CACHE_SECONDS`:** when the Now page reads the car on opening, it always asks for a new reading, so it ignores this cache. What prevents repeated readings are the [page's rules](usage.md#now-home) and the fixed 10-minute limit on reloading (`RELOAD_READ_MS`, in `dashboard.tsx`). The value only matters for requests without `refresh=1`, such as the **Try again** button after an error. The help text in Settings still says that opening the page uses the cache, which is no longer what the code does.
+**About `BYD_CACHE_SECONDS`:** when the Home page reads the car on opening, it always asks for a new reading, so it ignores this cache. What prevents repeated readings are the [page's rules](usage.md#home-home) and the fixed 10-minute limit on reloading (`RELOAD_READ_MS`, in `dashboard.tsx`). The value only matters for requests without `refresh=1`, such as the **Try again** button after an error. The help text in Settings still says that opening the page uses the cache, which is no longer what the code does.
 
 ## Battery and costs
 

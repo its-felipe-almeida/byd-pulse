@@ -1,4 +1,4 @@
-/** localStorage key of the privacy mode (eye button on Agora). */
+/** localStorage key of the privacy mode (eye button on Home). */
 export const PRIVATE_KEY = "byd-private";
 
 /** Runs in <head>, before anything is painted: a reload never shows the data first. */

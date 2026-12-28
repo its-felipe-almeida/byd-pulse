@@ -178,7 +178,7 @@ export function detectCharges(snaps: Snapshot[], capacityKwh: number, price: num
 const SURE_GAIN = 3;
 
 /**
- * Average power (kW) that entered the battery in the last charge, for the simulation on Agora. It comes from the power
+ * Average power (kW) that entered the battery in the last charge, for the simulation on Home. It comes from the power
  * the car gave in that charge; without it, from the energy over the time, if the car was seen charging at both ends of
  * a rise of 5 % or more. Null when that charge says neither: an older one is not used in its place.
  */

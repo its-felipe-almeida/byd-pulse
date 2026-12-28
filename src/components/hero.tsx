@@ -59,7 +59,7 @@ function headline(s: State, locked: boolean | null, done: string | null, { t, fm
   return [t("Parked", "Estacionado"), locked === null ? t("and not charging", "e sem carregar") : locked ? t("and locked", "e trancado") : t("and unlocked", "e destrancado")];
 }
 
-/** First screen of the "Agora" page: the car's state in words, its battery over time and four cards. */
+/** First screen of the "Home" page: the car's state in words, its battery over time and four cards. */
 export function Hero({
   data,
   summary,

@@ -108,7 +108,7 @@ test("nothing but Atualizar contacts the car, while charging or not", async () =
   assert.equal(car(ANA), after, "one Atualizar does not start the automatic ones");
 });
 
-test("Agora and Administração say it is on, not that something failed", async () => {
+test("Home and Administração say it is on, not that something failed", async () => {
   assert.deepEqual((await report()).collector.next, { state: "travel", at: null });
   const me = (await app.request("/api/people", { cookie: ana })).json.people.find((p) => p.me);
   assert.equal(me.status, "travel");

@@ -1,4 +1,4 @@
-/** When a cron call reads the car: the same rule for the call itself (car.ts) and for the time shown in Agora (status.ts). */
+/** When a cron call reads the car: the same rule for the call itself (car.ts) and for the time shown in Home (status.ts). */
 const CRON_EVERY_MS = 5 * 60_000;
 /** The cron job is never exactly on time: a reading due within this long is made now. */
 const EARLY_MS = 90_000;

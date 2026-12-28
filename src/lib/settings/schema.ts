@@ -63,7 +63,7 @@ export const SETTINGS: SettingDef[] = [
   },
 
   // Modo Viagem
-  { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: pair("Travel Mode", "Modo Viagem"), helpOn: pair("On: no automatic readings. The car is only contacted when you press Refresh, on the Now page.", "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Agora."), helpOff: pair("Off: the dashboard reads the car by itself, as set in Automatic readings.", "Desligado: o painel lê o carro sozinho, como está definido em Leituras automáticas."), fallback: "0", restart: true },
+  { key: "BYD_TRAVEL_MODE", section: "travel", kind: "toggle", label: pair("Travel Mode", "Modo Viagem"), helpOn: pair("On: no automatic readings. The car is only contacted when you press Refresh, on the Home page.", "Ligado: nenhuma leitura automática. O carro só é contactado quando carregas em Atualizar, na página Home."), helpOff: pair("Off: the dashboard reads the car by itself, as set in Automatic readings.", "Desligado: o painel lê o carro sozinho, como está definido em Leituras automáticas."), fallback: "0", restart: true },
 
   // Atualizações
   { key: "BYD_POLL_MINUTES", section: "updates", kind: "number", label: pair("Background check", "Consulta em segundo plano"), help: pair("With the page closed. Every 5 min during a charge or trip. 0 turns it off.", "Com a página fechada. Passa a 5 min durante uma carga ou viagem. 0 desliga."), fallback: "30", min: 0, max: 1440, step: 1, unit: "min", restart: true },

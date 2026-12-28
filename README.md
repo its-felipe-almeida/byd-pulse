@@ -35,7 +35,7 @@ flowchart LR
 | Page | Address | What it is for |
 |---|---|---|
 | **Public page** | `/`, `/pt` | What BYD Pulse is, for whoever is not signed in. It says it is free and what to know first |
-| **Now** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
+| **Home** | `/home` | The car right now: battery, range, location, doors, tyres, climate, alerts |
 | **History** | `/history` | Charges, trips, consumption, costs and route maps |
 | **Events** | `/events` | A log of everything the server received from the car and from BYD, with filters |
 | **Settings** | `/settings` | Language, account, Travel Mode, automatic readings, battery, costs and support |
@@ -92,7 +92,7 @@ The login page is fixed for accounts from Portugal (Europe server, sign in by e-
 
 ## Three things to know
 
-- **Every full reading wakes the car.** It happens when you open the Now page (at most once every 10 minutes per tab), when you press Refresh, and during background recording. Reading too often uses battery. [Travel Mode](docs/usage.md#travel-mode) turns off everything except the button.
+- **Every full reading wakes the car.** It happens when you open the Home page (at most once every 10 minutes per tab), when you press Refresh, and during background recording. Reading too often uses battery. [Travel Mode](docs/usage.md#travel-mode) turns off everything except the button.
 - **BYD can refuse logins** with error 1033, "Network busy". The dashboard keeps its session and pauses between attempts. See [Login limits](docs/byd-cloud.md#login-limits-and-error-1033).
 - **The data is personal.** In Supabase everything is encrypted. On a computer, the `data/` folder holds everyone's accounts, sessions and car positions: passwords are encrypted, history isn't. Personal files and `.env.vercel` are kept out of git and should stay that way.
 

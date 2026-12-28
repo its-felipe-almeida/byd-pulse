@@ -172,7 +172,7 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
           {say(c.lastError)} <span className="ml-1 inline-flex align-[-2px]"><AdminMark /></span>
         </span>
       ) : c.next.state === "paused" ? (
-        <span className="text-serious">{t("Paused: BYD refused the last login. Press Refresh on the Now page to try again.", "Em pausa: a BYD recusou o último login. Carrega em Atualizar na página Agora para tentar de novo.")}</span>
+        <span className="text-serious">{t("Paused: BYD refused the last login. Press Refresh on the Home page to try again.", "Em pausa: a BYD recusou o último login. Carrega em Atualizar na página Home para tentar de novo.")}</span>
       ) : null}
     </div>
   );

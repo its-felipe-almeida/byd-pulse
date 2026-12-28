@@ -113,9 +113,9 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 
 | File | What it does |
 |---|---|
-| [`dashboard.tsx`](../src/components/dashboard.tsx) | Now page: loads the data and shows the detail cards |
-| [`hero.tsx`](../src/components/hero.tsx) | First screen of the Now page |
-| [`battery-curve.tsx`](../src/components/battery-curve.tsx) | Battery curve of the Now page, also on the public page |
+| [`dashboard.tsx`](../src/components/dashboard.tsx) | Home page: loads the data and shows the detail cards |
+| [`hero.tsx`](../src/components/hero.tsx) | First screen of the Home page |
+| [`battery-curve.tsx`](../src/components/battery-curve.tsx) | Battery curve of the Home page, also on the public page |
 | [`charge-eta.tsx`](../src/components/charge-eta.tsx) | Estimated times during a charge, on the first screen |
 | [`charge-simulator.tsx`](../src/components/charge-simulator.tsx) | **Estimate charge**: how long a charge would take, when the car isn't charging |
 | [`history.tsx`](../src/components/history.tsx) | History page |
@@ -168,13 +168,13 @@ Only the public page can appear in search results. It has one address per langua
 - `publicPage()`, in `proxy.ts`, sends each visitor to the address of their language. A choice saved in the browser wins over the address.
 - Every other page says `noindex`: in the layout, and in a header set in `next.config.ts`. The login page is included on purpose, because it asks for a BYD password and people should arrive at it from the page that explains why. A new public page needs its own `robots` metadata and a place in [`sitemap.ts`](../src/app/sitemap.ts).
 - [`robots.ts`](../src/app/robots.ts) only blocks `/api/`. Private pages aren't listed there, because a search engine that can't ask for a page never reads its `noindex`.
-- The pictures for shared links are `public/share-en.jpg` and `share-pt.jpg`. Make them again if the look of the Now page changes much.
+- The pictures for shared links are `public/share-en.jpg` and `share-pt.jpg`. Make them again if the look of the Home page changes much.
 
 ## How data moves
 
 ### Full reading
 
-1. The Now page calls `GET /api/vehicles/[vin]?refresh=1`. It doesn't while login is paused.
+1. The Home page calls `GET /api/vehicles/[vin]?refresh=1`. It doesn't while login is paused.
 2. `getOverview` joins simultaneous requests for the same car into one.
 3. Up to six requests go out in parallel: telemetry, GPS, consumption, charging, maintenance and messages. The last two are only repeated after 6 hours.
 4. Each can fail on its own. The error goes in the `errors` field and the rest is shown.
@@ -196,7 +196,7 @@ Everything that arrives goes through `record()` in `bus.ts`, which:
 
 On Vercel, the page gets the recent events once and asks again when you come back to the tab or after a reading.
 
-The page applies the fields it receives without reloading. It doesn't check the car periodically: the Now page shows the server's copy (`peek=1`) when it opens, and only reads the car in the cases listed in [Using the dashboard](usage.md#now-home).
+The page applies the fields it receives without reloading. It doesn't check the car periodically: the Home page shows the server's copy (`peek=1`) when it opens, and only reads the car in the cases listed in [Using the dashboard](usage.md#home-home).
 
 ## State in memory
 
@@ -208,7 +208,7 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 
 | Decision | Reason |
 |---|---|
-| An open page doesn't check the car periodically | Each check wakes the car. It reads after login, when the app is opened on Now, when Now is reloaded with data 10 minutes old or more, and with the button |
+| An open page doesn't check the car periodically | Each check wakes the car. It reads after login, when the app is opened on Home, when Home is reloaded with data 10 minutes old or more, and with the button |
 | With Travel Mode on, it is the server that refuses readings | An old page or another tab can't get around it. Only the button's request, with `manual=1`, goes through |
 | On Vercel, only whoever has the turn talks to BYD | BYD accepts one MQTT connection per account, and a new login may end the previous session |
 | Cron answers before reading the car | cron-job.org only waits 30 seconds, and turns the job off after many failures |
@@ -258,7 +258,7 @@ The project uses Next.js 16, which differs from earlier versions. See `node_modu
 
 **New setting:** add it to `SETTINGS`, in `schema.ts`, and read it with `setting()`, `flag()` or `numSetting()`, which take the person. The field appears in Settings by itself. Mark it `restart` if recording has to restart, `relogin` if it changes the account, and `admin` if only the administrator should see and change it.
 
-**New BYD field:** look for its name in **All data**, on the Now page, with the administrator's account. Show it in the right card in `dashboard.tsx`, add it to `SHOWN`, in `visible.ts`, so that everyone else gets it too, and give it a readable name in `FIELDS`, in `live.tsx`, in both languages. Add it to the tests' made-up car as well, in `tests/sample-car.mjs`.
+**New BYD field:** look for its name in **All data**, on the Home page, with the administrator's account. Show it in the right card in `dashboard.tsx`, add it to `SHOWN`, in `visible.ts`, so that everyone else gets it too, and give it a readable name in `FIELDS`, in `live.tsx`, in both languages. Add it to the tests' made-up car as well, in `tests/sample-car.mjs`.
 
 **New data file:** save it with `writePrivate()` or `appendPrivate()`, so that it goes to Supabase too, and add it to `forget()`, in `mirror.ts`, if it stays in memory. Add it to the list in [Supabase](supabase.md#pulse_docs).
 

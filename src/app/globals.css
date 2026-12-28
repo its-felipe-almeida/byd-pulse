@@ -785,7 +785,7 @@ option {
   }
 }
 
-/* ------------------------------------------------------------------ public page: the phone with Now on it */
+/* ------------------------------------------------------------------ public page: the phone with Home on it */
 
 /* Its own --u, from its own width: 430 units across, as on a real phone. The battery curve keeps its phone sizes on every screen. */
 .phone {
@@ -964,7 +964,7 @@ option {
   background: linear-gradient(180deg, transparent 0, rgba(4, 16, 24, 0.6) 140px);
 }
 
-/* Privacy mode (eye button on Agora): what identifies the car, its owner or
+/* Privacy mode (eye button on Home): what identifies the car, its owner or
    its location (plate, VIN, dates, map, coordinates) is blurred beyond reading;
    everything else stays. Set on <html> before the first paint (layout.tsx). */
 html[data-private] .private-text {

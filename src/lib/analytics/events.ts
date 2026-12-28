@@ -11,14 +11,14 @@ export const EVENTS = {
   login: { method: ["byd"] },
   login_failed: { reason: ["refused", "rate_limited", "unavailable", "network"] },
   logout: {},
-  // Agora
+  // Home
   car_refresh: { trigger: ["manual", "auto"], result: ["success", "timeout", "error"] },
   vehicle_switch: {},
   privacy_toggle: { state: ["on", "off"] },
   live_events_open: {},
   live_events_filter: { filter: ["all", "changes", "byd"] },
   raw_data_open: { from: ["search", "list"] },
-  // Agora and Histórico
+  // Home and Histórico
   maps_open: { from: ["location", "charge", "trip"] },
   // Histórico
   history_period: { period: ["all", "month", "week"] },

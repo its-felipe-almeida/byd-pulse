@@ -11,8 +11,8 @@ import { useI18n } from "./language";
 const chip = "tabular flex h-[calc(34*var(--u))] items-center whitespace-nowrap rounded-full bg-white/18 px-[calc(14*var(--u))] text-[calc(14*var(--u))] font-medium";
 
 /**
- * The first screen of Now on a phone, with the made-up car. Drawn and not a picture, so that it is sharp, follows the
- * language and its battery curve shows the details of each reading. Everything is sized by --u, like Now itself.
+ * The first screen of Home on a phone, with the made-up car. Drawn and not a picture, so that it is sharp, follows the
+ * language and its battery curve shows the details of each reading. Everything is sized by --u, like Home itself.
  */
 export function PhoneDemo() {
   const loc = useI18n();
@@ -21,7 +21,7 @@ export function PhoneDemo() {
   const end = goals[goals.length - 1]?.time;
   const icon = (i: ReactNode) => <span className="grid h-[calc(40*var(--u))] w-[calc(40*var(--u))] place-items-center rounded-full bg-white/18 [&_svg]:h-[calc(20*var(--u))] [&_svg]:w-[calc(20*var(--u))]">{i}</span>;
   return (
-    <div className="phone" role="group" aria-label={t("The Now page on a phone, with a made-up car", "A página Agora num telemóvel, com um carro inventado")}>
+    <div className="phone" role="group" aria-label={t("The Home page on a phone, with a made-up car", "A página Home num telemóvel, com um carro inventado")}>
       <div className="phone-screen" style={{ backgroundImage: `linear-gradient(180deg, rgba(4,16,24,.62), rgba(4,16,24,.42) 45%, rgba(4,16,24,.82)), url("${photo.src}")` }}>
         <div className="tabular flex h-[calc(30*var(--u))] items-center justify-between px-[calc(8*var(--u))] text-[calc(15*var(--u))] font-semibold" aria-hidden>
           {loc.time(DEMO.now)}

@@ -4,7 +4,7 @@ What each page shows and how to read the values. To change how it behaves, see [
 
 ## The public page (`/` and `/pt`)
 
-The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, and what to know before giving it a BYD password. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Now.
+The site's address opens a page that explains BYD Pulse to whoever is not signed in: what it shows, that it is free, how to start, and what to know before giving it a BYD password. It says when registration is closed, like the login page. If you are signed in, the address takes you straight to Home.
 
 It has an address for each language: `/` in English and `/pt` in Portuguese. The dashboard sends you to the one for your [language](#language). A link to `/pt` opens in Portuguese unless you chose English in this browser.
 
@@ -51,13 +51,13 @@ If you share the address, tell people that their BYD password is stored, encrypt
 
 If you change the e-mail of your BYD account, sign in with the new one, which takes a free place, and make it the owner. On Vercel, instead of making it the owner, change `BYD_OWNER_EMAIL` and publish again. The new e-mail counts as a different person, so the old history stays with the old account.
 
-## Now (`/home`)
+## Home (`/home`)
 
 The page shows the last reading the server has straight away (or the last one in the history). It only asks the car for a full reading:
 
 - after each login;
-- when you open the app in a new tab, straight on Now;
-- when you reload Now and the last check is 10 minutes old or more;
+- when you open the app in a new tab, straight on Home;
+- when you reload Home and the last check is 10 minutes old or more;
 - when you press **Refresh**.
 
 With [Travel Mode](#travel-mode) on, only the **Refresh** button reads the car.
@@ -122,7 +122,7 @@ BYD doesn't keep charges or trips. The dashboard builds that history from its ow
 - **Kilometres or energy per day**: the last 30 days in **All**, or every day of the chosen month or week. Next to it, a summary **by month** (All), **by week** (Month) or **by day** (Week).
 - **Battery level**: the last 14 days in **All**, or the chosen period.
 - **Charges**: time, percentage, energy, km added, power, AC or DC, cost and place, 10 per page. **Km added** is the range the car gained in that charge. With ≈, it is an estimate from the percentage.
-- **Place of a charge**: **See on map** opens a small map under the charge, with its coordinates and a link to Google Maps. **Hide map** closes it. ≈ means the position comes from a nearby reading with the same odometer, so the car hadn't moved. **No location** means the car gave no position while it was parked for that charge. The eye on the Now page also blurs these maps.
+- **Place of a charge**: **See on map** opens a small map under the charge, with its coordinates and a link to Google Maps. **Hide map** closes it. ≈ means the position comes from a nearby reading with the same odometer, so the car hadn't moved. **No location** means the car gave no position while it was parked for that charge. The eye on the Home page also blurs these maps.
 - **Trip map**: departure, GPS points along the way, and arrival of the chosen trip. A departure or arrival with ≈ came from a nearby reading with the same odometer (the car didn't move between the two). The line between two points is straight, not the road you took. The details of each trip show its start and destination.
 - **Price per trip and per charge**: in the Cost column, press the value to set the kWh price for that trip or charge (a comma works; 0 means free charging). Below the cost you see "this trip", "this charge" or "default". **Use the default** deletes its own price and goes back to the one in Settings. A charge's price doesn't change trips or totals, which only add up the cost of trips.
 - **Average speed**: "no readings while moving" means the whole trip happened between two checks, so the real departure time isn't known.
@@ -142,7 +142,7 @@ Each event has a source label, which is also a filter:
 
 | Label | Meaning | Contacts the car? |
 |---|---|---|
-| **Request to the car** | The dashboard asked BYD's cloud for data: an *Automatic check* (background recording) or a *Requested reading* (opening Now, login or Refresh). An answer from the server's cache never appears here | Yes. It may wake the car and use a little of the 12 V battery |
+| **Request to the car** | The dashboard asked BYD's cloud for data: an *Automatic check* (background recording) or a *Requested reading* (opening Home, login or Refresh). An answer from the server's cache never appears here | Yes. It may wake the car and use a little of the 12 V battery |
 | **From BYD** | Sent by BYD's cloud over MQTT, usually in reply to a request above | It isn't a new request |
 | **From the dashboard** | Connections, errors, settings and saves to the history | No |
 
@@ -158,10 +158,10 @@ Changes are yours only and apply at once, without restarting the server. **Custo
 
 ### Travel Mode
 
-This saves the 12 V battery when the car will be parked for a long time. While it is on, the dashboard never contacts the car by itself: not in the background, not when you sign in, open or reload the Now page, and not during a charge or trip. **Only the Refresh button on the Now page reads the car**, and each press wakes it up.
+This saves the 12 V battery when the car will be parked for a long time. While it is on, the dashboard never contacts the car by itself: not in the background, not when you sign in, open or reload the Home page, and not during a charge or trip. **Only the Refresh button on the Home page reads the car**, and each press wakes it up.
 
 - It only applies to the person who turns it on and to their car. Other settings stay as they are.
-- The Now page shows a yellow notice while it is on, and opens with the last stored reading.
+- The Home page shows a yellow notice while it is on, and opens with the last stored reading.
 - **What you lose:** trips and charges from that time have less detail or don't appear in History, and their kilometres and costs aren't in the totals. They can't be recovered later.
 - When you turn it off, automatic readings start again by themselves: on Vercel, at the next cron call, within 5 minutes; on a computer, within a few seconds.
 
@@ -193,7 +193,7 @@ The last card. **Contact the developer** opens the contact form at [felipealmeid
 
 ## Administration (`/admin`)
 
-For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Now.
+For the administrator only, with its own icon in the menu, after Settings. Other people don't see the icon and, if they open the address, go to Home.
 
 A **violet shield** marks what only the administrator sees, on every page: the menu icon, the search in all data, **All data**, the readings of each trip, the JSON buttons, the data received with each event, the technical settings, and details such as the T-Box version and alert numbers. Other people don't get those options, and the server doesn't send them that data. To check what they see, use [See without administrator access](#see-without-administrator-access).
 

@@ -1,4 +1,4 @@
-/** The time of the next automatic reading, shown in Agora. */
+/** The time of the next automatic reading, shown in Home. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { isDue, nextCronReading } from "../src/lib/cloud/pace.ts";

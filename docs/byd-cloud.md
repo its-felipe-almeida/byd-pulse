@@ -59,7 +59,7 @@ There are two known possible causes:
 
 After a failed login, the dashboard doesn't try again with the same credentials during a pause that grows with each failure in a row: 5, 15, 30 and, at most, 60 minutes.
 
-- During the pause, requests fail at once with the original message and the time of the next attempt, without contacting BYD. On the Now page, the Refresh button is disabled.
+- During the pause, requests fail at once with the original message and the time of the next attempt, without contacting BYD. On the Home page, the Refresh button is disabled.
 - The pause is stored in `data/users/<id>/byd-login-block.json` and survives server restarts.
 - It only applies to the same credentials and the same login format. If you correct the password, you can try again straight away. Anyone who changes the login request should increase `LOGIN_FORMAT`, in `client.ts`, so that old pauses no longer count.
 - A successful login clears it.
@@ -69,8 +69,8 @@ After the pause, who tries again depends on the error:
 
 | Error | Recording and MQTT | Dashboard pages |
 |---|---|---|
-| 1033 | Don't try by themselves | Only when reading the car (opening Now or Refresh) |
-| Others | Yes | Only when reading the car (opening Now or Refresh) |
+| 1033 | Don't try by themselves | Only when reading the car (opening Home or Refresh) |
+| Others | Yes | Only when reading the car (opening Home or Refresh) |
 
 While they wait, recording and MQTT only check the local state, with no requests to BYD. They start again by themselves as soon as there is a session.
 

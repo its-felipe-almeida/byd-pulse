@@ -13,7 +13,7 @@ import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLo
 export type Section = "live" | "history" | "events" | "settings" | "admin";
 
 const SECTIONS: { id: Section; href: string; label: Pair; icon: ReactNode }[] = [
-  { id: "live", href: "/home", label: pair("Now", "Agora"), icon: <IconLive size={23} /> },
+  { id: "live", href: "/home", label: pair("Home", "Home"), icon: <IconLive size={23} /> },
   { id: "history", href: "/history", label: pair("History", "Histórico"), icon: <IconChart size={23} /> },
   { id: "events", href: "/events", label: pair("Events", "Eventos"), icon: <IconBell size={23} /> },
   { id: "settings", href: "/settings", label: pair("Settings", "Definições"), icon: <IconGear size={23} /> },

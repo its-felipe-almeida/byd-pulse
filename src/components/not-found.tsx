@@ -10,7 +10,7 @@ export function NotFound() {
   return (
     <MessagePage title={pair("Page not found", "Página não encontrada")} text={pair("This address doesn't exist in the dashboard.", "Este endereço não existe no painel.")}>
       <Link href="/home" className={MESSAGE_BUTTON}>
-        {t("Go to Now", "Ir para Agora")}
+        {t("Go to Home", "Ir para a Home")}
       </Link>
     </MessagePage>
   );

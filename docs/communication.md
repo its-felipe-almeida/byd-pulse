@@ -48,13 +48,13 @@ The pages get their data from the dashboard's own [`/api` routes](api.md).
 
 | Page | What it asks for | Contacts the car |
 |---|---|---|
-| Now | List of cars, last stored reading, history and recent events | Only in the cases listed in [Using the dashboard](usage.md#now-home) |
+| Home | List of cars, last stored reading, history and recent events | Only in the cases listed in [Using the dashboard](usage.md#home-home) |
 | History | Report for the chosen period | No |
 | Events | Stored events | No |
 | Settings | The person's settings | No |
 | Administration | People and the state of their recording | No. **Test my BYD login** talks to BYD but doesn't wake the car |
 
-**Events on an open page.** `GET /api/live/[vin]` sends the recent events once and closes. The page asks for them again when you come back to the tab and after a reading. If an automatic reading is due while the page is visible, Now checks up to five times, over three minutes, whether it has finished. It only looks at the stored copy. There are no other periodic requests.
+**Events on an open page.** `GET /api/live/[vin]` sends the recent events once and closes. The page asks for them again when you come back to the tab and after a reading. If an automatic reading is due while the page is visible, Home checks up to five times, over three minutes, whether it has finished. It only looks at the stored copy. There are no other periodic requests.
 
 **Usage statistics.** If [Firebase Analytics](analytics.md) is set up, the browsers of people who accepted send events straight to Google, not through Vercel. Until a person accepts, their browser makes no request to Google. Administration checks the configuration from Vercel, without anyone's data.
 
