@@ -24,8 +24,13 @@ const WEEKDAYS: Record<Lang, string[]> = {
   pt: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
 };
 
+/** Making a formatter is slow, and a report asks for the day of every reading. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 export function dayKey(t: number, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+  let f = formatters.get(timeZone);
+  if (!f) formatters.set(timeZone, (f = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })));
+  return f.format(t);
 }
 
 function toUtc(key: string): Date {

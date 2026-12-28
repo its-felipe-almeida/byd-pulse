@@ -1,4 +1,5 @@
 import { VIEW } from "@/lib/auth/admin-hint";
+import { DEMO_COOKIE } from "@/lib/demo-mode";
 import { alone, stored } from "@/lib/cloud/mirror";
 import { CLOUD } from "@/lib/cloud/queue";
 import { cookies } from "next/headers";
@@ -84,5 +85,6 @@ export const POST = stored(async (req: Request) => {
   const jar = await cookies();
   jar.set(SESSION_COOKIE, createSession(res.user), sessionCookie(isHttps(req)));
   jar.delete(VIEW);
+  jar.delete(DEMO_COOKIE);
   return Response.json({ ok: true });
 });

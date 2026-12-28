@@ -4,6 +4,8 @@ import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
 import { LANG_COOKIE, PAGE_LANG, PAGE_SIGNED_IN, PUBLIC_PAGE, isLang, pair, pickLang, type Lang, type Pair } from "@/lib/i18n/lang";
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
+import { demoAnswer } from "@/lib/demo-api";
+import { DEMO_COOKIE, DEMO_PAGE, demoStart } from "@/lib/demo-mode";
 import { PAGE_PHOTO } from "@/components/scene-photo";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
@@ -33,6 +35,38 @@ function publicPage(request: NextRequest, signedIn: boolean): NextResponse {
   return NextResponse.next({ request: { headers } });
 }
 
+/** The photo is asked for with Home only when the browser opens Home itself. Moving between pages inside the app, it is already chosen, and the one in the cookie is the next. */
+function pageHeaders(request: NextRequest): Headers {
+  const headers = new Headers(request.headers);
+  headers.delete(PAGE_PHOTO);
+  if (request.nextUrl.pathname === "/home" && request.headers.get("sec-fetch-dest") === "document") headers.set(PAGE_PHOTO, "1");
+  return headers;
+}
+
+/** Only the administrator opens these pages. */
+const adminPage = (pathname: string) => /^\/(admin|events)(\/|$)/.test(pathname);
+const toHome = (request: NextRequest) => NextResponse.redirect(new URL("/home", request.url), { headers: { "Cache-Control": "no-store" } });
+
+/** Tells the menu what to draw (admin-hint.ts). Nothing else reads it. */
+function setHint(request: NextRequest, res: NextResponse, hint: string): void {
+  if (request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
+}
+
+/** The demonstration starts now. It ends with the browser, or when the page removes the cookie. */
+function startDemo(request: NextRequest, res: NextResponse): NextResponse {
+  res.cookies.set(DEMO_COOKIE, String(Date.now()), { sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/" });
+  return res;
+}
+
+/** A page or an API request of the demonstration (demo-mode.ts), answered without looking at anybody's session or data. */
+function demo(request: NextRequest): Response {
+  const { pathname } = request.nextUrl;
+  if (pathname.startsWith("/api/")) return demoAnswer(request);
+  const res = adminPage(pathname) ? toHome(request) : NextResponse.next({ request: { headers: pageHeaders(request) } });
+  setHint(request, res, "demo");
+  return demoStart(request.cookies.get(DEMO_COOKIE)?.value, Date.now()) === null ? startDemo(request, res) : res;
+}
+
 /**
  * Every page and API needs a signed-in session (see /login), because the
  * dashboard shows the car's location and can change its settings. The only
@@ -40,6 +74,7 @@ function publicPage(request: NextRequest, signedIn: boolean): NextResponse {
  * decided again in each API route. DASHBOARD_PASSWORD in .env.local still adds
  * HTTP Basic auth in front, as before. Requests that another site makes
  * through the browser are refused here, for every route.
+ * Visitors in the demonstration get the same pages with a made-up car, and none of the routes that read real data.
  */
 export async function proxy(request: NextRequest) {
   // Answers read as they are, without a page to translate them.
@@ -57,12 +92,17 @@ export async function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
+  const demoPage = pathname === DEMO_PAGE;
   const open = PUBLIC.some((r) => r.test(pathname));
   // The public page tells whoever is signed in from the rest. The login page sends them on to the dashboard.
   const landing = pathname === PUBLIC_PAGE.en || pathname === PUBLIC_PAGE.pt;
   const front = landing || /^\/login\/?$/.test(pathname);
+  const visitor = !request.cookies.has(SESSION_COOKIE);
   // Visitors without a session see the public page without a question to Supabase, also when it can't be reached.
-  if (landing && !request.cookies.has(SESSION_COOKIE)) return publicPage(request, false);
+  if (landing && visitor) return publicPage(request, false);
+  // Nor does the demonstration need one. A session, even an ended one, always comes before it.
+  if (demoPage && visitor) return startDemo(request, toHome(request));
+  if (!open && visitor && request.cookies.has(DEMO_COOKIE)) return demo(request);
   let cloudError = cloudProblem();
   // Who is signed in comes from Supabase. Public files do not need it, and API routes check again by themselves.
   if (CLOUD && !cloudError && (!open || front)) {
@@ -86,17 +126,19 @@ export async function proxy(request: NextRequest) {
 
   if (landing) return publicPage(request, !!user);
   if (front) return user ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
+  if (demoPage) {
+    if (user) return toHome(request); // their own car
+    const res = startDemo(request, toHome(request));
+    res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
   if (user) {
     const seen = asSeen(user, request.cookies.get(VIEW)?.value);
     const admin = isAdmin(seen);
-    // Not when moving between pages inside the app: the photo is already chosen, and the one in the cookie is the next.
-    const headers = new Headers(request.headers);
-    headers.delete(PAGE_PHOTO);
-    if (pathname === "/home" && request.headers.get("sec-fetch-dest") === "document") headers.set(PAGE_PHOTO, "1");
-    const res = !admin && /^\/(admin|events)(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next({ request: { headers } });
+    const res = !admin && adminPage(pathname) ? toHome(request) : NextResponse.next({ request: { headers: pageHeaders(request) } });
     // Only tells the menu whether to draw the icons; /admin, /events and their data check the account themselves.
     const hint = admin ? "1" : seen.viewing ? "view" : "0";
-    if (!isApi && request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
+    if (!isApi) setHint(request, res, hint);
     return res;
   }
 

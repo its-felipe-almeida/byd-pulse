@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import photo from "@/assets/backgrounds/seal-u-country-large.webp";
 import { DEMO, DEMO_PRICE } from "@/lib/demo";
+import { DEMO_PAGE } from "@/lib/demo-mode";
 import { PUBLIC_PAGE } from "@/lib/i18n/lang";
 import { CONTACT, PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
@@ -166,9 +167,17 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
   ];
 
   const enter = (
-    <Enter large signedIn={signedIn}>
-      {signedIn ? t("Open the dashboard", "Abrir o painel") : t("Sign in with your BYD account", "Entrar com a conta BYD")}
-    </Enter>
+    <div className="flex flex-wrap items-center gap-3">
+      <Enter large signedIn={signedIn}>
+        {signedIn ? t("Open the dashboard", "Abrir o painel") : t("Sign in with your BYD account", "Entrar com a conta BYD")}
+      </Enter>
+      {/* Not a Link: it would be loaded in advance, and loading it starts the demonstration. */}
+      {signedIn ? null : (
+        <a href={DEMO_PAGE} rel="nofollow" className="btn btn-lg btn-quiet">
+          {t("See a demonstration", "Ver uma demonstração")}
+        </a>
+      )}
+    </div>
   );
   const places = signedIn
     ? t("You are signed in.", "Tens a sessão iniciada.")
@@ -215,7 +224,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         </header>
 
         <main>
-          <section className="lp-hero">
+          <section className={signedIn ? "lp-hero" : "lp-hero lp-two"}>
             <h1 data-lp="headline">
               <Letters text={t("Follow your BYD,\ntrip by trip", "Acompanha o teu BYD,\nviagem a viagem")} accent="BYD" />
             </h1>

@@ -4,14 +4,14 @@ import { writePrivate } from "@/lib/security/files";
 import { prepareUserDir, userFile, userState, type UserId } from "@/lib/users/registry";
 import { pair, type Pair } from "@/lib/i18n/lang";
 import { Failure } from "@/lib/i18n/message";
+import type { Prices } from "./price-keys";
 
 /**
  * Prices per kWh that a person set on single trips and on single charges, per car, in one file for each. Both are
  * recomputed from the readings on every request, so a trip's price is keyed by the odometer where the trip ended: it
  * never changes when the start or end time of a trip is re-estimated, and two trips can't end on the same km.
- * The car doesn't move between charges, so a charge's price is keyed by when it started: see matchChargePrices().
+ * The car doesn't move between charges, so a charge's price is keyed by when it started: see matchChargePrices() in price-keys.ts.
  */
-export type Prices = Record<string, number>;
 export type PriceKind = "trip" | "charge";
 
 const KINDS = {
@@ -26,28 +26,6 @@ export const MAX_PRICE = 100;
 
 function pricesFile(kind: PriceKind, uid: UserId, vin: string): string {
   return userFile(uid, "history", `${vin.replace(/[^A-Za-z0-9]/g, "")}.${KINDS[kind].file}.json`);
-}
-
-export function tripKey(endOdoKm: number | null): string | null {
-  return endOdoKm === null || !Number.isFinite(endOdoKm) ? null : `odo:${Math.round(endOdoKm * 10) / 10}`;
-}
-
-/** A start re-estimated by the next reading moves less than this. */
-const START_SLACK_MS = 60_000;
-
-/**
- * The saved price key of each charge, by the charge's start. A price belongs to the charge that was going on at its
- * time, so it is kept when a charge's start is re-estimated or two charges turn out to be one. When one charge ends
- * on the reading where the next starts, the price is of the one that starts there. `charges` in order of time.
- */
-export function matchChargePrices(charges: { start: number; end: number; key: string }[], prices: Prices): Map<number, string> {
-  const out = new Map<number, string>();
-  for (const key of Object.keys(prices).sort()) {
-    const t = Number(key.slice(3));
-    const c = charges.findLast((x) => t >= x.start - START_SLACK_MS && t <= x.end);
-    if (c && (!out.has(c.start) || key === c.key)) out.set(c.start, key);
-  }
-  return out;
 }
 
 export function readPrices(kind: PriceKind, uid: UserId, vin: string): Prices {

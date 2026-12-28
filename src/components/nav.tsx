@@ -5,11 +5,13 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Rea
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
 import { track } from "@/lib/analytics/track";
 import type { Json } from "@/lib/byd/types";
+import { DEMO_COOKIE } from "@/lib/demo-mode";
 import { str } from "@/lib/format";
 import { PUBLIC_PAGE, pair, type Pair } from "@/lib/i18n/lang";
 import { AUTHOR } from "@/lib/site";
 import { Title, useI18n } from "./language";
 import { IconAdmin, IconBell, IconChart, IconChevron, IconGear, IconLive, IconLogout } from "./icons";
+import { ButtonDot } from "./ui";
 
 export type Section = "live" | "history" | "events" | "settings" | "admin";
 
@@ -28,6 +30,15 @@ const useHint = (value: string) => useSyncExternalStore(never, () => document.co
 export const useAdminHint = () => useHint("1");
 /** The administrator is seeing the dashboard as somebody who isn't. The menu shows nothing of it: only Settings does. */
 export const useViewing = () => useHint("view");
+
+/** The demonstration, with a made-up car: the server answers nothing else, whatever this says. */
+export const useDemo = () => useHint("demo");
+
+/** Leaves the demonstration. A full load drops everything the page already had. */
+function leaveDemo(to: string) {
+  document.cookie = `${DEMO_COOKIE}=; path=/; max-age=0`;
+  window.location.assign(to);
+}
 
 /** See the dashboard as anybody else does, or stop. A full reload drops everything the page already had. It ends with the browser. */
 export function viewAsOther(on: boolean) {
@@ -99,12 +110,33 @@ export function AppMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** Sign out from any page. */
-function LogoutButton() {
+/** Always on screen in the demonstration: that the car isn't real, and the way to one's own. In the place of the bars that it never needs. */
+function DemoBar() {
   const { t } = useI18n();
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-20 flex justify-center px-3 desk:bottom-4">
+      <section aria-label={t("Demonstration", "Demonstração")} className="pop animate-in pointer-events-auto flex items-center gap-3 rounded-full border border-line-strong py-1.5 pl-5 pr-1.5 shadow-pop sm:gap-5" data-testid="demo-bar">
+        <p className="text-[13px] leading-tight">
+          <span className="font-semibold">{t("Demonstration", "Demonstração")}</span> <span className="text-ink-2 max-sm:block">{t("with a made-up car", "com um carro inventado")}</span>
+        </p>
+        <Link href="/login" className="btn">
+          <span>{t("Sign in", "Entrar")}</span>
+          <ButtonDot />
+        </Link>
+      </section>
+    </div>
+  );
+}
+
+/** Sign out from any page, or leave the demonstration. */
+function LogoutButton() {
+  const { t, lang } = useI18n();
+  const demo = useDemo();
   const [busy, setBusy] = useState(false);
+  const name = demo ? t("Leave the demonstration", "Sair da demonstração") : t("Sign out", "Terminar sessão");
   const logout = async () => {
     setBusy(true);
+    if (demo) return leaveDemo(PUBLIC_PAGE[lang]);
     track("logout");
     await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
     // Full reload: drop the live stream and every cached state.
@@ -115,8 +147,8 @@ function LogoutButton() {
     <button
       onClick={logout}
       disabled={busy}
-      title={t("Sign out", "Terminar sessão")}
-      aria-label={t("Sign out", "Terminar sessão")}
+      title={name}
+      aria-label={name}
       className="a-rise disabled:opacity-60"
       style={{ "--d": ".7s" } as CSSProperties}
     >
@@ -167,6 +199,7 @@ function recordAppOpen(current: Section) {
 /** Navigation and page header shared by every page. The home page passes the car's name and shows the whole glow. */
 export function AppHeader({ current, hello, title = "BYD Pulse", children }: { current: Section; hello?: ReactNode; title?: string; children?: ReactNode }) {
   const { t } = useI18n();
+  const demo = useDemo();
   useSessionGuard();
   recordAppOpen(current);
   return (
@@ -174,6 +207,7 @@ export function AppHeader({ current, hello, title = "BYD Pulse", children }: { c
       <Title>{current === "live" ? undefined : t(ADMIN_MENU.find((s) => s.id === current)!.label)}</Title>
       {current === "live" ? null : <div className="scene-dim" aria-hidden />}
       <Sidebar current={current} />
+      {demo ? <DemoBar /> : null}
       <header className="header">
         <div className="min-w-0">
           <p className="a-rise truncate text-[calc(16*var(--u))] leading-none text-ink-2" style={{ "--d": ".14s" } as CSSProperties}>
@@ -209,8 +243,9 @@ export function Disclaimer() {
 
 export function Footer() {
   const { t, lang } = useI18n();
+  const demo = useDemo();
   return (
-    <footer className="page mx-auto w-full max-w-7xl px-4 pb-28 pt-4 text-xs text-ink-3 sm:px-6 desk:max-w-none desk:pb-8">
+    <footer className={`page mx-auto w-full max-w-7xl px-4 pt-4 text-xs text-ink-3 sm:px-6 desk:max-w-none ${demo ? "pb-40 desk:pb-24" : "pb-28 desk:pb-8"}`}>
       <Disclaimer />
       <p className="mt-1">{t("The data comes from BYD's cloud, a few minutes late.", "Os dados vêm da nuvem da BYD, com atraso de alguns minutos.")}</p>
       <p className="mt-1">

@@ -385,6 +385,17 @@ html:has(.lp:not([style*="none"])) {
   .lp-hero > .lp-enter {
     bottom: 6%;
   }
+  /* Two buttons, one above the other. */
+  .lp-two .btn-lg {
+    height: 52px;
+  }
+  .lp-two > .lp-note {
+    top: 35%;
+  }
+  .lp-two > .lp-features {
+    top: 43%;
+    bottom: calc(6% + 134px);
+  }
   .lp-pin p {
     max-width: 15em;
     margin: 0 auto;

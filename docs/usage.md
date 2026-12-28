@@ -10,13 +10,21 @@ It has an address for each language: `/` in English and `/pt` in Portuguese. The
 
 What it shows of the app is of a made-up car. The charts are the app's own: move the mouse or your finger over them to see the details. The logo on the login page and in the sidebar leads there, and so does *About BYD Pulse* at the bottom of every page.
 
+## The demonstration (`/demo`)
+
+Whoever isn't signed in can press *See a demonstration* on the public page and walk through Home, History and Settings as a common user, with a made-up car: about three months of trips and charges up to now, and a charge going on. Opening `/demo` does the same, so it can be shared as a link. If you are signed in, it opens your own car.
+
+A bar at the bottom always says that it is a demonstration, with a button to sign in. The last icon in the menu leaves it, and closing the browser ends it too. Nothing is saved: in Settings only the language and the theme can be changed, and prices in History are refused.
+
+It doesn't take one of the 10 places, and never contacts BYD or anybody's data.
+
 ## Signing in and out
 
 Sign in at `/login` with your BYD app e-mail and password. The region, country, language and time zone are filled in for Portugal and locked. On your own computer you can [change them](configuration.md#accounts-from-other-countries). Signing in by mobile phone isn't available.
 
 The first time you sign in, your account is created. There is no separate registration form. On the published dashboard, a notice says that the dashboard is currently open to users in Portugal, with a link to contact the developer from another country. It is only text: nothing checks the country. When there are no places left, it says instead that registration is closed; people who already have an account sign in as usual. See [More than one person](#more-than-one-person).
 
-You stay signed in on that browser for 30 days. Every page except the public one needs you to be signed in.
+You stay signed in on that browser for 30 days. Every page except the public one needs you to be signed in, or in the [demonstration](#the-demonstration-demo).
 
 The footer of every page, login included, says that BYD Pulse isn't an official BYD app and who developed it.
 

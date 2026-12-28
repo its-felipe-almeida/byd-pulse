@@ -81,6 +81,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/auth/session.ts`](../src/lib/auth/session.ts) | Creates, checks and ends sessions |
 | [`src/lib/auth/admin-hint.ts`](../src/lib/auth/admin-hint.ts) | Names of two cookies: `byd_admin`, which only tells the menu what to show, and `byd_view`, for seeing the dashboard without administrator access |
 | [`src/lib/auth/limiter.ts`](../src/lib/auth/limiter.ts) | Limits login attempts |
+| [`src/lib/demo-mode.ts`](../src/lib/demo-mode.ts), [`demo-api.ts`](../src/lib/demo-api.ts), [`demo-car.ts`](../src/lib/demo-car.ts) | The demonstration: its cookie, the answers `proxy.ts` gives to its API requests, and the made-up car behind them |
 | [`src/lib/i18n/message.ts`](../src/lib/i18n/message.ts), [`old-text.ts`](../src/lib/i18n/old-text.ts) | The text of errors and events, in both languages, and the translation of what was stored before. See [Languages](#languages) |
 | [`src/lib/security/`](../src/lib/security) | `request.ts` checks where requests come from and how big they are, `files.ts` handles file permissions, `secret.ts` encrypts BYD passwords and sessions |
 | [`scripts/secure.mjs`](../scripts/secure.mjs) | HTTPS server in front of Next.js. See [HTTPS](https.md) |
@@ -100,7 +101,7 @@ The tables, columns and functions are explained in [Supabase: tables and data](s
 | [`src/lib/history/travel.ts`](../src/lib/history/travel.ts), [`gaps.ts`](../src/lib/history/gaps.ts) | When Travel Mode was on, and what the history can conclude about that time |
 | [`src/lib/history/period.ts`](../src/lib/history/period.ts) | History periods: all, month or week |
 | [`src/lib/history/trip-prices.ts`](../src/lib/history/trip-prices.ts) | kWh price of each trip and each charge |
-| [`src/lib/history/report.ts`](../src/lib/history/report.ts) | Puts everything together in the report the page uses |
+| [`src/lib/history/report.ts`](../src/lib/history/report.ts), [`make-report.ts`](../src/lib/history/make-report.ts) | The first brings what is stored about a car, the second works out the report the pages use. The demonstration uses the second too |
 | [`src/lib/charging/estimate.ts`](../src/lib/charging/estimate.ts) | Estimates when a charge reaches 80% and 100%, and how long one would take |
 | [`src/lib/integrations/firebase.ts`](../src/lib/integrations/firebase.ts) | Asks Google whether it accepts the Firebase configuration |
 | [`src/lib/live/bus.ts`](../src/lib/live/bus.ts) | Records events, works out what changed and tells open pages |
@@ -209,6 +210,7 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 
 | Decision | Reason |
 |---|---|
+| `proxy.ts` answers the demonstration's API requests itself | They never reach a route that can read somebody's data. A rewrite to another route made Next call itself without end when opened at `127.0.0.1` |
 | An open page doesn't check the car periodically | Each check wakes the car. It reads after login, when the app is opened on Home, when Home is reloaded with data 10 minutes old or more, and with the button |
 | With Travel Mode on, it is the server that refuses readings | An old page or another tab can't get around it. Only the button's request, with `manual=1`, goes through |
 | On Vercel, only whoever has the turn talks to BYD | BYD accepts one MQTT connection per account, and a new login may end the previous session |

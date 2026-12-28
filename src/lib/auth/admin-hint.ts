@@ -1,6 +1,6 @@
 /**
  * Cookie that tells the menu what to show: "1" for the administrator, "view" for the administrator who is seeing the
- * dashboard as somebody else (VIEW), "0" for everybody else. It opens nothing: the server never reads it to decide.
+ * dashboard as somebody else (VIEW), "demo" in the demonstration (lib/demo-mode.ts), "0" for everybody else. It opens nothing: the server never reads it to decide.
  */
 export const ADMIN_HINT = "byd_admin";
 

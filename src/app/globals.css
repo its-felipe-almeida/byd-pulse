@@ -478,6 +478,13 @@ option {
   width: 16px;
   height: 16px;
 }
+/* The second choice, beside a full one. */
+.btn-quiet {
+  padding: 0 28px;
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
 .btn:focus-visible .btn-dot {
   right: 5px;
   width: 32px;

@@ -12,7 +12,7 @@ import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
 import { LanguageSwitch, useI18n } from "./language";
 import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconMoon, IconRefresh } from "./icons";
-import { AppHeader, Footer, useAdminHint, useViewing, viewAsOther } from "./nav";
+import { AppHeader, Footer, useAdminHint, useDemo, useViewing, viewAsOther } from "./nav";
 import { ThemeSwitch } from "./theme";
 import { AdminMark, Card, Notice, Row, SkeletonCard } from "./ui";
 
@@ -46,6 +46,7 @@ async function saveSettings(body: { changes: Record<string, string | null> }): P
 /** "Settings": every setting the dashboard uses, editable here. Secrets are write-only. */
 export function SettingsPage() {
   const { say, t } = useI18n();
+  const demo = useDemo();
   const [state, setState] = useState<State | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<Said | null>(null);
@@ -114,7 +115,9 @@ export function SettingsPage() {
       <main className="page page-top mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-8 desk:max-w-[calc(48rem+164*var(--u))]">
         <div className="mb-6">
           <h1 className="page-title">{t("Settings", "Definições")}</h1>
-          <p className="mt-1.5 text-sm text-ink-2">{t("Changes are yours only and apply at once, without restarting the server.", "As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.")}</p>
+          <p className="mt-1.5 text-sm text-ink-2">{demo
+              ? t("In the demonstration you can only change the language and the theme.", "Na demonstração só podes mudar o idioma e o tema.")
+              : t("Changes are yours only and apply at once, without restarting the server.", "As alterações são só tuas e aplicam-se logo, sem reiniciar o servidor.")}</p>
         </div>
 
         {error ? (
@@ -154,7 +157,7 @@ export function SettingsPage() {
                       value={draft[def.key] ?? (def.kind === "secret" ? "" : (view.get(def.key)?.value ?? ""))}
                       onChange={(v) => setDraft((d) => ({ ...d, [def.key]: v }))}
                       onReset={() => void save({ [def.key]: null }, pair(`"${def.label.en}" is back to its default value.`, `"${def.label.pt}" voltou ao valor padrão.`))}
-                      disabled={busy !== null}
+                      disabled={busy !== null || demo}
                       cloud={state.cloud}
                     />
                   ))}

@@ -5,6 +5,7 @@ The routes used by the dashboard's pages and by cron-job.org. This isn't a stabl
 ## Common rules
 
 - All routes need the `byd_session` cookie, except `GET` and `POST /api/auth/login`, `POST /api/language` and `GET /api/cron`. The person is always the one in the cookie: no parameter can point to someone else. Without a session they answer `401` with `{"error": "…", "login": true}`.
+- In the [demonstration](usage.md#the-demonstration-demo), with the `byd_demo` cookie and no `byd_session`, `proxy.ts` answers these routes by itself with a made-up car: `GET` for the list of cars, reading, history, live events and settings, `403` for anything that would change something, and `404` for the rest. Signing in deletes the cookie.
 - Errors look like `{"error": {"en": "…", "pt": "…"}}`, with the text in both [languages](architecture.md#languages). Failures when talking to BYD use `502`.
 - Any request that isn't a `GET` needs an `Origin` header matching the dashboard's own address. Requests made by other sites, `GET` included, get `403`.
 - Only the administrator gets BYD's error codes. Everyone else gets the same errors in plain words ([`plain-error.ts`](../src/lib/byd/plain-error.ts)).
