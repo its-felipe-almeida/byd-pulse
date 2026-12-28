@@ -137,7 +137,7 @@ function CollectorBanner({ r }: { r: HistoryReport }) {
   const { fmt, fmtDate, say, t, time } = useI18n();
   const c = r.collector;
   const travelling = c.next.state === "travel";
-  const mqtt = c.mqtt === "connected" ? t("connected", "ligadas") : c.mqtt === "connecting" ? t("connecting…", "a ligar…") : c.mqtt === "error" ? t("unavailable", "indisponíveis") : t("off", "desligadas");
+  const mqtt = c.mqtt === "connected" ? t("connected", "ligadas") : c.mqtt === "connecting" ? t("connecting…", "a conectar…") : c.mqtt === "error" ? t("unavailable", "indisponíveis") : t("off", "desligadas");
   return (
     <div className="glass animate-in relative flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-4 py-3 text-sm">
       <span className="flex items-center gap-2 font-medium">

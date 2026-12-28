@@ -263,7 +263,7 @@ export function StatusDot({ status }: { status: LiveStatus }) {
 }
 
 export function liveLabel(status: LiveStatus, { t }: I18n) {
-  return status === "open" ? t("Live", "Ao vivo") : status === "snapshot" ? t("Updated on opening", "Atualizado ao abrir") : status === "connecting" ? t("Connecting…", "A ligar…") : t("No connection", "Sem ligação");
+  return status === "open" ? t("Live", "Ao vivo") : status === "snapshot" ? t("Updated on opening", "Atualizado ao abrir") : status === "connecting" ? t("Connecting…", "A conectar…") : t("No connection", "Sem ligação");
 }
 
 /** Header button + slide-over panel with every event the server received. Only the administrator sees it, like the Events page. */

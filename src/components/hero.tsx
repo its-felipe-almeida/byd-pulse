@@ -90,7 +90,7 @@ export function Hero({
   const s = readState(data);
   const admin = useAdminHint();
   const charge = useChargeView(data, report);
-  const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge, loc), loc) : error ? [t("No data", "Sem dados"), t("from the car", "do carro")] : [t("Connecting", "A ligar"), t("to your car", "ao teu carro")];
+  const [line1, line2] = data ? headline(s, summary.locked, doneClock(charge, loc), loc) : error ? [t("No data", "Sem dados"), t("from the car", "do carro")] : [t("Connecting", "A conectar"), t("to your car", "ao teu carro")];
   const first = data ? 0.1 : 0.56;
   const texts = useRef<HTMLDivElement>(null);
   // The last texts come a moment after the data, and some only when the car has answered: the room is kept until then.
