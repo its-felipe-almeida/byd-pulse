@@ -36,4 +36,6 @@ GitHub runs the same checks on every pull request, plus the ones for Vercel mode
 - **Tests never contact BYD** and use made-up people and cars.
 - **Keep it simple.** Prefer the platform and what is already here to a new library.
 
+What you contribute is shared under the project's [MIT licence](LICENSE).
+
 A pull request that is accepted goes live at <https://bydpulse.vercel.app> as soon as it reaches `main`.
