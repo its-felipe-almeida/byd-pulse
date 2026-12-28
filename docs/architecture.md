@@ -136,7 +136,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`trip-map.tsx`](../src/components/trip-map.tsx) | Map of a trip or of the place of a charge, with no outside library |
 | [`charts.tsx`](../src/components/charts.tsx) | SVG charts |
 | [`raw-data.tsx`](../src/components/raw-data.tsx) | Table with every field, administrator only |
-| [`scene.tsx`](../src/components/scene.tsx) | The glow behind every page, and the photo of the range card |
+| [`scene.tsx`](../src/components/scene.tsx), [`scene-photo.ts`](../src/components/scene-photo.ts) | The glow behind every page, and the photo of the range card. The server chooses the photo, so that Home can ask for it at the start of the page. The `byd_photo` cookie has the number of the next one |
 | [`ui.tsx`](../src/components/ui.tsx), [`icons.tsx`](../src/components/icons.tsx) | Reusable pieces and icons |
 
 [`src/lib/analytics/`](../src/lib/analytics) is for the browser: `events.ts` lists what may be sent to [Firebase Analytics](analytics.md), and `track.ts` sends it.
@@ -234,7 +234,7 @@ There are two themes. The light one has white cards and navy text over a still g
 - `.glass` is for cards over the glow. `.btn` is the main button of a page, with `<ButtonDot />` inside. `.pop` is opaque, for things that float above content.
 - Animations respect `prefers-reduced-motion`.
 
-To add a photo: darken it, put it in `src/assets/backgrounds`, add it to the list in `scene.tsx`, and credit the author in `CREDITS.md`.
+To add a photo: darken it, save it as WebP 1200 pixels wide, put it in `src/assets/backgrounds`, add it to the list in `scene.tsx`, and credit the author in `CREDITS.md`.
 
 ## Development
 

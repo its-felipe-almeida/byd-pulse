@@ -176,7 +176,7 @@ export function Hero({
       <BatteryCurve report={report} soc={s.soc} readAt={data ? readAt(data) : null} />
 
       <div className="rail">
-        <section className="lcard big photo on-dark sheen a-card order-2 desk:order-none" style={d(0.8)}>
+        <section className="lcard big photo on-dark sheen a-card order-2 desk:order-none" style={d(0.25)}>
           <div className="flex items-center justify-between text-[calc(17*var(--u))] font-medium">
             <h2>{s.range !== null ? t("Range", "Autonomia") : t("Battery", "Bateria")}</h2>
             {s.charging ? <IconBolt size={20} /> : s.status === "plugged" ? <IconPlug size={20} /> : <IconBattery size={20} />}
@@ -204,7 +204,7 @@ export function Hero({
         </section>
         <RowCard
           href="/history"
-          delay={0.92}
+          delay={0.37}
           small={t("Last trip", "Última viagem")}
           title={trip ? dayAndTime(trip.start, loc) : t("No trips", "Sem viagens")}
           sub={trip ? timeAgo(trip.end) : t("They appear here after you drive", "Aparecem aqui depois de conduzires")}
@@ -214,7 +214,7 @@ export function Hero({
         />
         <RowCard
           href="/history"
-          delay={1.03}
+          delay={0.48}
           small={t("Consumption", "Consumo")}
           title={t("Last 50 km", "Últimos 50 km")}
           sub={s.lifetime !== null ? t(`Overall average ${fmt(s.lifetime)}`, `Média geral ${fmt(s.lifetime)}`) : t("BYD's average", "Média da BYD")}
@@ -224,7 +224,7 @@ export function Hero({
         />
         <RowCard
           href="#details"
-          delay={1.14}
+          delay={0.59}
           small={t("Vehicle", "Viatura")}
           title={t("Mileage", "Quilómetros")}
           sub={kmToday ? t(`Today ${fmt(kmToday, "km")}`, `Hoje ${fmt(kmToday, "km")}`) : t("No trips today", "Sem viagens hoje")}

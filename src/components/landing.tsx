@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import photo from "@/assets/backgrounds/seal-u-country.jpg";
+import photo from "@/assets/backgrounds/seal-u-country-large.webp";
 import { DEMO, DEMO_PRICE } from "@/lib/demo";
 import { PUBLIC_PAGE } from "@/lib/i18n/lang";
 import { CONTACT, PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";

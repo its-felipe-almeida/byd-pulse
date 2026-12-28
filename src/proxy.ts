@@ -4,6 +4,7 @@ import { CLOUD, cloudProblem } from "@/lib/cloud/queue";
 import { SESSION_COOKIE, asSeen, sameSecret, sessionCookie, sessionUser } from "@/lib/auth/session";
 import { LANG_COOKIE, PAGE_LANG, PAGE_SIGNED_IN, PUBLIC_PAGE, isLang, pair, pickLang, type Lang, type Pair } from "@/lib/i18n/lang";
 import { ADMIN_HINT, VIEW } from "@/lib/auth/admin-hint";
+import { PAGE_PHOTO } from "@/components/scene-photo";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
@@ -88,7 +89,11 @@ export async function proxy(request: NextRequest) {
   if (user) {
     const seen = asSeen(user, request.cookies.get(VIEW)?.value);
     const admin = isAdmin(seen);
-    const res = !admin && /^\/admin(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next();
+    // Not when moving between pages inside the app: the photo is already chosen, and the one in the cookie is the next.
+    const headers = new Headers(request.headers);
+    headers.delete(PAGE_PHOTO);
+    if (pathname === "/home" && request.headers.get("sec-fetch-dest") === "document") headers.set(PAGE_PHOTO, "1");
+    const res = !admin && /^\/admin(\/|$)/.test(pathname) ? NextResponse.redirect(new URL("/home", request.url)) : NextResponse.next({ request: { headers } });
     // Only tells the menu whether to draw the icon; /admin and /api/people check the account themselves.
     const hint = admin ? "1" : seen.viewing ? "view" : "0";
     if (!isApi && request.cookies.get(ADMIN_HINT)?.value !== hint) res.cookies.set(ADMIN_HINT, hint, { ...sessionCookie(request.nextUrl.protocol === "https:"), httpOnly: false });
