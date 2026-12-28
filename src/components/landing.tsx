@@ -13,6 +13,7 @@ import { startMotion } from "./landing-motion";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
 import { PhoneDemo } from "./phone-demo";
+import { useDark } from "./theme";
 import { ButtonDot, Card, Kpi, Segmented } from "./ui";
 import "./landing.css";
 
@@ -137,11 +138,12 @@ export function Landing() {
   const opened = useRef(false);
   /** The button in the bar, once the one on the first screen is gone. */
   const [button, setButton] = useState(false);
-  // Another language brings other letters, so the movement starts again with them, without the opening.
+  const dark = useDark();
+  // Another language brings other letters and another theme other colours, so the movement starts again with them, without the opening.
   useEffect(() => {
     if (!root.current) return;
-    return startMotion(root.current, { intro: !opened.current, onButton: setButton, onOpened: () => (opened.current = true) });
-  }, [lang]);
+    return startMotion(root.current, { dark, intro: !opened.current, onButton: setButton, onOpened: () => (opened.current = true) });
+  }, [lang, dark]);
 
   // Each language has its address, so changing the language changes the address too, without loading the page again.
   useEffect(() => {
@@ -276,7 +278,7 @@ export function Landing() {
                   <PhoneDemo />
                 </div>
               </div>
-              <div className="lp-window on-light mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="lp-window on-theme mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <SecurityCard rt={DEMO.realtime} />
                 <TiresCard rt={DEMO.realtime} />
                 <div className="grid max-xl:col-span-full max-md:hidden">
@@ -295,7 +297,7 @@ export function Landing() {
                   )}
                 </p>
               </div>
-              <div className="lp-window on-light mt-10">
+              <div className="lp-window on-theme mt-10">
                 <HistoryDemo />
               </div>
               <dl className="mt-10 grid gap-8 md:grid-cols-3">

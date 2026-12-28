@@ -57,12 +57,12 @@ export function TripMapCard({ trips, selected, onSelect }: { trips: Trip[]; sele
             <TripMap points={trip.path} />
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-white/70" /> {t("Departure", "Partida")} {trip.approximate ? "≈ " : ""}
+                <span className="h-2.5 w-2.5 rounded-full bg-good ring-2 ring-bar/70" /> {t("Departure", "Partida")} {trip.approximate ? "≈ " : ""}
                 {time(trip.start)}
                 {!trip.from ? <span className="text-ink-3">{t("(no position)", "(sem posição)")}</span> : trip.fromApprox ? <span className="text-ink-3">{t("(position ≈, previous reading)", "(posição ≈, leitura anterior)")}</span> : null}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-white/70" /> {t("Arrival", "Chegada")} {time(trip.end)}
+                <span className="h-2.5 w-2.5 rounded-full bg-critical ring-2 ring-bar/70" /> {t("Arrival", "Chegada")} {time(trip.end)}
                 {!trip.to ? <span className="text-ink-3">{t("(no position)", "(sem posição)")}</span> : trip.toApprox ? <span className="text-ink-3">{t("(position ≈, already parked)", "(posição ≈, já estacionado)")}</span> : null}
               </span>
               <span className="tabular">

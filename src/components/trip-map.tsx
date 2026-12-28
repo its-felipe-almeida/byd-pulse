@@ -79,21 +79,21 @@ export function TripMap({ points, height = 340, label }: { points: Point[]; heig
           <svg className="absolute inset-0 h-full w-full" role="img" aria-label={label ?? t("Route of the trip on the map", "Trajeto da viagem no mapa")}>
             {view.pts.length > 1 ? (
               <>
-                <polyline points={line} fill="none" stroke="white" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
+                <polyline points={line} fill="none" stroke="var(--bar)" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
                 <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
               </>
             ) : null}
             {view.pts.slice(1, -1).map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r={3} fill="white" stroke="var(--accent)" strokeWidth={2} />
+              <circle key={i} cx={p.x} cy={p.y} r={3} fill="var(--bar)" stroke="var(--accent)" strokeWidth={2} />
             ))}
-            {first ? <circle cx={first.x} cy={first.y} r={8} fill="var(--status-good)" stroke="white" strokeWidth={3} /> : null}
-            {last && view.pts.length > 1 ? <circle cx={last.x} cy={last.y} r={8} fill="var(--status-critical)" stroke="white" strokeWidth={3} /> : null}
+            {first ? <circle cx={first.x} cy={first.y} r={8} fill="var(--status-good)" stroke="var(--bar)" strokeWidth={3} /> : null}
+            {last && view.pts.length > 1 ? <circle cx={last.x} cy={last.y} r={8} fill="var(--status-critical)" stroke="var(--bar)" strokeWidth={3} /> : null}
           </svg>
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="absolute bottom-1 right-1 rounded bg-white/80 px-1.5 py-0.5 text-[10px] text-neutral-700"
+            className="absolute bottom-1 right-1 rounded bg-bar/80 px-1.5 py-0.5 text-[10px] text-ink-2"
           >
             © OpenStreetMap
           </a>

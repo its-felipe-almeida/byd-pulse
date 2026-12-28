@@ -227,7 +227,7 @@ Each of these was made for a specific reason. Try not to undo them by accident.
 
 ## Look and feel
 
-There is a single theme: white cards and navy text over a still glow of sky blue. `.on-dark` gives a part of a page the dark colours, as in the range card and the navy sections of the public page, and `.on-light` gives them back. Colours and sizes are CSS variables at the start of [`globals.css`](../src/app/globals.css), also available as Tailwind classes such as `text-ink-2` or `bg-surface-1`.
+There are two themes. The light one has white cards and navy text over a still glow of sky blue, and the dark one has pale text on navy over a deep blue glow. A small script in the page's `<head>` ([`theme-boot.ts`](../src/components/theme-boot.ts)) puts the theme on `<html>` as `data-theme` before anything is painted. It comes from the choice saved in the browser or, without one, from the system. `.on-dark` gives a part of a page dark colours in both themes, as in the range card and the navy sections of the public page, and `.on-theme` gives it back the page's own. Colours and sizes are CSS variables at the start of [`globals.css`](../src/app/globals.css), also available as Tailwind classes such as `text-ink-2` or `bg-surface-1`. Use them instead of a fixed colour, so that new things work in both themes.
 
 - `--u` is the scale unit. It fits the first screen, the navigation and the header to the size of the window.
 - `desk:` is the 1100 px breakpoint. Above it there is a sidebar, below it a bottom bar.

@@ -4,18 +4,28 @@
 @custom-variant desk (@media (min-width: 1100px));
 
 /*
- * One theme: white cards and navy ink over a glow of sky blue. `.on-dark` turns a part of the page into its dark
- * counterpart (the card with the photo, the navy sections of the public page) and `.on-light` turns one back.
- * Chart colours pass the dataviz palette checks on white.
+ * Two themes: white cards and navy ink over a glow of sky blue, or pale ink on navy over a deep blue one. The theme is
+ * data-theme on <html> (components/theme-boot.ts). `.on-dark` makes a part of the page dark in both (the card with the
+ * photo, the navy sections of the public page) and `.on-theme` gives it back the page's own theme.
+ * Chart colours pass the dataviz palette checks on the cards of each theme.
  */
 :root,
-.on-light {
+.on-theme {
   color-scheme: light;
   --page: #ffffff;
   --surface-1: rgba(255, 255, 255, 0.78);
   --surface-2: rgba(11, 29, 58, 0.05);
   --surface-3: rgba(11, 29, 58, 0.12);
   --pop: rgba(255, 255, 255, 0.97);
+  --bar: #ffffff;
+  --bar-hover: #e9eefb;
+  --chip: rgba(255, 255, 255, 0.72);
+  --btn: #0b1d3a;
+  --btn-ink: #ffffff;
+  --glow-1: #8fd5f1;
+  --glow-2: #97d7f3;
+  --glow-3: #d2daff;
+  --wash: #f4f7ff;
   --border: rgba(11, 29, 58, 0.09);
   --border-strong: rgba(11, 29, 58, 0.2);
   --text-primary: #0b1d3a;
@@ -23,6 +33,7 @@
   --text-tertiary: rgba(11, 29, 58, 0.7);
   --grid: rgba(11, 29, 58, 0.1);
   --axis: rgba(11, 29, 58, 0.36);
+  --info: #1f55bd;
   --series-1: #2f6fe0;
   --series-2: #d9541e;
   --series-3: #00876c;
@@ -37,8 +48,52 @@
   --focus: #3f63e8;
   --curve: #3f63e8;
   --card-shadow: 0 0 0 1px rgba(11, 29, 58, 0.05), 0 14px 34px -22px rgba(11, 29, 58, 0.35);
+  --bar-shadow: 0 0 0 1px rgba(11, 29, 58, 0.06), 0 12px 32px -10px rgba(11, 29, 58, 0.32);
   --shadow-lg: 0 16px 40px -16px rgba(11, 29, 58, 0.4);
   --map-filter: saturate(0.75);
+}
+[data-theme="dark"],
+[data-theme="dark"] .on-theme {
+  color-scheme: dark;
+  --page: #0a1426;
+  --surface-1: rgba(255, 255, 255, 0.07);
+  --surface-2: rgba(255, 255, 255, 0.07);
+  --surface-3: rgba(255, 255, 255, 0.17);
+  --pop: rgba(20, 34, 60, 0.97);
+  --bar: #15233f;
+  --bar-hover: #22345a;
+  --chip: rgba(255, 255, 255, 0.1);
+  --btn: #ffffff;
+  --btn-ink: #0b1d3a;
+  --glow-1: #1d5285;
+  --glow-2: #1b4878;
+  --glow-3: #18295a;
+  --wash: #0a1426;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --text-primary: #f3f7ff;
+  --text-secondary: rgba(243, 247, 255, 0.8);
+  --text-tertiary: rgba(243, 247, 255, 0.68);
+  --grid: rgba(255, 255, 255, 0.1);
+  --axis: rgba(255, 255, 255, 0.36);
+  --info: #9dbdff;
+  --series-1: #4f8df5;
+  --series-2: #e0632f;
+  --series-3: #17a184;
+  --series-4: #c08414;
+  --status-good: #6fdc98;
+  --status-warning: #ffcb52;
+  --status-serious: #ffab7a;
+  --status-critical: #ff9d94;
+  --admin: #c0a6ff;
+  --accent: #8fd5f1;
+  --accent-ink: #0b1d3a;
+  --focus: #ffffff;
+  --curve: #7fb2ff;
+  --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 34px -22px rgba(0, 0, 0, 0.7);
+  --bar-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, 0.8);
+  --map-filter: invert(1) hue-rotate(180deg) saturate(0.55) brightness(0.95) contrast(0.88);
 }
 .on-dark {
   color-scheme: dark;
@@ -56,7 +111,7 @@
   --accent-ink: #0b1d3a;
   --focus: #ffffff;
 }
-.on-light,
+.on-theme,
 .on-dark {
   color: var(--text-primary);
 }
@@ -81,6 +136,9 @@
 @theme inline {
   --color-page: var(--page);
   --color-pop: var(--pop);
+  --color-bar: var(--bar);
+  --color-chip: var(--chip);
+  --color-info: var(--info);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -120,11 +178,11 @@ body {
   position: fixed;
   inset: 0;
   z-index: -2;
-  background: radial-gradient(84% 78% at 50% -6%, #8fd5f1 0%, #97d7f3 34%, #d2daff 66%, rgba(210, 218, 255, 0) 100%);
+  background: radial-gradient(84% 78% at 50% -6%, var(--glow-1) 0%, var(--glow-2) 34%, var(--glow-3) 66%, transparent 100%);
 }
 @media (max-aspect-ratio: 1) {
   .scene {
-    background-image: radial-gradient(150% 62% at 50% -6%, #8fd5f1 0%, #97d7f3 34%, #d2daff 66%, rgba(210, 218, 255, 0) 100%);
+    background-image: radial-gradient(150% 62% at 50% -6%, var(--glow-1) 0%, var(--glow-2) 34%, var(--glow-3) 66%, transparent 100%);
   }
 }
 /* Pages full of text and charts sit on a paler one. */
@@ -132,7 +190,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(rgba(255, 255, 255, 0.3), rgba(244, 247, 255, 0.8) 60vh);
+  background: linear-gradient(color-mix(in srgb, var(--page) 30%, transparent), color-mix(in srgb, var(--wash) 80%, transparent) 60vh);
 }
 
 ::selection {
@@ -146,8 +204,8 @@ body {
 }
 
 option {
-  background: #fff;
-  color: #0b1d3a;
+  background: var(--bar);
+  color: var(--text-primary);
 }
 
 .page-title {
@@ -188,8 +246,8 @@ option {
   z-index: 30;
   display: flex;
   align-items: center;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(11, 29, 58, 0.06), 0 12px 32px -10px rgba(11, 29, 58, 0.32);
+  background: var(--bar);
+  box-shadow: var(--bar-shadow);
   border-radius: 999px;
 }
 .sidebar a,
@@ -222,12 +280,12 @@ option {
   width: calc(44 * var(--u));
   height: calc(44 * var(--u));
   border-radius: 999px;
-  background: #fff;
+  background: var(--bar);
   box-shadow: var(--card-shadow);
   transition: background 0.2s;
 }
 .tool:hover:not(:disabled) {
-  background: #e9eefb;
+  background: var(--bar-hover);
 }
 .tool:focus-visible {
   border-radius: 999px;
@@ -366,8 +424,8 @@ option {
   height: 42px;
   padding: 0 46px 0 18px;
   border-radius: 999px;
-  background: #0b1d3a;
-  color: #fff;
+  background: var(--btn);
+  color: var(--btn-ink);
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -481,7 +539,7 @@ option {
   white-space: nowrap;
   font-size: calc(14 * var(--u));
   font-weight: 500;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--chip);
   box-shadow: 0 0 0 1px var(--border);
 }
 .stage h1 {
@@ -562,7 +620,7 @@ option {
   transition: background 0.2s;
 }
 .sim-toggle:hover {
-  background: #fff;
+  background: var(--bar-hover);
 }
 .sim-toggle:focus-visible {
   border-radius: 22px;
@@ -584,7 +642,7 @@ option {
 .sim-power label {
   height: 44px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--chip);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .sim-power button {
@@ -594,7 +652,7 @@ option {
   transition: background 0.2s;
 }
 .sim-power button:hover:not(:disabled) {
-  background: #fff;
+  background: var(--bar-hover);
 }
 .sim-power button:disabled {
   opacity: 0.45;
@@ -909,7 +967,7 @@ option {
   position: relative;
   padding: calc(16 * var(--u)) calc(28 * var(--u)) calc(26 * var(--u));
   border-radius: calc(56 * var(--u));
-  background: radial-gradient(130% 46% at 50% -3%, #8fd5f1 0%, #97d7f3 38%, #d2daff 70%, #fff 100%);
+  background: radial-gradient(130% 46% at 50% -3%, var(--glow-1) 0%, var(--glow-2) 38%, var(--glow-3) 70%, var(--page) 100%);
 }
 .phone .forecast {
   position: static;
@@ -1067,7 +1125,7 @@ option {
   position: absolute;
   inset: 0 0 -120px;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(244, 247, 255, 0), rgba(244, 247, 255, 0.85) 140px);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--wash) 85%, transparent) 140px);
 }
 
 /* Privacy mode (eye button on Home): what identifies the car, its owner or
@@ -1110,7 +1168,7 @@ select {
   height: 9px;
   border-radius: 999px;
   background: #f6b73c;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--bar);
 }
 @keyframes tool-stale-pulse {
   0%,

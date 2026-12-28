@@ -2,33 +2,44 @@
 
 /* What shows when the page is pulled past its ends. Next keeps the page you left in the document, hidden. */
 html:has(.lp:not([style*="none"])) {
-  background: #fff;
+  background: var(--page);
 }
 
 .lp {
-  --ink: #0b1d3a;
+  --ink: var(--text-primary);
+  --nav-shadow: 0 1px 0 rgba(11, 29, 58, 0.04), 0 10px 30px -18px rgba(11, 29, 58, 0.25);
   --ink-soft: #1d2f4f;
+  --ink-feature: #3e4d68;
+  --window: radial-gradient(90% 60% at 50% -6%, #b4e2f6 0%, #dfe4ff 62%, #f6f8ff 100%);
   --panel-line: rgba(255, 255, 255, 0.12);
   --gut: clamp(20px, 5.7vw, 82px);
+}
+[data-theme="dark"] .lp {
+  --nav-shadow: var(--bar-shadow);
+  --ink-soft: #d5e0f5;
+  --ink-feature: #c3d0e8;
+  --window: radial-gradient(90% 60% at 50% -6%, #1d4a7a 0%, #16274f 62%, var(--page) 100%);
 }
 .lp [id] {
   scroll-margin-top: 104px;
 }
 .lp-free {
+  --btn: #0b1d3a;
+  --btn-ink: #ffffff;
   --focus: var(--accent-ink);
 }
 /* A piece of the app, on the app's own background. */
 .lp-window {
   padding: clamp(14px, 2.2vw, 32px);
   border-radius: 32px;
-  background: radial-gradient(90% 60% at 50% -6%, #b4e2f6 0%, #dfe4ff 62%, #f6f8ff 100%);
+  background: var(--window);
 }
 .lp-glow {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: #fff;
+  background: var(--page);
 }
 .lp-glow canvas {
   position: absolute;
@@ -56,9 +67,9 @@ html:has(.lp:not([style*="none"])) {
   height: 60px;
   padding: 0 10px 0 16px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--bar);
   color: var(--ink);
-  box-shadow: 0 1px 0 rgba(11, 29, 58, 0.04), 0 10px 30px -18px rgba(11, 29, 58, 0.25);
+  box-shadow: var(--nav-shadow);
   animation: lp-nav-in 0.9s var(--ease) 0.15s backwards;
 }
 @keyframes lp-nav-in {
@@ -191,7 +202,7 @@ html:has(.lp:not([style*="none"])) {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #3e4d68;
+  color: var(--ink-feature);
   font-size: clamp(13px, 1.05vw, 16px);
   font-weight: 500;
   letter-spacing: -0.005em;
@@ -201,14 +212,14 @@ html:has(.lp:not([style*="none"])) {
   position: absolute;
   inset: 0 auto 0 0;
   width: 1px;
-  background: linear-gradient(rgba(11, 29, 58, 0.08), rgba(11, 29, 58, 0.05));
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .lp-features li:nth-child(n + 5)::after {
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: 1px;
-  background: rgba(11, 29, 58, 0.06);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .lp-features svg {
   width: 20px;

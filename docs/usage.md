@@ -175,9 +175,13 @@ How often the car is checked in the background, and whether history is recorded.
 
 The first card. It sets the [language of the pages](#language) in this browser, not the language of the BYD account.
 
+### Theme
+
+Right after the language. Choose **Light**, **Dark** or **System**, which follows your phone or computer and is what everyone starts with. It applies at once, on every page, and only in this browser. The public page and the login page use the same choice.
+
 ### See without administrator access
 
-For the administrator only, right after the language. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration doesn't open.
+For the administrator only, right after the theme. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration doesn't open.
 
 - It only applies to this browser.
 - What you change while it is on is real.

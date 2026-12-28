@@ -20,7 +20,7 @@ export function AdminMark({ tag = false, corner = false }: { tag?: boolean; corn
       </span>
     );
   return (
-    <span data-admin title={note} className={`shrink-0 text-admin ${corner ? "absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-white ring-1 ring-admin/40" : "inline-flex"}`}>
+    <span data-admin title={note} className={`shrink-0 text-admin ${corner ? "absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-bar ring-1 ring-admin/40" : "inline-flex"}`}>
       <IconAdmin size={corner ? 13 : 14} style={corner ? { width: 13, height: 13 } : undefined} />
       <span className="sr-only">{note}</span>
     </span>

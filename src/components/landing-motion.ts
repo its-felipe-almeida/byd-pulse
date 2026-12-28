@@ -5,10 +5,11 @@
 
 type Rgb = [number, number, number];
 const WHITE: Rgb = [255, 255, 255];
-const INK: Rgb = [11, 29, 58];
-const BLUE: Rgb = [91, 124, 240];
-const GLOW_CORE: Rgb = [143, 213, 241];
-const GLOW_RIM: Rgb = [210, 218, 255];
+
+/** The page, the glow over it and the letters, in each theme. `page`, `rim` and `core` are --page, --glow-3 and --glow-1 in globals.css. */
+type Theme = { page: Rgb; rim: Rgb; core: Rgb; ghost: Rgb; accent: Rgb; ink: Rgb; name: Rgb };
+const LIGHT: Theme = { page: WHITE, rim: [210, 218, 255], core: [143, 213, 241], ghost: WHITE, accent: [63, 124, 255], ink: [11, 29, 58], name: [91, 124, 240] };
+const DARK: Theme = { page: [10, 20, 38], rim: [24, 41, 90], core: [29, 82, 133], ghost: [92, 135, 186], accent: [143, 230, 244], ink: [243, 247, 255], name: [143, 213, 241] };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => {
@@ -57,7 +58,7 @@ const ROUND = 0.25;
 const SHALLOWEST = 0.02;
 
 /** Draws the bowl on a tiny canvas. The browser stretches it over the screen, and that is what makes it so soft. */
-function drawBowl(ctx: CanvasRenderingContext2D, image: ImageData, bowl: Bowl, aspect: number) {
+function drawBowl(ctx: CanvasRenderingContext2D, image: ImageData, bowl: Bowl, aspect: number, { page, rim, core }: Theme) {
   const { width: w, height: h, data } = image;
   // A bowl that ends above the screen is the shallowest one, moved up.
   const tip = Math.max(bowl.tip, SHALLOWEST);
@@ -82,7 +83,7 @@ function drawBowl(ctx: CanvasRenderingContext2D, image: ImageData, bowl: Bowl, a
       }
       const distance = Math.sqrt(nearest) * (x < inside ? -1 : 1) - ROUND;
       const g = 1 - smooth((distance + bowl.soft) / (2 * bowl.soft));
-      const [r, gr, b] = g < 0.38 ? mixRgb(WHITE, GLOW_RIM, smooth(g / 0.38)) : mixRgb(GLOW_RIM, GLOW_CORE, smooth((g - 0.38) / 0.62));
+      const [r, gr, b] = g < 0.38 ? mixRgb(page, rim, smooth(g / 0.38)) : mixRgb(rim, core, smooth((g - 0.38) / 0.62));
       for (const at of [row * w + col, row * w + w - 1 - col]) {
         data[at * 4] = r;
         data[at * 4 + 1] = gr;
@@ -96,10 +97,8 @@ function drawBowl(ctx: CanvasRenderingContext2D, image: ImageData, bowl: Bowl, a
 
 // ------------------------------------------------------------------ letters
 
-type Look = { spread: number; ghost: Rgb; accent: Rgb; final: Rgb };
-const ON_LIGHT = { ghost: WHITE, accent: [63, 124, 255] as Rgb, final: INK };
-const HEADLINE: Look = { ...ON_LIGHT, spread: 0.35 };
-const STATEMENT: Look = { ...ON_LIGHT, spread: 0.16 };
+/** `name` is for the letters marked with data-accent. */
+type Look = { spread: number; ghost: Rgb; accent: Rgb; final: Rgb; name?: Rgb };
 const ON_DARK: Look = { spread: 0.35, ghost: [92, 111, 146], accent: [143, 230, 244], final: WHITE };
 
 /** Shows a text up to `p`, from 0 to 1. Each letter comes out of a blur, turns blue and ends in its own colour. */
@@ -115,7 +114,7 @@ function letters(box: Element | null, look: Look) {
       const tint = clamp((t - 0.35) / 0.35);
       const settle = clamp((t - 0.7) / 0.3);
       const blur = t < 0.35 ? mix(8, 1.5, appear) : mix(1.5, 0, tint);
-      const color = settle ? mixRgb(look.accent, c.dataset.accent === undefined ? look.final : BLUE, settle) : mixRgb(look.ghost, look.accent, tint);
+      const color = settle ? mixRgb(look.accent, c.dataset.accent === undefined ? look.final : (look.name ?? look.final), settle) : mixRgb(look.ghost, look.accent, tint);
       c.style.opacity = String(appear);
       c.style.color = `rgb(${color.map(Math.round).join(" ")})`;
       c.style.filter = blur && appear ? `blur(${blur.toFixed(2)}px)` : "";
@@ -130,11 +129,13 @@ const INTRO = 1050;
 const HEADLINE_TIME = 1250;
 
 /** Starts everything and returns how to stop it. `intro` plays the opening; without it the page is already open. */
-export function startMotion(root: HTMLElement, { intro, onButton, onOpened }: { intro: boolean; onButton: (shown: boolean) => void; onOpened: () => void }) {
+export function startMotion(root: HTMLElement, { dark, intro, onButton, onOpened }: { dark: boolean; intro: boolean; onButton: (shown: boolean) => void; onOpened: () => void }) {
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-lp="${name}"]`);
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const headline = letters(find("headline"), HEADLINE);
-  const statement = letters(find("statement"), STATEMENT);
+  const theme = dark ? DARK : LIGHT;
+  const look = { ghost: theme.ghost, accent: theme.accent, final: theme.ink, name: theme.name };
+  const headline = letters(find("headline"), { ...look, spread: 0.35 });
+  const statement = letters(find("statement"), { ...look, spread: 0.16 });
   const panelTitle = letters(find("panel-title"), ON_DARK);
   const [statementBox, panel, row, photo] = [find("statement"), find("panel"), find("row"), find("photo")];
   const canvas = find<HTMLCanvasElement>("glow");
@@ -191,7 +192,7 @@ export function startMotion(root: HTMLElement, { intro, onButton, onOpened }: { 
     flooded = q >= FLOODED && now.tip > 2.35;
     if (!ctx || !image) return;
     const drift = still ? { tip: 0, half: 0 } : { tip: Math.sin(time * 0.00033 + 1.3) * 0.02, half: Math.sin(time * 0.0005) * 0.015 };
-    drawBowl(ctx, image, { tip: now.tip + drift.tip, half: now.half + drift.half, soft: now.soft }, window.innerWidth / window.innerHeight);
+    drawBowl(ctx, image, { tip: now.tip + drift.tip, half: now.half + drift.half, soft: now.soft }, window.innerWidth / window.innerHeight, theme);
   };
 
   onScroll();

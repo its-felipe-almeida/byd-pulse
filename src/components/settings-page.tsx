@@ -11,8 +11,9 @@ import { problem } from "@/lib/i18n";
 import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
 import { LanguageSwitch, useI18n } from "./language";
-import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconRefresh } from "./icons";
+import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconMoon, IconRefresh } from "./icons";
 import { AppHeader, Footer, useAdminHint, useViewing, viewAsOther } from "./nav";
+import { ThemeSwitch } from "./theme";
 import { AdminMark, Card, Notice, Row, SkeletonCard } from "./ui";
 
 
@@ -127,9 +128,10 @@ export function SettingsPage() {
           </div>
         ) : null}
 
-        {/* Outside the settings that come from the server: this is the only place to change it once signed in, even if they fail to load. */}
-        <div className="mb-4">
+        {/* Outside the settings that come from the server: this is the only place to change them once signed in, even if they fail to load. */}
+        <div className="mb-4 space-y-4">
           <LanguageCard />
+          <ThemeCard />
         </div>
         <ViewCard />
 
@@ -310,6 +312,16 @@ function LanguageCard() {
   return (
     <Card title={t("Language", "Idioma")} subtitle={t("Of the pages, only for this browser. Applied at once.", "O das páginas, só para este browser. Aplica-se logo.")} icon={<IconGlobe size={16} />}>
       <LanguageSwitch />
+    </Card>
+  );
+}
+
+/** This browser's theme. Applies at once, like the language. */
+function ThemeCard() {
+  const { t } = useI18n();
+  return (
+    <Card title={t("Theme", "Tema")} subtitle={t("Only for this browser. System follows your phone or computer.", "Só para este browser. Sistema segue o teu telemóvel ou computador.")} icon={<IconMoon size={16} />}>
+      <ThemeSwitch />
     </Card>
   );
 }

@@ -166,7 +166,7 @@ export function BatteryCurve({ report, soc, readAt, short = false }: { report: C
               {point ? (
                 <g>
                   <line x1={x(point.t)} x2={x(point.t)} y1={0} y2={h} stroke="var(--curve)" strokeOpacity={0.55} />
-                  <circle cx={x(point.t)} cy={y(point.soc)} r={6} fill="var(--curve)" stroke="#fff" strokeWidth={2} />
+                  <circle cx={x(point.t)} cy={y(point.soc)} r={6} fill="var(--curve)" stroke="var(--page)" strokeWidth={2} />
                 </g>
               ) : null}
             </svg>

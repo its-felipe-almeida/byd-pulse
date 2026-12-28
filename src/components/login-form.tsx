@@ -16,7 +16,7 @@ import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
 
 const INPUT =
-  "h-11 w-full rounded-xl bg-white px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line-strong placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full rounded-xl bg-bar px-3.5 text-[15px] text-ink ring-1 ring-inset ring-line-strong placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Where a BYD account is from. The published dashboard is only for Portugal; on a computer, each person chooses. */
 type Place = { region: string; country: string; language: string; timeZone: string };

@@ -64,7 +64,7 @@ export function VehicleSelect({ vehicles, vin, onChange }: { vehicles: Json[] | 
     <label className="relative">
       <span className="sr-only">{t("Vehicle", "Veículo")}</span>
       <select
-        className="h-10 max-w-32 appearance-none truncate rounded-full bg-white shadow-(--card-shadow) pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
+        className="h-10 max-w-32 appearance-none truncate rounded-full bg-bar shadow-(--card-shadow) pl-4 pr-8 text-sm font-medium text-ink sm:max-w-56"
         value={vin ?? ""}
         onChange={(e) => {
           track("vehicle_switch");

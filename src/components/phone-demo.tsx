@@ -7,7 +7,7 @@ import { BatteryCurve } from "./battery-curve";
 import { IconBell, IconBolt, IconChart, IconEye, IconGear, IconLive, IconLogout, IconRefresh, IconThermo } from "./icons";
 import { useI18n } from "./language";
 
-const chip = "tabular flex h-[calc(34*var(--u))] items-center whitespace-nowrap rounded-full bg-white/70 px-[calc(14*var(--u))] text-[calc(14*var(--u))] font-medium";
+const chip = "tabular flex h-[calc(34*var(--u))] items-center whitespace-nowrap rounded-full bg-chip px-[calc(14*var(--u))] text-[calc(14*var(--u))] font-medium";
 
 /**
  * The first screen of Home on a phone, with the made-up car. Drawn and not a picture, so that it is sharp, follows the
@@ -18,9 +18,9 @@ export function PhoneDemo() {
   const { fmt, t } = loc;
   const goals = DEMO.targets.map((g) => ({ soc: g.soc, time: g.at === null ? "—" : clock(g.at, DEMO.now, loc.lang).time }));
   const end = goals[goals.length - 1]?.time;
-  const icon = (i: ReactNode) => <span className="grid h-[calc(40*var(--u))] w-[calc(40*var(--u))] place-items-center rounded-full bg-white [&_svg]:h-[calc(20*var(--u))] [&_svg]:w-[calc(20*var(--u))]">{i}</span>;
+  const icon = (i: ReactNode) => <span className="grid h-[calc(40*var(--u))] w-[calc(40*var(--u))] place-items-center rounded-full bg-bar [&_svg]:h-[calc(20*var(--u))] [&_svg]:w-[calc(20*var(--u))]">{i}</span>;
   return (
-    <div className="phone on-light" role="group" aria-label={t("The Home page on a phone, with a made-up car", "A página Home num telemóvel, com um carro inventado")}>
+    <div className="phone on-theme" role="group" aria-label={t("The Home page on a phone, with a made-up car", "A página Home num telemóvel, com um carro inventado")}>
       <div className="phone-screen">
         <div className="tabular flex h-[calc(30*var(--u))] items-center justify-between px-[calc(8*var(--u))] text-[calc(15*var(--u))] font-semibold" aria-hidden>
           {loc.time(DEMO.now)}
@@ -88,7 +88,7 @@ export function PhoneDemo() {
 
         <BatteryCurve report={DEMO.report} soc={DEMO.soc} readAt={DEMO.now} short />
 
-        <div className="mt-[calc(26*var(--u))] flex h-[calc(64*var(--u))] items-center justify-around rounded-full bg-white px-[calc(8*var(--u))] shadow-(--card-shadow) [&_svg]:h-[calc(22*var(--u))] [&_svg]:w-[calc(22*var(--u))]" aria-hidden>
+        <div className="mt-[calc(26*var(--u))] flex h-[calc(64*var(--u))] items-center justify-around rounded-full bg-bar px-[calc(8*var(--u))] shadow-(--card-shadow) [&_svg]:h-[calc(22*var(--u))] [&_svg]:w-[calc(22*var(--u))]" aria-hidden>
           <span className="grid h-[calc(46*var(--u))] w-[calc(62*var(--u))] place-items-center rounded-full bg-accent text-accent-ink">
             <IconLive />
           </span>

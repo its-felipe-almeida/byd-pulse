@@ -5,6 +5,7 @@ import { AnalyticsRoot } from "@/components/analytics";
 import { LanguageProvider } from "@/components/language";
 import { Scene } from "@/components/scene";
 import { PRIVATE_BOOT } from "@/components/privacy-boot";
+import { THEME_BOOT } from "@/components/theme-boot";
 import { LANG_COOKIE, LOCALE, PAGE_LANG, isLang, pair, pickLang, type Lang } from "@/lib/i18n/lang";
 import { SITE, shareCard } from "@/lib/site";
 import "./globals.css";
@@ -45,7 +46,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -57,6 +57,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: PRIVATE_BOOT }} />
       </head>
       <body className="min-h-full flex flex-col">
