@@ -62,7 +62,7 @@ export function clean(name: string, params: Record<string, unknown> = {}): { nam
 
 /** Pages by address, with the title that is sent. Anything else is sent as "other", without its address. */
 const PAGES: Record<string, string> = {
-  "/home": "Agora",
+  "/home": "Home",
   "/history": "Histórico",
   "/events": "Eventos",
   "/settings": "Definições",
