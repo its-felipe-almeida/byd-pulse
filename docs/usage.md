@@ -101,7 +101,7 @@ Background readings appear when you come back to the tab. On a computer, they ap
 |---|---|
 | Location | GPS position on a map, with a link to Google Maps. When the latest reading has no position, it shows the last known one, says so, and gives the date and time it was recorded |
 | Consumption | Overall average and last 50 km, worked out by BYD |
-| Where the energy went | Driving, climate, electronics and other, over the last 50 km |
+| Where the energy went | Driving, climate, electronics and other, over the last 50 km. The card only appears when BYD sends this split |
 | Doors and locks | Doors, locks, boot, bonnet, windows and sentry mode |
 | Tyres | Pressure of each tyre, and alerts |
 | Climate | Cabin and set temperature, A/C, seats and steering wheel |

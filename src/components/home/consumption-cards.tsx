@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Json } from "@/lib/byd/types";
+import { energySplit } from "@/lib/energy-split";
 import { normalizeUnit, num } from "@/lib/format";
 import type { Said } from "@/lib/i18n/message";
 import { DistributionBar } from "../charts";
@@ -133,14 +134,16 @@ export function LocationCard({ gps, last, error }: { gps: Json | null; last?: Ov
   );
 }
 
+/** Only there when BYD says how the energy was split. A failed request shows its error on the Consumption card. */
 export function DistributionCard({ energy }: { energy: Json | null }) {
   const { t } = useI18n();
-  const near = (energy?.nearestEnergyConsumption ?? {}) as Json;
+  const split = energySplit(energy);
+  if (!split) return null;
   const parts = [
-    { label: t("Driving", "Tração"), value: num(near.driveDistribution) ?? 0 },
-    { label: t("Climate", "Climatização"), value: num(near.airDistribution) ?? 0 },
-    { label: t("Electronics", "Eletrónica"), value: num(near.electDistribution) ?? 0 },
-    { label: t("Other", "Outros"), value: num(near.otherDistribution) ?? 0 },
+    { label: t("Driving", "Tração"), value: split.drive },
+    { label: t("Climate", "Climatização"), value: split.climate },
+    { label: t("Electronics", "Eletrónica"), value: split.electronics },
+    { label: t("Other", "Outros"), value: split.other },
   ];
   return (
     <Card title={t("Where the energy went", "Para onde foi a energia")} icon={<IconPie size={16} />} subtitle={t("Last 50 km", "Últimos 50 km")} className="md:col-span-2 xl:col-span-3">

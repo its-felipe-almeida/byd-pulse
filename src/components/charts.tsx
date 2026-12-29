@@ -12,7 +12,6 @@ export function DistributionBar({ parts }: { parts: { label: string; value: numb
   const { fmt, t } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (!total) return <p className="text-sm text-ink-2">{t("No distribution data.", "Sem dados de distribuição.")}</p>;
   return (
     <div>
       <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={t("Where the energy was used", "Distribuição do consumo de energia")}>
