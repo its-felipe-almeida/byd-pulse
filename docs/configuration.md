@@ -14,7 +14,7 @@ All settings are described in one place, [`src/lib/settings/schema.ts`](../src/l
 
 On Vercel, a changed variable only counts after you publish again (**Redeploy**).
 
-On a computer, to use `.env.local`, create it in the project folder with only the variables you want to change, one per line. Restart the server after changing it. For example:
+On a computer, to use `.env.local`, copy [`.env.example`](../.env.example) to it (`cp .env.example .env.local`) and remove the `#` from the lines you want to change. Restart the server after changing it. For example:
 
 ```bash
 BYD_POLL_MINUTES=60
