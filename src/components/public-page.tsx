@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { CLOUD } from "@/lib/cloud/queue";
 import { PAGE_SIGNED_IN, type Lang } from "@/lib/i18n/lang";
 import { structuredData } from "@/lib/site";
 import { Landing } from "./landing";
@@ -9,7 +10,7 @@ export async function PublicPage({ lang }: { lang: Lang }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(lang)) }} />
-      <Landing signedIn={signedIn} />
+      <Landing signedIn={signedIn} anyCountry={!CLOUD} />
     </>
   );
 }

@@ -102,6 +102,14 @@ test("the public page opens for whoever is signed in too, and leads to the dashb
   }
 });
 
+test("on a computer, the public page says that the country can be chosen, not that it is only for Portugal", async () => {
+  for (const [route, words] of [["/", /You choose the country/], ["/pt", /Escolhes o país/]]) {
+    const { html } = await get(route);
+    assert.match(html, words, route);
+    assert.doesNotMatch(html, /Portugal/, route);
+  }
+});
+
 test("nothing but the public page may be kept by search engines", async () => {
   for (const route of ["/login", "/home", "/history", "/events", "/settings", "/admin", "/api/vehicles", "/api/auth/login"])
     for (const headers of [{}, { cookie: session }]) assert.equal((await get(route, headers)).headers.get("x-robots-tag"), "noindex", route);

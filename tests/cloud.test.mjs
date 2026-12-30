@@ -142,6 +142,12 @@ test("strangers stay out: no cookie, wrong cron secret", { skip }, async () => {
   assert.equal((await a.request("/api/cron")).status, 401);
 });
 
+test("the public page says that the published dashboard is for Portugal", { skip }, async () => {
+  const { text } = await a.request("/");
+  assert.match(text, /open to users in Portugal/);
+  assert.doesNotMatch(text, /You choose the country/);
+});
+
 test("one cron call reads the car, with the position that only comes by MQTT", { skip }, async () => {
   car.soc = 55;
   car.lat = 38.22222;

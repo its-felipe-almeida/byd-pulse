@@ -122,8 +122,9 @@ const delay = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 /**
  * The site's address: what the dashboard is, that it is free, and what to know before
  * giving it a BYD password. What it shows of the app is drawn live, with a made-up car (lib/demo.ts).
+ * `anyCountry`: on a computer, whoever signs in chooses the country; the published dashboard is only for Portugal.
  */
-export function Landing({ signedIn }: { signedIn: boolean }) {
+export function Landing({ signedIn, anyCountry }: { signedIn: boolean; anyCountry: boolean }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(true);
 
@@ -181,6 +182,8 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
   );
   const places = signedIn
     ? t("You are signed in.", "Tens a sessão iniciada.")
+    : open && anyCountry
+    ? t("Free. You choose the country of your BYD account when you sign in.", "Grátis. Escolhes o país da tua conta BYD ao entrar.")
     : open
     ? t("Free. Currently open to users in Portugal.", "Grátis. Atualmente aberto a utilizadores em Portugal.")
     : t("Registration is closed for now. If you already have an account, sign in as usual.", "O registo está fechado de momento. Se já tens conta, entra como sempre.");

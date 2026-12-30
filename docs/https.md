@@ -9,7 +9,7 @@ With `npm run secure`, traffic between the phone and the dashboard is encrypted.
 | On the computer itself | `http://localhost:3000` (doesn't leave the machine) |
 | On the phone, on the same network | `https://<computer-name>.local:3443` |
 
-The exact address appears in the Terminal at start-up. The old `http://` address on the network just redirects to the new one.
+The exact address appears in the Terminal at start-up. The messages there are in Portuguese if your system is, and in English otherwise. The old `http://` address on the network just redirects to the new one.
 
 | Command | When to use it |
 |---|---|

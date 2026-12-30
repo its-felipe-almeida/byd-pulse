@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { preload } from "react-dom";
 import dolphin from "@/assets/backgrounds/dolphin.webp";
@@ -18,6 +19,7 @@ const PHOTOS = [dolphin, sealFront, sealRear, sealSide, sealStudio, sealSunset, 
 /** The glow behind every page, and the photo for the range card on Home: a different BYD each time the app is opened. */
 export async function Scene() {
   const [saved, sent] = [await cookies(), await headers()];
+  await io(); // the photo can be a random one: chosen for each opening, never ahead of time
   const photo = pickPhoto(saved.get(PHOTO_COOKIE)?.value, PHOTOS.length);
   // The card is the largest thing on Home: its photo is asked for with the page, not after the styles.
   if (sent.has(PAGE_PHOTO)) preload(PHOTOS[photo], { as: "image", fetchPriority: "high" });

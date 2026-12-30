@@ -7,7 +7,7 @@
  *   npm run secure          production (builds first)
  *   npm run secure:dev      development, reloads when files change
  *
- * PORT and HTTPS_PORT change the ports.
+ * PORT and HTTPS_PORT change the ports. The messages are in Portuguese when the Terminal is, and in English otherwise.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -23,6 +23,9 @@ const DEV = process.argv.includes("--dev");
 const NEXT_PORT = Number(process.env.PORT) || 3000;
 const TLS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
+
+const PT = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("pt");
+const t = (en, pt) => (PT ? pt : en);
 
 /** The name other devices on the network find this computer by (Bonjour). */
 function localName() {
@@ -99,7 +102,7 @@ function handle(req, res) {
   });
   up.on("error", () => {
     if (res.headersSent) res.destroy();
-    else res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("O painel está a arrancar ou parou. Tenta de novo daqui a pouco.");
+    else res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end(t("The dashboard is starting or has stopped. Try again in a moment.", "O painel está a arrancar ou parou. Tenta de novo daqui a pouco."));
   });
   // The page was closed: let go of its live stream too.
   res.on("close", () => up.destroy());
@@ -144,11 +147,21 @@ function redirect(req, res) {
 // ----------------------------------------------------------------------- start
 
 if (!(await portFree(NEXT_PORT, "127.0.0.1")) || !(await portFree(NEXT_PORT, "0.0.0.0"))) {
-  console.error(`\nA porta ${NEXT_PORT} está ocupada: o painel já está a correr noutra janela do Terminal.\nPára-o primeiro (Ctrl+C nessa janela) e volta a correr este comando.\n`);
+  console.error(
+    t(
+      `\nPort ${NEXT_PORT} is in use: the dashboard is already running in another Terminal window.\nStop it first (Ctrl+C in that window) and run this command again.\n`,
+      `\nA porta ${NEXT_PORT} está ocupada: o painel já está a correr noutra janela do Terminal.\nPára-o primeiro (Ctrl+C nessa janela) e volta a correr este comando.\n`,
+    ),
+  );
   process.exit(1);
 }
 if (!(await portFree(TLS_PORT, "0.0.0.0"))) {
-  console.error(`\nA porta ${TLS_PORT} está ocupada por outro programa. Escolhe outra, por exemplo: HTTPS_PORT=3444 npm run secure\n`);
+  console.error(
+    t(
+      `\nPort ${TLS_PORT} is in use by another program. Choose another one, for example: HTTPS_PORT=3444 npm run secure\n`,
+      `\nA porta ${TLS_PORT} está ocupada por outro programa. Escolhe outra, por exemplo: HTTPS_PORT=3444 npm run secure\n`,
+    ),
+  );
   process.exit(1);
 }
 
@@ -212,9 +225,9 @@ setInterval(() => {
 }, 60_000).unref();
 
 console.log(`
-  Neste computador:       http://localhost:${NEXT_PORT}
-  No telemóvel (cifrado): https://${HOST}:${TLS_PORT}
-${firstTime ? "\n  Primeira vez: o telemóvel tem de confiar neste certificado, uma só vez.\n" : ""}
-  Certificado para o telemóvel: ${path.relative(ROOT, current.caFile)}
-  Passos em docs/https.md
+  ${t("On this computer:        ", "Neste computador:        ")} http://localhost:${NEXT_PORT}
+  ${t("On the phone (encrypted):", "No telemóvel (cifrado):  ")} https://${HOST}:${TLS_PORT}
+${firstTime ? t("\n  First time: the phone has to trust this certificate, just once.\n", "\n  Primeira vez: o telemóvel tem de confiar neste certificado, uma só vez.\n") : ""}
+  ${t("Certificate for the phone:", "Certificado para o telemóvel:")} ${path.relative(ROOT, current.caFile)}
+  ${t("Steps in docs/https.md", "Passos em docs/https.md")}
 `);
