@@ -10,8 +10,8 @@ import { PAGE_PHOTO } from "@/components/scene-photo";
 import { isAdmin, server } from "@/lib/users/registry";
 import { crossSite, hostAllowed, sameOrigin } from "@/lib/security/request";
 
-/** Pages and files anyone may open: the public page, the login page and what it needs. /api/cron asks for its own secret. */
-const PUBLIC = [/^\/(pt)?$/, /^\/login\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/, /^\/share-(en|pt)\.jpg$/, /^\/(robots\.txt|sitemap\.xml)$/];
+/** Pages and files anyone may open: the public page, the login page and what it needs, how to install the app. /api/cron asks for its own secret. */
+const PUBLIC = [/^\/(pt)?$/, /^\/(login|install)\/?$/, /^\/api\/auth\/login$/, /^\/api\/language$/, /^\/api\/cron$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)[^/]*$/, /^\/icon-\d+\.png$/, /^\/share-(en|pt)\.jpg$/, /^\/(robots\.txt|sitemap\.xml)$/];
 
 function basicPassword(header: string): string | null {
   if (!header.startsWith("Basic ")) return null;

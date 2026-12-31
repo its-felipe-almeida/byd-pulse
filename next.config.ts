@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Search engines keep only the public page. This also covers the redirect to the login page.
-      { source: "/:page(home|history|events|settings|admin|login|api)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/:page(home|history|events|settings|admin|login|install|api)/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       // Personal data: never kept by the browser or anything in between.
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
     ];

@@ -128,6 +128,7 @@ Each `page.tsx` in `src/app` only shows a component from `src/components`.
 | [`landing-motion.ts`](../src/components/landing-motion.ts), [`landing.css`](../src/components/landing.css) | What moves on the public page as it scrolls: the glow, the texts that appear letter by letter, the button in the bar and the photo |
 | [`phone-demo.tsx`](../src/components/phone-demo.tsx) | The phone on the public page. Its car and the history shown there are made up, in [`src/lib/demo.ts`](../src/lib/demo.ts) |
 | [`login-form.tsx`](../src/components/login-form.tsx) | Login form |
+| [`install.tsx`](../src/components/install.tsx), [`install-boot.ts`](../src/components/install-boot.ts) | Installing on a phone: the notice, the card in Settings and the `/install` page. Chrome's offer to install arrives before the page is ready, so it is kept from `<head>`. There is no service worker on purpose: browsers no longer need one to install, and nothing about the car stays stored on the phone |
 | [`live.tsx`](../src/components/live.tsx) | Real-time connection, events panel and readable field names |
 | [`nav.tsx`](../src/components/nav.tsx) | Sidebar, header, footer, and redirecting when the session ends |
 | [`language.tsx`](../src/components/language.tsx) | Page language, language switches and tab title |

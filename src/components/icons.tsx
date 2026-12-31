@@ -290,3 +290,14 @@ export const IconLive = (p: P) => (
     <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />
   </Svg>
 );
+export const IconDownload = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />
+  </Svg>
+);
+export const IconPhone = (p: P) => (
+  <Svg {...p}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+    <path d="M11 18.5h2" />
+  </Svg>
+);

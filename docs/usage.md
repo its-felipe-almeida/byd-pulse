@@ -187,9 +187,13 @@ The first card. It sets the [language of the pages](#language) in this browser, 
 
 Right after the language. Choose **Light**, **Dark** or **System**, which follows your phone or computer and is what everyone starts with. It applies at once, on every page, and only in this browser. The public page and the login page use the same choice, and have a sun or moon button at the top that changes between light and dark.
 
+### App on your phone
+
+Opens the page that [installs the dashboard](#on-a-phone). The card isn't there inside the installed app.
+
 ### See without administrator access
 
-For the administrator only, right after the theme. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration and Events don't open.
+For the administrator only, after the app card. Turn it on to see the dashboard as someone who isn't the administrator does, with your own car and data. The server stops sending what the violet shield marks, and Administration and Events don't open.
 
 - It only applies to this browser.
 - What you change while it is on is real.
@@ -223,6 +227,15 @@ The page doesn't show the names, positions or readings of other people's cars.
 
 ## On a phone
 
-The pages fit any screen, and you can add the dashboard to your home screen, where it opens like an app. It still has to reach the server: it doesn't work offline.
+The pages fit any screen, and you can install the dashboard on your phone. It gets its own icon on the home screen and opens without the browser's bars.
+
+While it isn't installed, Home and the public page, once you scroll it, show a notice with an **Install** button. You can also start from **Settings → App on your phone**, or open `/install`, which works before signing in:
+
+- **Android:** in Chrome, the button installs it. If the browser doesn't offer that, the page shows the steps in its menu.
+- **iPhone:** no website can install itself there, so the page shows the three steps in Safari. Sign in again the first time you open the app, because the iPhone keeps it apart from Safari.
+
+Closing the notice hides it for good on Android. On an iPhone it comes back the next time the page loads.
+
+If the dashboard runs on your computer, Android only installs it over [HTTPS](https.md). The app still has to reach the server: it doesn't work offline.
 
 The photo in the range card changes each time you open it.

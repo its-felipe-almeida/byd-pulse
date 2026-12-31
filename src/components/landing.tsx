@@ -10,6 +10,7 @@ import { CONTACT, PUBLIC_TITLE, SOURCE_CODE } from "@/lib/site";
 import { DailyChart, SocChart, type DailyMetric } from "./charts";
 import { IconBattery, IconChart, IconEuro, IconGauge, IconLeaf, IconLock, IconPin, IconPlug, IconRoute, IconTire } from "./icons";
 import { ClimateCard, SecurityCard, TiresCard } from "./home/state-cards";
+import { InstallNotice } from "./install";
 import { startMotion } from "./landing-motion";
 import { LanguageSwitch, Title, useI18n } from "./language";
 import { AppMark, Disclaimer } from "./nav";
@@ -402,6 +403,8 @@ export function Landing({ signedIn, anyCountry }: { signedIn: boolean; anyCountr
           </div>
         </footer>
       </div>
+      {/* Only after the first screen, so that it never covers the button to sign in. */}
+      {button ? <InstallNotice low /> : null}
     </>
   );
 }

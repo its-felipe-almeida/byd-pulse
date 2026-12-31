@@ -10,6 +10,7 @@ import { REGION_OPTIONS, SECTIONS, SETTINGS, type SettingDef, type SettingView }
 import { problem } from "@/lib/i18n";
 import { pair } from "@/lib/i18n/lang";
 import { CONTACT } from "@/lib/site";
+import { InstallCard } from "./install";
 import { LanguageSwitch, useI18n } from "./language";
 import { IconAdmin, IconBattery, IconCar, IconChart, IconExternal, IconGlobe, IconHelp, IconLock, IconMoon, IconRefresh } from "./icons";
 import { AppHeader, Footer, useAdminHint, useDemo, useViewing, viewAsOther } from "./nav";
@@ -135,6 +136,7 @@ export function SettingsPage() {
         <div className="mb-4 space-y-4">
           <LanguageCard />
           <ThemeCard />
+          <InstallCard />
         </div>
         <ViewCard />
 

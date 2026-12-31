@@ -8,6 +8,7 @@ import { Overview } from "./home/overview";
 import { nextReading, readingTime, summarize } from "./home/summary";
 import { useCar } from "./home/use-car";
 import { IconCar, IconRefresh, IconSearch } from "./icons";
+import { InstallNotice } from "./install";
 import { useI18n } from "./language";
 import { LiveEvents, LiveToast } from "./live";
 import { AppHeader, Footer, useAdminHint, VehicleSelect } from "./nav";
@@ -111,6 +112,7 @@ export function Dashboard() {
         ) : null}
         {details ? <Overview data={details} searches={searches} /> : null}
       </main>
+      <InstallNotice />
       <Footer />
       <LiveToast ev={toast} onDone={clearToast} />
     </>

@@ -111,7 +111,7 @@ test("on a computer, the public page says that the country can be chosen, not th
 });
 
 test("nothing but the public page may be kept by search engines", async () => {
-  for (const route of ["/login", "/home", "/history", "/events", "/settings", "/admin", "/api/vehicles", "/api/auth/login"])
+  for (const route of ["/login", "/install", "/home", "/history", "/events", "/settings", "/admin", "/api/vehicles", "/api/auth/login"])
     for (const headers of [{}, { cookie: session }]) assert.equal((await get(route, headers)).headers.get("x-robots-tag"), "noindex", route);
   assert.match((await get("/nothing-here", { cookie: session })).html, /noindex/);
 

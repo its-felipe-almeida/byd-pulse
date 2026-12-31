@@ -90,7 +90,7 @@ To change machine: turn off the old server, copy the `data/` folder (and the key
 
 ## Security and privacy
 
-- Every page and route needs a session, checked in [`src/proxy.ts`](../src/proxy.ts). Only the public page, the login page, the language choice, the manifest, the icons and what search engines read (`robots.txt`, `sitemap.xml` and the pictures for shared links) are public. `/api/cron` asks for its own secret.
+- Every page and route needs a session, checked in [`src/proxy.ts`](../src/proxy.ts). Only the public page, the login page, the page that explains how to install the app, the language choice, the manifest, the icons and what search engines read (`robots.txt`, `sitemap.xml` and the pictures for shared links) are public. `/api/cron` asks for its own secret.
 - The cookie holds an expiry date, the person's code and a signature. It has no credentials. **Sign out** cancels it on the server and, on a computer, closes real-time connections within 20 seconds.
 - The first account to sign in becomes the owner. On Vercel, only the `BYD_OWNER_EMAIL` account can be the first. After that, anyone whose BYD account has a car can register, up to 10 accounts in all. When they are taken, new e-mails are refused without BYD being asked.
 - Each person can only reach their own car, history, events and settings. The administrator sees people's e-mails, the date they joined, the state and time of their last check, how many cars they have and the space their history takes. They don't see the names, positions or readings of other people's cars.
